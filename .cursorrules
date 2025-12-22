@@ -1,0 +1,19 @@
+# Cursor Rules
+
+## Git Commit Message
+- 使用中文编写 commit message
+- 遵循约定式提交规范 (Conventional Commits)
+- 格式: <type>: <description>
+- 常用类型:
+  - feat: 新功能
+  - fix: 修复bug
+  - docs: 文档更新
+  - style: 代码格式调整
+  - refactor: 重构代码
+  - perf: 性能优化
+  - test: 测试相关
+  - chore: 构建/工具相关
+
+## 语言偏好
+- Always respond in 中文
+
