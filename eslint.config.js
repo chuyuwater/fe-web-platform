@@ -11,4 +11,7 @@ export default antfu({
     'dist',
     'node_modules',
   ],
+  rules: {
+    'no-console': 'off', // 允许使用 console
+  },
 })
