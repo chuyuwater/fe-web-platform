@@ -18,10 +18,10 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/',
     component: MainLayout,
-    redirect: '/home',
+    redirect: '/',
     children: [
       {
-        path: 'home',
+        path: '/',
         name: 'Home',
         component: () => import('../views/Home.vue'),
         meta: { title: '首页' },
@@ -42,12 +42,12 @@ const router = createRouter({
 })
 
 // 路由守卫 - 设置页面标题
-router.beforeEach((to, _from, next) => {
-  const title = to.meta.title as string
-  if (title) {
-    document.title = `${title} - fe-web-platform`
-  }
-  next()
-})
+// router.beforeEach((to, _from, next) => {
+//   const title = to.meta.title as string
+//   if (title) {
+//     document.title = `${title} - 水资源综合管理系统`
+//   }
+//   next()
+// })
 
 export default router

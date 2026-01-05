@@ -36,6 +36,24 @@ export const microApps: MicroApp[] = [
     exec: 'alive',
     preload: true,
   },
+  {
+    name: 'application-store',
+    url: 'http://localhost:5174/application-store',
+    title: '应用商店',
+    icon: 'home',
+    showInMenu: true,
+    exec: 'alive',
+    preload: true,
+  },
+  {
+    name: 'my-application',
+    url: 'http://localhost:5174/my-application',
+    title: '我的应用',
+    icon: 'home',
+    showInMenu: true,
+    exec: 'alive',
+    preload: true,
+  },
 ]
 
 /**
