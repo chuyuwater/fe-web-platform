@@ -4,6 +4,7 @@ import App from './App.vue'
 import { microApps } from './config/apps'
 import router from './router'
 import './style.css'
+import './styles/scrollbar.less'
 
 const app = createApp(App)
 

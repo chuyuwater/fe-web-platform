@@ -147,7 +147,7 @@ const selectApplication = ref('基础平台')
 .content {
   flex: 1;
   height: 100%;
-  overflow: auto;
+  overflow: hidden;
   background: #f5f7fa;
 }
 </style>

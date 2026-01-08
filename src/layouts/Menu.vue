@@ -22,7 +22,7 @@ const menuData: MenuItem[] = [
     children: [
       {
         key: 'application-store',
-        title: '应用商店',
+        title: '应用列表',
         icon: 'app',
         path: '/application-store',
       },
@@ -31,6 +31,58 @@ const menuData: MenuItem[] = [
         title: '我的应用',
         icon: 'app',
         path: '/my-application',
+      },
+    ],
+  },
+  {
+    key: 'tenant-management',
+    title: '租户管理',
+    icon: 'setting',
+    children: [
+      {
+        key: 'tenant-list',
+        title: '租户列表',
+        icon: 'setting',
+        path: '/tenant-list',
+      },
+    ],
+  },
+  {
+    key: 'organization-management',
+    title: '组织管理',
+    icon: 'setting',
+    children: [
+      {
+        key: 'organization-list',
+        title: '组织列表',
+        icon: 'setting',
+        path: '/organization-list',
+      },
+    ],
+  },
+  {
+    key: 'user-management',
+    title: '用户管理',
+    icon: 'setting',
+    children: [
+      {
+        key: 'user-list',
+        title: '组织列表',
+        icon: 'setting',
+        path: '/user-list',
+      },
+    ],
+  },
+  {
+    key: 'role',
+    title: '权限管理',
+    icon: 'setting',
+    children: [
+      {
+        key: 'role-management',
+        title: '角色管理',
+        icon: 'setting',
+        path: '/role-management',
       },
     ],
   },
@@ -115,12 +167,10 @@ function getIcon(iconName?: string): string {
       <template v-for="item in menuData" :key="item.key">
         <!-- 一级菜单 -->
         <div
-          class="menu-item"
-          :class="{
+          class="menu-item" :class="{
             'menu-item-active': isItemActive(item) && !item.children,
             'menu-item-expanded': isExpanded(item.key),
-          }"
-          @click="handleMenuClick(item)"
+          }" @click="handleMenuClick(item)"
         >
           <span class="menu-item-icon">{{ getIcon(item.icon) }}</span>
           <span class="menu-item-text">{{ item.title }}</span>
@@ -132,13 +182,9 @@ function getIcon(iconName?: string): string {
         <!-- 二级菜单 -->
         <div v-if="item.children" class="sub-menu" :class="{ 'sub-menu-open': isExpanded(item.key) }">
           <div
-            v-for="child in item.children"
-            :key="child.key"
-            class="menu-item sub-menu-item"
-            :class="{ 'menu-item-active': child.key === activeKey }"
-            @click.stop="handleMenuClick(child)"
+            v-for="child in item.children" :key="child.key" class="menu-item sub-menu-item"
+            :class="{ 'menu-item-active': child.key === activeKey }" @click.stop="handleMenuClick(child)"
           >
-            <span class="menu-item-icon sub-icon">•</span>
             <span class="menu-item-text">{{ child.title }}</span>
           </div>
         </div>
