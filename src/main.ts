@@ -1,12 +1,17 @@
+import Antd from 'ant-design-vue'
 import { createApp } from 'vue'
 import WujieVue from 'wujie-vue3'
 import App from './App.vue'
 import { microApps } from './config/apps'
 import router from './router'
+import 'ant-design-vue/dist/reset.css'
 import './style.css'
 import './styles/scrollbar.less'
 
 const app = createApp(App)
+
+// 注册 Ant Design Vue
+app.use(Antd)
 
 // 注册路由
 app.use(router)
