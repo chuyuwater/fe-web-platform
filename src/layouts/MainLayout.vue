@@ -161,7 +161,7 @@ const selectApplication = ref('基础平台')
         width: 36px;
         height: 36px;
         border-radius: 50%;
-        background-color: #212529;
+        background-color: #0080FF;
       }
       .header-right-user-name{
         font-size: 14px;
