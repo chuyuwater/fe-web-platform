@@ -1,7 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import type { MenuProps } from 'ant-design-vue'
+import {
+  AppstoreOutlined,
+  HomeOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  SettingOutlined,
+  TeamOutlined,
+  UserOutlined,
+} from '@ant-design/icons-vue'
+import { Menu } from 'ant-design-vue'
+import { computed, h, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import menuBgImage from '../assets/menu-bg-image.png'
 
 // 菜单项接口
 interface MenuItem {
@@ -37,7 +47,7 @@ const menuData: MenuItem[] = [
   {
     key: 'tenant-management',
     title: '租户管理',
-    icon: 'setting',
+    icon: 'team',
     children: [
       {
         key: 'tenant-list',
@@ -63,7 +73,7 @@ const menuData: MenuItem[] = [
   {
     key: 'user-management',
     title: '用户管理',
-    icon: 'setting',
+    icon: 'user',
     children: [
       {
         key: 'user-list',
@@ -91,11 +101,48 @@ const menuData: MenuItem[] = [
 const router = useRouter()
 const route = useRoute()
 
-// 展开的菜单key集合
-const expandedKeys = ref<Set<string>>(new Set())
+// 菜单收起状态
+const collapsed = ref(false)
+
+function toggleCollapsed() {
+  collapsed.value = !collapsed.value
+}
+
+// 图标映射
+const iconComponents: Record<string, any> = {
+  home: HomeOutlined,
+  app: AppstoreOutlined,
+  setting: SettingOutlined,
+  team: TeamOutlined,
+  user: UserOutlined,
+}
+
+// 转换菜单数据为 antd 格式
+function transformMenuItems(items: MenuItem[]): MenuProps['items'] {
+  return items.map((item) => {
+    const icon = item.icon ? h(iconComponents[item.icon] || SettingOutlined) : undefined
+
+    if (item.children && item.children.length > 0) {
+      return {
+        key: item.key,
+        icon,
+        label: item.title,
+        children: transformMenuItems(item.children),
+      }
+    }
+
+    return {
+      key: item.key,
+      icon,
+      label: item.title,
+    }
+  })
+}
+
+const menuItems = computed(() => transformMenuItems(menuData))
 
 // 当前激活的菜单项
-const activeKey = computed(() => {
+const selectedKeys = computed(() => {
   const path = route.path
   // 递归查找匹配的菜单项
   const findActiveKey = (items: MenuItem[]): string | null => {
@@ -110,99 +157,80 @@ const activeKey = computed(() => {
     }
     return null
   }
-  return findActiveKey(menuData)
+  const key = findActiveKey(menuData)
+  return key ? [key] : []
 })
 
-// 切换展开状态
-function toggleExpand(key: string) {
-  if (expandedKeys.value.has(key)) {
-    expandedKeys.value.delete(key)
+// 默认展开的菜单
+const openKeys = computed(() => {
+  const path = route.path
+  // 查找包含当前路径的父级菜单
+  const findParentKeys = (items: MenuItem[], parentKey?: string): string[] => {
+    for (const item of items) {
+      if (item.path === path && parentKey) {
+        return [parentKey]
+      }
+      if (item.children) {
+        const found = findParentKeys(item.children, item.key)
+        if (found.length > 0)
+          return found
+      }
+    }
+    return []
   }
-  else {
-    expandedKeys.value.add(key)
-  }
-}
+  return findParentKeys(menuData)
+})
 
-// 判断是否展开
-function isExpanded(key: string): boolean {
-  return expandedKeys.value.has(key)
+// 创建路径映射
+const pathMap = new Map<string, string>()
+function buildPathMap(items: MenuItem[]) {
+  for (const item of items) {
+    if (item.path) {
+      pathMap.set(item.key, item.path)
+    }
+    if (item.children) {
+      buildPathMap(item.children)
+    }
+  }
 }
+buildPathMap(menuData)
 
 // 点击菜单项
-function handleMenuClick(item: MenuItem) {
-  if (item.children && item.children.length > 0) {
-    toggleExpand(item.key)
+const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
+  const path = pathMap.get(key as string)
+  if (path) {
+    router.push(path)
   }
-  else if (item.path) {
-    router.push(item.path)
-  }
-}
-
-// 判断菜单项或其子项是否激活
-function isItemActive(item: MenuItem): boolean {
-  if (item.key === activeKey.value)
-    return true
-  if (item.children) {
-    return item.children.some(child => child.key === activeKey.value)
-  }
-  return false
-}
-
-// 图标映射
-const iconMap: Record<string, string> = {
-  home: '🏠',
-  water: '💧',
-  setting: '⚙️',
-  app: '📱',
-}
-
-function getIcon(iconName?: string): string {
-  return iconName ? iconMap[iconName] || '📄' : '📄'
 }
 </script>
 
 <template>
-  <div class="menu" :style="{ backgroundImage: `url(${menuBgImage})` }">
-    <div class="menu-list">
-      <template v-for="item in menuData" :key="item.key">
-        <!-- 一级菜单 -->
-        <div
-          class="menu-item" :class="{
-            'menu-item-active': isItemActive(item) && !item.children,
-            'menu-item-expanded': isExpanded(item.key),
-          }" @click="handleMenuClick(item)"
-        >
-          <span class="menu-item-icon">{{ getIcon(item.icon) }}</span>
-          <span class="menu-item-text">{{ item.title }}</span>
-          <span v-if="item.children" class="menu-item-arrow" :class="{ 'arrow-expanded': isExpanded(item.key) }">
-            ▸
-          </span>
-        </div>
-
-        <!-- 二级菜单 -->
-        <div v-if="item.children" class="sub-menu" :class="{ 'sub-menu-open': isExpanded(item.key) }">
-          <div
-            v-for="child in item.children" :key="child.key" class="menu-item sub-menu-item"
-            :class="{ 'menu-item-active': child.key === activeKey }" @click.stop="handleMenuClick(child)"
-          >
-            <span class="menu-item-text">{{ child.title }}</span>
-          </div>
-        </div>
-      </template>
+  <div class="menu" :class="{ 'menu-collapsed': collapsed }">
+    <div class="collapse-btn" @click="toggleCollapsed">
+      <div class="collapse-btn-icon">
+        <MenuUnfoldOutlined v-if="collapsed" />
+        <MenuFoldOutlined v-else />
+      </div>
     </div>
+    <Menu
+      mode="inline" :inline-collapsed="collapsed" :items="menuItems" :selected-keys="selectedKeys"
+      :default-open-keys="openKeys" @click="handleMenuClick"
+    />
   </div>
 </template>
 
 <style scoped lang="less">
 .menu {
-  width: 255px;
+  width: 200px;
   height: 100%;
-  background-size: 100% 100%;
-  background-position: center;
-  background-repeat: no-repeat;
-  padding: 16px 12px;
-  box-sizing: border-box;
+  background: #fff;
   overflow-y: auto;
+  transition: width 0.2s;
+  border-right: 1px solid #f0f0f0;
+
+  &.menu-collapsed {
+    width: 80px;
+  }
 
   &::-webkit-scrollbar {
     width: 4px;
@@ -213,103 +241,30 @@ function getIcon(iconName?: string): string {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(0, 0, 0, 0.1);
     border-radius: 2px;
   }
-}
 
-.menu-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
+  .collapse-btn {
+    padding: 12px 16px 0px;
+    cursor: pointer;
 
-.menu-item {
-  height: 40px;
-  display: flex;
-  align-items: center;
-  padding: 0 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  color: rgba(255, 255, 255, 0.75);
-  user-select: none;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
-  }
-
-  &.menu-item-active {
-    background: linear-gradient(90deg, rgba(64, 158, 255, 0.6) 0%, rgba(64, 158, 255, 0.2) 100%);
-    color: #fff;
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 3px;
+    .collapse-btn-icon {
+      width: 20px;
       height: 20px;
-      background: #409eff;
-      border-radius: 0 2px 2px 0;
+    }
+
+    &:hover {
+      color: #0080FF;
     }
   }
 
-  &.menu-item-expanded {
-    color: #fff;
-  }
+  :deep(.ant-menu) {
+    border-inline-end: none !important;
 
-  position: relative;
-}
-
-.menu-item-icon {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-
-.menu-item-text {
-  flex: 1;
-  font-size: 14px;
-  margin-left: 8px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.menu-item-arrow {
-  font-size: 12px;
-  transition: transform 0.2s ease;
-  opacity: 0.6;
-
-  &.arrow-expanded {
-    transform: rotate(90deg);
-  }
-}
-
-.sub-menu {
-  max-height: 0;
-  overflow: hidden;
-  transition: max-height 0.25s ease;
-
-  &.sub-menu-open {
-    max-height: 200px;
-  }
-}
-
-.sub-menu-item {
-  padding-left: 24px;
-  height: 40px;
-
-  .sub-icon {
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.5);
+    .ant-menu-submenu-title {
+      padding-left: 12px !important;
+    }
   }
 }
 </style>

@@ -15,6 +15,7 @@
     "prepare": "husky && git config core.ignorecase false"
   },
   "dependencies": {
+    "@ant-design/icons-vue": "^7.0.1",
     "ant-design-vue": "~4.2.6",
     "less": "^4.5.1",
     "vue": "^3.5.24",
