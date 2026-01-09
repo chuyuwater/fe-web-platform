@@ -1,9 +1,58 @@
 <script setup lang="ts">
 import { Badge, Dropdown } from 'ant-design-vue'
-import { ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import Menu from './Menu.vue'
 
-const selectApplication = ref('基础平台')
+const selectApplication = ref('首页')
+const router = useRouter()
+const route = useRoute()
+
+// 判断是否是首页
+const isHomePage = computed(() => route.path === '/')
+
+// 指示器样式
+const indicatorStyle = reactive({
+  left: '0px',
+  width: '0px',
+})
+
+// 更新指示器位置
+function updateIndicator(target?: HTMLElement) {
+  nextTick(() => {
+    const activeItem = target || document.querySelector('.header-right-menu-item-active') as HTMLElement
+    if (activeItem) {
+      const menuContainer = document.querySelector('.header-right-menu') as HTMLElement
+      if (menuContainer) {
+        const containerRect = menuContainer.getBoundingClientRect()
+        const itemRect = activeItem.getBoundingClientRect()
+        indicatorStyle.left = `${itemRect.left - containerRect.left}px`
+        indicatorStyle.width = `${itemRect.width}px`
+      }
+    }
+  })
+}
+
+function handleMenuClick(menu: string, path: string, event: MouseEvent) {
+  selectApplication.value = menu
+  updateIndicator(event.currentTarget as HTMLElement)
+  router.push(path)
+}
+
+// 监听路由变化，同步选中状态
+watch(() => route.path, (path) => {
+  if (path === '/') {
+    selectApplication.value = '首页'
+  }
+  else {
+    selectApplication.value = '基础平台'
+  }
+  updateIndicator()
+}, { immediate: true })
+
+onMounted(() => {
+  updateIndicator()
+})
 </script>
 
 <template>
@@ -20,17 +69,19 @@ const selectApplication = ref('基础平台')
             <div
               class="header-right-menu-item"
               :class="{ 'header-right-menu-item-active': selectApplication === '首页' }"
-              @click="selectApplication = '首页'"
+              @click="handleMenuClick('首页', '/', $event)"
             >
               首页
             </div>
             <div
               class="header-right-menu-item"
               :class="{ 'header-right-menu-item-active': selectApplication === '基础平台' }"
-              @click="selectApplication = '基础平台'"
+              @click="handleMenuClick('基础平台', '/application-store', $event)"
             >
               基础平台
             </div>
+            <!-- 滑动指示器 -->
+            <div class="menu-indicator" :style="indicatorStyle" />
           </div>
           <div class="header-right-information">
             <div class="header-right-tree">
@@ -54,7 +105,8 @@ const selectApplication = ref('基础平台')
       </div>
     </header>
     <div class="body">
-      <Menu />
+      <!-- 左侧菜单 - 首页不显示 -->
+      <Menu v-if="!isHomePage" />
 
       <!-- 右侧内容区域 -->
       <main class="content">
@@ -118,6 +170,7 @@ const selectApplication = ref('基础平台')
     align-items: center;
     justify-content: space-between;
     width: 100%;
+    height: 100%;
     .header-right-information{
       display: flex;
       align-items: center;
@@ -135,21 +188,39 @@ const selectApplication = ref('基础平台')
       height: 100%;
       display: flex;
       align-items: center;
-
+      position: relative;
+      gap:12px;
       .header-right-menu-item {
-        padding: 0 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        padding: 12px 20px;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: all 0.3s ease;
         color: #212529;
         font-size: 16px;
+        position: relative;
 
         &:hover {
-          color: #0080FF
+          color: #0080FF;
+          background: rgba(0, 128, 255, 0.04);
         }
       }
 
       .header-right-menu-item-active {
-        color: #0080FF
+        color: #0080FF;
+        background: rgba(0, 128, 255, 0.08);
+        font-weight: 500;
+      }
+
+      // 滑动指示器
+      .menu-indicator {
+        position: absolute;
+        bottom: 0;
+        height: 3px;
+        background: #0080FF;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
       }
     }
     .header-right-user{
