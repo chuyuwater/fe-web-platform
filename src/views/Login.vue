@@ -263,9 +263,9 @@ generateCaptcha()
         </Button>
 
         <!-- 版权信息 -->
-        <div class="copyright">
-          Copyright © 2023 CSCEC. All Rights Reserved
-        </div>
+        <!-- <div class="copyright">
+          Copyright © 2023 楚禹数字平台 All Rights Reserved
+        </div> -->
       </div>
     </div>
   </div>
