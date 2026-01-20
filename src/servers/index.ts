@@ -1,0 +1,95 @@
+import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import axios from 'axios'
+import { getToken } from '@/utils/storage'
+
+/**
+ * 请求响应数据结构
+ */
+export interface ApiResponse<T = any> {
+  code: number
+  message: string
+  data: T
+  success?: boolean
+}
+
+/**
+ * 请求白名单配置
+ * 支持字符串（精确匹配或包含匹配）或正则表达式
+ */
+const tokenWhitelist: (string | RegExp)[] = [
+  // 示例：可以添加需要 token 的接口路径
+  // '/user/info',
+  // '/api/protected',
+  // /^\/api\/user/,
+  '/api/portal/v1/auth/captcha',
+  '/api/portal/v1/auth/login',
+]
+
+/**
+ * 检查请求 URL 是否在白名单内
+ */
+function isInWhitelist(url: string): boolean {
+  if (tokenWhitelist.length === 0) {
+    // 如果白名单为空，默认所有请求都需要 token
+    return true
+  }
+
+  return tokenWhitelist.some((pattern) => {
+    if (typeof pattern === 'string') {
+      // 字符串匹配：支持精确匹配或包含匹配
+      return url === pattern || url.includes(pattern)
+    }
+    else if (pattern instanceof RegExp) {
+      // 正则表达式匹配
+      return pattern.test(url)
+    }
+    return false
+  })
+}
+
+// 创建 axios 实例
+const request = axios.create({
+  baseURL: '/',
+  timeout: 30000,
+})
+
+// 请求拦截器
+request.interceptors.request.use(
+  (config: InternalAxiosRequestConfig) => {
+    // 获取完整的请求 URL（包含 baseURL）
+    const url = config.url || ''
+    const fullUrl = config.baseURL ? `${config.baseURL}${url}` : url
+
+    // 检查是否在白名单内，如果在白名单内则不添加 token
+    if (!isInWhitelist(fullUrl)) {
+      const token = getToken()
+      if (token && config.headers) {
+        config.headers.Authorization = `Bearer ${token}`
+      }
+    }
+
+    return config
+  },
+  (error: any) => {
+    return Promise.reject(error)
+  },
+)
+
+// 响应拦截器
+request.interceptors.response.use(
+  (response: AxiosResponse) => {
+    const { data } = response
+
+    // 根据业务状态码处理
+    if (data.code !== undefined) {
+      if (data.code === 200 || data.success === true) {
+        return data
+      }
+    }
+
+    // 如果没有 code 字段，直接返回 data
+    return data
+  },
+)
+
+export default request

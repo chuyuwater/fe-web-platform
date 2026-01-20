@@ -19,5 +19,8 @@
 
 
 ## 代码格式化
-- eslint 格式化代码
-- stylelint 格式化代码
+- 在生成或修改代码后，**必须**自动运行格式化命令修复代码格式
+- 使用 `pnpm lint:fix` 或 `eslint . --fix` 格式化 JavaScript/TypeScript/Vue 代码
+- 如果项目配置了 stylelint，使用 `stylelint "**/*.{css,less,scss,vue}" --fix` 格式化样式代码
+- 格式化应该在代码生成完成后立即执行，确保代码符合项目规范
+- 如果格式化命令执行失败，需要根据错误信息修复代码直到格式化成功

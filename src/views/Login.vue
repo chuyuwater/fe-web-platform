@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { LockOutlined, UserOutlined } from '@ant-design/icons-vue'
-import { Button, Checkbox, Input } from 'ant-design-vue'
-import { ref } from 'vue'
+import { Button, Checkbox, Input, Spin } from 'ant-design-vue'
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { getCaptcha, login } from '@/servers/user'
+import { getRememberAccount, removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
 // import loginBackground from '@/assets/login-bg.png'
+
+const router = useRouter()
+
 // 登录方式
 const loginType = ref<'account' | 'scan' | 'sms' | 'email'>('account')
 
@@ -20,88 +26,46 @@ const passwordVisible = ref(false)
 const captchaCode = ref('')
 const captchaImage = ref('')
 const captchaKey = ref('')
+const captchaLoading = ref(false)
 
-// 使用 Canvas 生成验证码图片
-function generateCaptchaImage(code: string): string {
-  const canvas = document.createElement('canvas')
-  const ctx = canvas.getContext('2d')
-  if (!ctx)
-    return ''
-
-  canvas.width = 120
-  canvas.height = 40
-
-  // 填充背景
-  ctx.fillStyle = '#f5f5f5'
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-  // 绘制干扰线
-  for (let i = 0; i < 5; i++) {
-    ctx.strokeStyle = `rgb(${Math.floor(Math.random() * 200)}, ${Math.floor(Math.random() * 200)}, ${Math.floor(Math.random() * 200)})`
-    ctx.beginPath()
-    ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height)
-    ctx.lineTo(Math.random() * canvas.width, Math.random() * canvas.height)
-    ctx.stroke()
+// 获取验证码
+async function loadCaptcha() {
+  captchaLoading.value = true
+  try {
+    const res = await getCaptcha()
+    if (res.data?.base64) {
+      captchaImage.value = res.data.base64
+      captchaKey.value = res.data.id || ''
+    }
   }
-
-  // 绘制验证码文字
-  ctx.font = 'bold 20px Arial'
-  ctx.textBaseline = 'middle'
-  ctx.textAlign = 'center'
-
-  for (let i = 0; i < code.length; i++) {
-    const char = code[i]
-    if (!char)
-      continue
-    const x = (canvas.width / (code.length + 1)) * (i + 1)
-    const y = canvas.height / 2
-    const angle = (Math.random() - 0.5) * 0.4 // 随机旋转角度
-
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(angle)
-    ctx.fillStyle = `rgb(${Math.floor(Math.random() * 100)}, ${Math.floor(Math.random() * 100)}, ${Math.floor(Math.random() * 100)})`
-    ctx.fillText(char, 0, 0)
-    ctx.restore()
+  catch (error) {
+    console.error('获取验证码失败:', error)
   }
-
-  // 绘制干扰点
-  for (let i = 0; i < 30; i++) {
-    ctx.fillStyle = `rgb(${Math.floor(Math.random() * 200)}, ${Math.floor(Math.random() * 200)}, ${Math.floor(Math.random() * 200)})`
-    ctx.beginPath()
-    ctx.arc(Math.random() * canvas.width, Math.random() * canvas.height, 1, 0, Math.PI * 2)
-    ctx.fill()
-  }
-
-  return canvas.toDataURL('image/png')
-}
-
-// 生成验证码
-function generateCaptcha() {
-  // 生成随机验证码（4位数字字母组合）
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  let code = ''
-  for (let i = 0; i < 4; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  captchaKey.value = code
-  // 使用 canvas 生成验证码图片
-  const imageData = generateCaptchaImage(code)
-  if (imageData) {
-    captchaImage.value = imageData
+  finally {
+    captchaLoading.value = false
   }
 }
 
 // 刷新验证码
 function refreshCaptcha() {
-  generateCaptcha()
+  loadCaptcha()
   captchaCode.value = ''
 }
 
 // 验证验证码
 function validateCaptcha() {
-  return captchaCode.value.toUpperCase() === captchaKey.value.toUpperCase()
+  return captchaCode.value.trim() !== ''
 }
+
+onMounted(() => {
+  loadCaptcha()
+  // 回填记住的账号
+  const rememberedAccount = getRememberAccount()
+  if (rememberedAccount?.username) {
+    formData.value.username = rememberedAccount.username
+    formData.value.remember = true
+  }
+})
 
 // 处理登录方式切换
 function handleLoginTypeChange(type: 'account' | 'scan' | 'sms' | 'email') {
@@ -109,41 +73,64 @@ function handleLoginTypeChange(type: 'account' | 'scan' | 'sms' | 'email') {
 }
 
 // 处理登录
-function handleLogin() {
+async function handleLogin() {
   if (!validateCaptcha()) {
     // 可以在这里添加提示信息
     return
   }
-  // 登录逻辑
-  console.log('登录', formData.value)
-}
+  try {
+    const res = await login({
+      account: formData.value.username,
+      password: formData.value.password,
+      captchaId: captchaKey.value,
+      captchaCode: captchaCode.value,
+    })
+    console.log('登录成功', res)
 
-// 初始化时生成验证码
-generateCaptcha()
+    // 存储登录信息到localStorage
+    if (res.data) {
+      setUserInfo({
+        adminFlag: res.data.adminFlag,
+        avatar: res.data.avatar,
+        lastLoginTime: res.data.lastLoginTime,
+        orgId: res.data.orgId,
+        realName: res.data.realName,
+        tenantId: res.data.tenantId,
+        token: res.data.token,
+        userId: res.data.userId,
+      })
+    }
+
+    // 处理记住账号
+    if (formData.value.remember) {
+      // 如果勾选了记住账号，存储账号信息
+      setRememberAccount({
+        username: formData.value.username,
+      })
+    }
+    else {
+      // 如果没有勾选，清除存储的账号信息
+      removeRememberAccount()
+    }
+
+    // 跳转到首页
+    router.push('/')
+  }
+  catch (error) {
+    console.error('登录失败:', error)
+    // 可以在这里添加错误提示信息
+  }
+}
 </script>
 
 <template>
   <div class="login-page">
     <!-- 背景图片 -->
-    <img
-      class="login-bg"
-    >
+    <img class="login-bg">
 
     <!-- 左上角公司Logo -->
     <div class="company-logo">
       <img src="/logo.png" alt="logo" class="logo-box">
-      <!-- <div class="logo-box">
-        <img
-          src="https://www.figma.com/api/mcp/asset/441d6d43-2220-42e2-9d5e-d1731d0cbcfe"
-          alt="CSCEC"
-        >
-      </div>
-      <div class="company-name">
-        <img
-          src="https://www.figma.com/api/mcp/asset/2212ba15-d0c7-4d6a-93f5-40aa85a51ff5"
-          alt="中建三局信息科技有限公司"
-        >
-      </div> -->
     </div>
 
     <!-- 右侧登录表单 -->
@@ -178,20 +165,7 @@ generateCaptcha()
           >
             扫码登录
           </div>
-          <div
-            class="tab-item"
-            :class="{ active: loginType === 'sms' }"
-            @click="handleLoginTypeChange('sms')"
-          >
-            短信登录
-          </div>
-          <div
-            class="tab-item"
-            :class="{ active: loginType === 'email' }"
-            @click="handleLoginTypeChange('email')"
-          >
-            邮箱登录
-          </div> -->
+          -->
         </div>
 
         <!-- 表单输入区域 -->
@@ -231,11 +205,14 @@ generateCaptcha()
               size="large"
             />
             <div class="captcha-image-wrapper" @click="refreshCaptcha">
-              <img
-                :src="captchaImage"
-                alt="验证码"
-                class="captcha-image"
-              >
+              <Spin :spinning="captchaLoading" size="small">
+                <img
+                  v-if="captchaImage"
+                  :src="captchaImage"
+                  alt="验证码"
+                  class="captcha-image"
+                >
+              </Spin>
               <div class="captcha-refresh-hint">
                 点击刷新
               </div>
@@ -468,6 +445,14 @@ generateCaptcha()
               border-color: #0080ff;
             }
 
+            :deep(.ant-spin-container) {
+              width: 100%;
+              height: 100%;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            }
+
             .captcha-image {
               width: 100%;
               height: 100%;
@@ -487,6 +472,7 @@ generateCaptcha()
               text-align: center;
               opacity: 0;
               transition: opacity 0.3s;
+              pointer-events: none;
             }
 
             &:hover .captcha-refresh-hint {
