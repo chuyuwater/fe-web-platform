@@ -2,11 +2,14 @@
 import { Badge, Dropdown } from 'ant-design-vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { getUserInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
 const selectApplication = ref('首页')
 const router = useRouter()
 const route = useRoute()
+
+const userInfo = computed(() => getUserInfo())
 
 // 判断是否是首页
 const isHomePage = computed(() => route.path === '/')
@@ -94,9 +97,9 @@ onMounted(() => {
             </Badge>
             <Dropdown>
               <div class="header-right-user">
-                <div class="header-right-user-avatar" />
+                <div class="header-right-user-avatar" :style="{ backgroundImage: `url(${userInfo?.avatar})` }" />
                 <div class="header-right-user-name">
-                  测试用户
+                  {{ userInfo?.realName }}
                 </div>
               </div>
             </Dropdown>

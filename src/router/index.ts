@@ -2,6 +2,7 @@ import type { RouteRecordRaw } from 'vue-router'
 import { createRouter, createWebHistory } from 'vue-router'
 import { microApps } from '../config/apps'
 import MainLayout from '../layouts/MainLayout.vue'
+import { getToken } from '../utils/storage'
 
 // 动态生成微应用路由
 const microAppRoutes: RouteRecordRaw[] = microApps.map(app => ({
@@ -43,6 +44,27 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+})
+
+// 路由守卫：校验token
+router.beforeEach((to, _from, next) => {
+  const token = getToken()
+  const isLoginPage = to.path === '/login'
+
+  // 如果没有token且不是访问登录页，重定向到登录页
+  if (!token && !isLoginPage) {
+    next('/login')
+    return
+  }
+
+  // 如果有token且访问登录页，重定向到首页
+  // if (token && isLoginPage) {
+  //   next('/')
+  //   return
+  // }
+
+  // 其他情况正常放行
+  next()
 })
 
 export default router
