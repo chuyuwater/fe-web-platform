@@ -62,7 +62,7 @@ onMounted(() => {
       <div class="header-content">
         <div class="logo">
           <img src="/logo.png" alt="logo" class="logo-image">
-          <span class="logo-text">水资源综合管理系统</span>
+          <span class="logo-text">楚禹数字平台</span>
         </div>
         <div class="header-right">
           <div class="header-right-menu">

@@ -16,6 +16,10 @@ const microAppRoutes: RouteRecordRaw[] = microApps.map(app => ({
 
 const routes: RouteRecordRaw[] = [
   {
+    path: '/login',
+    component: () => import('../views/Login.vue'),
+  },
+  {
     path: '/',
     component: MainLayout,
     redirect: '/',
@@ -40,14 +44,5 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
 })
-
-// 路由守卫 - 设置页面标题
-// router.beforeEach((to, _from, next) => {
-//   const title = to.meta.title as string
-//   if (title) {
-//     document.title = `${title} - 水资源综合管理系统`
-//   }
-//   next()
-// })
 
 export default router

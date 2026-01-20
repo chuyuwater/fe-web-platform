@@ -17,3 +17,7 @@
 ## 语言偏好
 - Always respond in 中文
 
+
+## 代码格式化
+- eslint 格式化代码
+- stylelint 格式化代码
