@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import type { Rule } from 'ant-design-vue/es/form'
 import { LockOutlined, UserOutlined } from '@ant-design/icons-vue'
-import { Button, Checkbox, Input, Spin } from 'ant-design-vue'
+import { Button, Checkbox, Form, FormItem, Input, Spin } from 'ant-design-vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCaptcha, login } from '@/servers/user'
@@ -12,10 +13,14 @@ const router = useRouter()
 // 登录方式
 const loginType = ref<'account' | 'scan' | 'sms' | 'email'>('account')
 
+// 表单实例
+const formRef = ref()
+
 // 表单数据
 const formData = ref({
   username: '',
   password: '',
+  captchaCode: '',
   remember: false,
 })
 
@@ -23,10 +28,22 @@ const formData = ref({
 const passwordVisible = ref(false)
 
 // 验证码相关
-const captchaCode = ref('')
 const captchaImage = ref('')
 const captchaKey = ref('')
 const captchaLoading = ref(false)
+
+// 表单校验规则
+const rules: Record<string, Rule[]> = {
+  username: [
+    { required: true, message: '请输入账号', trigger: 'blur' },
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+  ],
+  captchaCode: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+  ],
+}
 
 // 获取验证码
 async function loadCaptcha() {
@@ -49,12 +66,7 @@ async function loadCaptcha() {
 // 刷新验证码
 function refreshCaptcha() {
   loadCaptcha()
-  captchaCode.value = ''
-}
-
-// 验证验证码
-function validateCaptcha() {
-  return captchaCode.value.trim() !== ''
+  formData.value.captchaCode = ''
 }
 
 onMounted(() => {
@@ -74,16 +86,21 @@ function handleLoginTypeChange(type: 'account' | 'scan' | 'sms' | 'email') {
 
 // 处理登录
 async function handleLogin() {
-  if (!validateCaptcha()) {
-    // 可以在这里添加提示信息
+  try {
+    // 表单校验
+    await formRef.value.validate()
+  }
+  catch {
+    // 校验失败，不执行登录
     return
   }
+
   try {
     const res = await login({
       account: formData.value.username,
       password: formData.value.password,
       captchaId: captchaKey.value,
-      captchaCode: captchaCode.value,
+      captchaCode: formData.value.captchaCode,
     })
     console.log('登录成功', res)
 
@@ -169,71 +186,84 @@ async function handleLogin() {
         </div>
 
         <!-- 表单输入区域 -->
-        <div class="form-inputs">
-          <!-- 账号输入框 -->
-          <Input
-            v-model:value="formData.username"
-            class="login-input"
-            placeholder="请输入账号"
-            size="large"
-          >
-            <template #prefix>
-              <UserOutlined />
-            </template>
-          </Input>
+        <Form
+          ref="formRef"
+          :model="formData"
+          :rules="rules"
+          layout="vertical"
+          class="login-form"
+        >
+          <div class="form-inputs">
+            <!-- 账号输入框 -->
+            <FormItem name="username" class="form-item-no-margin">
+              <Input
+                v-model:value="formData.username"
+                class="login-input"
+                placeholder="请输入账号"
+                size="large"
+              >
+                <template #prefix>
+                  <UserOutlined />
+                </template>
+              </Input>
+            </FormItem>
 
-          <!-- 密码输入框 -->
-          <Input
-            v-model:value="formData.password"
-            class="login-input"
-            type="password"
-            placeholder="请输入密码"
-            size="large"
-            :visibility-toggle="{ visible: passwordVisible, onVisibleChange: (v: boolean) => { passwordVisible = v } }"
-          >
-            <template #prefix>
-              <LockOutlined />
-            </template>
-          </Input>
+            <!-- 密码输入框 -->
+            <FormItem name="password" class="form-item-no-margin">
+              <Input
+                v-model:value="formData.password"
+                class="login-input"
+                type="password"
+                placeholder="请输入密码"
+                size="large"
+                :visibility-toggle="{ visible: passwordVisible, onVisibleChange: (v: boolean) => { passwordVisible = v } }"
+              >
+                <template #prefix>
+                  <LockOutlined />
+                </template>
+              </Input>
+            </FormItem>
 
-          <!-- 图形验证码 -->
-          <div class="captcha-section">
-            <Input
-              v-model:value="captchaCode"
-              class="captcha-input"
-              placeholder="请输入验证码"
-              size="large"
-            />
-            <div class="captcha-image-wrapper" @click="refreshCaptcha">
-              <Spin :spinning="captchaLoading" size="small">
-                <img
-                  v-if="captchaImage"
-                  :src="captchaImage"
-                  alt="验证码"
-                  class="captcha-image"
-                >
-              </Spin>
-              <div class="captcha-refresh-hint">
-                点击刷新
+            <!-- 图形验证码 -->
+            <FormItem name="captchaCode" class="form-item-no-margin">
+              <div class="captcha-section">
+                <Input
+                  v-model:value="formData.captchaCode"
+                  class="captcha-input"
+                  placeholder="请输入验证码"
+                  size="large"
+                />
+                <div class="captcha-image-wrapper" @click="refreshCaptcha">
+                  <Spin :spinning="captchaLoading" size="small">
+                    <img
+                      v-if="captchaImage"
+                      :src="captchaImage"
+                      alt="验证码"
+                      class="captcha-image"
+                    >
+                  </Spin>
+                  <div class="captcha-refresh-hint">
+                    点击刷新
+                  </div>
+                </div>
               </div>
+            </FormItem>
+
+            <!-- 记住账号和忘记密码 -->
+            <div class="form-options">
+              <Checkbox v-model:checked="formData.remember">
+                记住账号
+              </Checkbox>
+              <a class="forgot-password" href="#">忘记密码 ?</a>
             </div>
           </div>
-
-          <!-- 记住账号和忘记密码 -->
-          <div class="form-options">
-            <Checkbox v-model:checked="formData.remember">
-              记住账号
-            </Checkbox>
-            <a class="forgot-password" href="#">忘记密码 ?</a>
-          </div>
-        </div>
+        </Form>
 
         <!-- 登录按钮 -->
         <Button
           type="primary"
           class="login-button"
           size="large"
-          :disabled="!validateCaptcha()"
           @click="handleLogin"
         >
           登录
@@ -387,11 +417,50 @@ async function handleLogin() {
         }
       }
 
+      .login-form {
+        width: 100%;
+
+        :deep(.ant-form-item) {
+          margin-bottom: 0;
+        }
+      }
+
+      .form-item-no-margin {
+        position: relative;
+
+        :deep(.ant-form-item-control) {
+          position: static;
+        }
+
+        :deep(.ant-form-item-control-input) {
+          min-height: auto;
+        }
+
+        :deep(.ant-form-item-explain) {
+          position: absolute;
+          top: 100%;
+          left: 0;
+          min-height: 0;
+          margin-top: 2px;
+        }
+
+        :deep(.ant-form-item-explain-error) {
+          font-family: 'Microsoft YaHei', sans-serif;
+          font-size: 12px;
+          line-height: 20px;
+          color: #ff4d4f;
+        }
+      }
+
       .form-inputs {
         display: flex;
         flex-direction: column;
         gap: 24px;
         width: 100%;
+
+        :deep(.ant-form-item) {
+          margin-bottom: 0;
+        }
 
         .login-input {
           height: 40px;

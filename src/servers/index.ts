@@ -79,15 +79,7 @@ request.interceptors.request.use(
 request.interceptors.response.use(
   (response: AxiosResponse) => {
     const { data } = response
-
-    // 根据业务状态码处理
-    if (data.code !== undefined) {
-      if (data.code === 200 || data.success === true) {
-        return data
-      }
-    }
-
-    // 如果没有 code 字段，直接返回 data
+    console.log(data, '1231231')
     return data
   },
 )
