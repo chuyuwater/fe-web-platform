@@ -82,6 +82,15 @@ request.interceptors.response.use(
     console.log(data, '1231231')
     return data
   },
+  (error: any) => {
+    // 如果有响应数据，返回响应数据而不是直接reject
+    // 这样即使状态码是400/500等，也能拿到接口返回的错误信息
+    if (error.response?.data) {
+      return Promise.resolve(error.response.data)
+    }
+    // 如果没有响应数据（网络错误等），则reject
+    return Promise.reject(error)
+  },
 )
 
 export default request

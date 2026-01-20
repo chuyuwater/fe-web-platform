@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Rule } from 'ant-design-vue/es/form'
 import { LockOutlined, UserOutlined } from '@ant-design/icons-vue'
-import { Button, Checkbox, Form, FormItem, Input, Spin } from 'ant-design-vue'
+import { Button, Checkbox, Form, FormItem, Input, message, Spin } from 'ant-design-vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCaptcha, login } from '@/servers/user'
@@ -102,40 +102,49 @@ async function handleLogin() {
       captchaId: captchaKey.value,
       captchaCode: formData.value.captchaCode,
     })
-    console.log('登录成功', res)
 
-    // 存储登录信息到localStorage
-    if (res.data) {
-      setUserInfo({
-        adminFlag: res.data.adminFlag,
-        avatar: res.data.avatar,
-        lastLoginTime: res.data.lastLoginTime,
-        orgId: res.data.orgId,
-        realName: res.data.realName,
-        tenantId: res.data.tenantId,
-        token: res.data.token,
-        userId: res.data.userId,
-      })
-    }
+    // 检查返回的状态码，判断是否成功
+    // 通常 status === 200 或 status === 0 表示成功，具体根据后端接口定义
+    if (res.status === 200 || res.status === 0) {
+      console.log('登录成功', res)
 
-    // 处理记住账号
-    if (formData.value.remember) {
-      // 如果勾选了记住账号，存储账号信息
-      setRememberAccount({
-        username: formData.value.username,
-      })
+      // 存储登录信息到localStorage
+      if (res.data) {
+        setUserInfo(res.data)
+      }
+
+      // 处理记住账号
+      if (formData.value.remember) {
+        // 如果勾选了记住账号，存储账号信息
+        setRememberAccount({
+          username: formData.value.username,
+        })
+      }
+      else {
+        // 如果没有勾选，清除存储的账号信息
+        removeRememberAccount()
+      }
+
+      // 跳转到首页
+      router.push('/')
     }
     else {
-      // 如果没有勾选，清除存储的账号信息
-      removeRememberAccount()
+      // 登录失败，显示错误信息
+      const errorMsg = res.msg || '登录失败，请检查账号密码'
+      message.error(errorMsg)
+      console.error('登录失败:', res)
+      // 刷新验证码
+      refreshCaptcha()
     }
-
-    // 跳转到首页
-    router.push('/')
   }
-  catch (error) {
-    console.error('登录失败:', error)
-    // 可以在这里添加错误提示信息
+  catch (error: any) {
+    // 处理网络错误、超时等真正的异常情况
+    // 注意：400/500 等 HTTP 错误不会进入这里，因为响应拦截器会返回数据
+    const errorMsg = error?.message || '网络错误，请检查网络连接后重试'
+    message.error(errorMsg)
+    console.error('登录异常:', error)
+    // 刷新验证码
+    refreshCaptcha()
   }
 }
 </script>
