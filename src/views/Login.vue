@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Rule } from 'ant-design-vue/es/form'
-import { LockOutlined, UserOutlined } from '@ant-design/icons-vue'
+import { LockOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
 import { Button, Checkbox, Form, FormItem, Input, message, Spin } from 'ant-design-vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -124,6 +124,8 @@ async function handleLogin() {
         // 如果没有勾选，清除存储的账号信息
         removeRememberAccount()
       }
+      // 显示登录成功提示
+      message.success('登录成功')
 
       // 跳转到首页
       router.push('/')
@@ -177,11 +179,7 @@ async function handleLogin() {
 
         <!-- 登录方式切换 -->
         <div class="login-type-tabs">
-          <div
-            class="tab-item"
-            :class="{ active: loginType === 'account' }"
-            @click="handleLoginTypeChange('account')"
-          >
+          <div class="tab-item" :class="{ active: loginType === 'account' }" @click="handleLoginTypeChange('account')">
             账号登录
           </div>
           <!-- <div
@@ -195,22 +193,11 @@ async function handleLogin() {
         </div>
 
         <!-- 表单输入区域 -->
-        <Form
-          ref="formRef"
-          :model="formData"
-          :rules="rules"
-          layout="vertical"
-          class="login-form"
-        >
+        <Form ref="formRef" :model="formData" :rules="rules" layout="vertical" class="login-form">
           <div class="form-inputs">
             <!-- 账号输入框 -->
             <FormItem name="username" class="form-item-no-margin">
-              <Input
-                v-model:value="formData.username"
-                class="login-input"
-                placeholder="请输入账号"
-                size="large"
-              >
+              <Input v-model:value="formData.username" class="login-input" placeholder="请输入账号" size="large">
                 <template #prefix>
                   <UserOutlined />
                 </template>
@@ -220,10 +207,7 @@ async function handleLogin() {
             <!-- 密码输入框 -->
             <FormItem name="password" class="form-item-no-margin">
               <Input
-                v-model:value="formData.password"
-                class="login-input"
-                type="password"
-                placeholder="请输入密码"
+                v-model:value="formData.password" class="login-input" type="password" placeholder="请输入密码"
                 size="large"
                 :visibility-toggle="{ visible: passwordVisible, onVisibleChange: (v: boolean) => { passwordVisible = v } }"
               >
@@ -236,20 +220,14 @@ async function handleLogin() {
             <!-- 图形验证码 -->
             <FormItem name="captchaCode" class="form-item-no-margin">
               <div class="captcha-section">
-                <Input
-                  v-model:value="formData.captchaCode"
-                  class="captcha-input"
-                  placeholder="请输入验证码"
-                  size="large"
-                />
+                <Input v-model:value="formData.captchaCode" class="captcha-input" placeholder="请输入验证码" size="large">
+                  <template #prefix>
+                    <SafetyOutlined />
+                  </template>
+                </Input>
                 <div class="captcha-image-wrapper" @click="refreshCaptcha">
                   <Spin :spinning="captchaLoading" size="small">
-                    <img
-                      v-if="captchaImage"
-                      :src="captchaImage"
-                      alt="验证码"
-                      class="captcha-image"
-                    >
+                    <img v-if="captchaImage" :src="captchaImage" alt="验证码" class="captcha-image">
                   </Spin>
                   <div class="captcha-refresh-hint">
                     点击刷新
@@ -269,12 +247,7 @@ async function handleLogin() {
         </Form>
 
         <!-- 登录按钮 -->
-        <Button
-          type="primary"
-          class="login-button"
-          size="large"
-          @click="handleLogin"
-        >
+        <Button type="primary" class="login-button" size="large" @click="handleLogin">
           登录
         </Button>
 
@@ -479,6 +452,17 @@ async function handleLogin() {
 
           :deep(.ant-input) {
             font-family: 'Microsoft YaHei', sans-serif;
+
+            // 覆盖浏览器自动填充的背景颜色
+            &:-webkit-autofill,
+            &:-webkit-autofill:hover,
+            &:-webkit-autofill:focus,
+            &:-webkit-autofill:active {
+              -webkit-box-shadow: 0 0 0 1000px white inset !important;
+              box-shadow: 0 0 0 1000px white inset !important;
+              -webkit-text-fill-color: inherit !important;
+              transition: background-color 5000s ease-in-out 0s;
+            }
           }
 
           :deep(.ant-input-prefix) {
@@ -501,6 +485,21 @@ async function handleLogin() {
 
             :deep(.ant-input) {
               font-family: 'Microsoft YaHei', sans-serif;
+
+              // 覆盖浏览器自动填充的背景颜色
+              &:-webkit-autofill,
+              &:-webkit-autofill:hover,
+              &:-webkit-autofill:focus,
+              &:-webkit-autofill:active {
+                -webkit-box-shadow: 0 0 0 1000px white inset !important;
+                box-shadow: 0 0 0 1000px white inset !important;
+                -webkit-text-fill-color: inherit !important;
+                transition: background-color 5000s ease-in-out 0s;
+              }
+            }
+
+            :deep(.ant-input-prefix) {
+              color: #b7c4cc;
             }
           }
 
@@ -596,7 +595,8 @@ async function handleLogin() {
         font-size: 16px;
         line-height: 24px;
         font-weight: 400;
-        color:#fff;
+        color: #fff;
+
         &:hover {
           background-color: #0066cc;
           border-color: #0066cc;

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { Badge, Dropdown } from 'ant-design-vue'
+import { Menu as AntMenu, Badge, Dropdown, MenuItem } from 'ant-design-vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getUserInfo } from '../utils/storage'
+import defaultAvatar from '@/assets/default-avatar.svg'
+import { logout } from '@/servers/user'
+import { getUserInfo, removeToken, removeUserInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
 const selectApplication = ref('首页')
@@ -10,6 +12,11 @@ const router = useRouter()
 const route = useRoute()
 
 const userInfo = computed(() => getUserInfo())
+
+// 获取用户头像，如果没有则使用默认头像
+const userAvatar = computed(() => {
+  return userInfo.value?.avatar || defaultAvatar
+})
 
 // 判断是否是首页
 const isHomePage = computed(() => route.path === '/')
@@ -56,6 +63,15 @@ watch(() => route.path, (path) => {
 onMounted(() => {
   updateIndicator()
 })
+
+// 退出登录
+async function handleLogout() {
+  const res = await logout()
+  console.log(res)
+  removeUserInfo()
+  removeToken()
+  router.push('/login')
+}
 </script>
 
 <template>
@@ -95,13 +111,32 @@ onMounted(() => {
                 <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4C8.68628 4.00001 6 6.6863 6 10V13.7224C6 14.1654 5.82404 14.5902 5.51082 14.9034L4.81612 14.2087L5.51082 14.9034L5 15.4142L5 16H19V15.4142L18.4892 14.9034C18.176 14.5901 18 14.1653 18 13.7224V10C18 6.68629 15.3137 3.99999 12 4ZM4 10C4 5.58173 7.58171 2.00001 12 2C16.4183 1.99999 20 5.58172 20 10V13.5858L20.4142 14C20.7893 14.3751 21 14.8838 21 15.4142V16C21 17.1046 20.1046 18 19 18H16V18C16 20.2092 14.2091 22 12 22C9.79086 22 8 20.2092 8 18V18H5C3.89543 18 3 17.1046 3 16V15.4142C3 14.8838 3.21071 14.3751 3.58579 14L4.22555 14.6398L3.58579 14L4 13.5858V10ZM10 18C10 19.1046 10.8954 20 12 20C13.1046 20 14 19.1046 14 18H10Z" fill="#212529" />
               </svg>
             </Badge>
-            <Dropdown>
+            <Dropdown :trigger="['hover']">
               <div class="header-right-user">
-                <div class="header-right-user-avatar" :style="{ backgroundImage: `url(${userInfo?.avatar})` }" />
+                <img
+                  :src="userAvatar"
+                  alt="用户头像"
+                  class="header-right-user-avatar"
+                  draggable="false"
+                >
                 <div class="header-right-user-name">
                   {{ userInfo?.realName }}
                 </div>
               </div>
+              <template #overlay>
+                <AntMenu @click="handleLogout">
+                  <MenuItem key="logout">
+                    <div style="display: flex; align-items: center;">
+                      <svg
+                        width="1em" height="1em" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
+                      >
+                        <path d="M533.333333 64a21.333333 21.333333 0 0 1 21.333334 21.333333v42.666667a21.333333 21.333333 0 0 1-21.333334 21.333333H170.666667v725.333334h362.666666a21.333333 21.333333 0 0 1 21.333334 21.333333v42.666667a21.333333 21.333333 0 0 1-21.333334 21.333333H170.666667a85.333333 85.333333 0 0 1-85.226667-81.066667L85.333333 874.666667V149.333333a85.333333 85.333333 0 0 1 81.066667-85.226666L170.666667 64h362.666666z m194.581334 219.584l183.168 183.168a64 64 0 0 1 2.88 87.424l-2.88 3.072-183.168 183.168a21.333333 21.333333 0 0 1-30.165334 0l-30.165333-30.165333a21.333333 21.333333 0 0 1 0-30.165334L792.96 554.666667H362.666667a21.333333 21.333333 0 0 1-21.333334-21.333334v-42.666666a21.333333 21.333333 0 0 1 21.333334-21.333334h430.293333l-125.376-125.418666a21.333333 21.333333 0 0 1 0-30.165334l30.165333-30.165333a21.333333 21.333333 0 0 1 30.165334 0z" />
+                      </svg>
+                      <span style="margin-left: 8px;">退出登录</span>
+                    </div>
+                  </MenuItem>
+                </AntMenu>
+              </template>
             </Dropdown>
           </div>
         </div>
@@ -231,11 +266,23 @@ onMounted(() => {
       align-items: center;
       gap: 12px;
       flex-shrink: 0;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 4px;
+      transition: background-color 0.3s;
+
+      &:hover {
+        background-color: rgba(0, 0, 0, 0.04);
+      }
+
       .header-right-user-avatar{
         width: 36px;
         height: 36px;
         border-radius: 50%;
-        background-color: #0080FF;
+        object-fit: cover;
+        user-select: none;
+        -webkit-user-drag: none;
+        pointer-events: none;
       }
       .header-right-user-name{
         font-size: 14px;

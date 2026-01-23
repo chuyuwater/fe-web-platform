@@ -41,3 +41,10 @@ export function login(data: {
     data,
   })
 }
+
+export function logout() {
+  return request({
+    url: '/api/portal/v1/auth/logout',
+    method: 'post',
+  })
+}

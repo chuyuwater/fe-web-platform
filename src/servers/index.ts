@@ -1,6 +1,6 @@
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import axios from 'axios'
-import { getToken } from '@/utils/storage'
+import { getToken, getUserInfo } from '@/utils/storage'
 
 /**
  * 请求响应数据结构
@@ -63,8 +63,12 @@ request.interceptors.request.use(
     // 检查是否在白名单内，如果在白名单内则不添加 token
     if (!isInWhitelist(fullUrl)) {
       const token = getToken()
+      const userInfo = getUserInfo()
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`
+        config.headers['X-AUTH-TOKEN'] = token
+        config.headers['X-APP-ID'] = 'portal'
+        config.headers['X-ORG-ID'] = userInfo?.orgId
       }
     }
 
