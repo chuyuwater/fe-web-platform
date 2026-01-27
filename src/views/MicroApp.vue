@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import WujieVue from 'wujie-vue3'
 import { getAppByName } from '../config/apps'
+import { getToken, getUserInfo } from '../utils/storage'
 
 const route = useRoute()
 const error = ref<string | null>(null)
@@ -28,11 +29,9 @@ const appUrl = computed(() => {
 // 传递给子应用的 props
 const appProps = computed(() => ({
   ...appConfig.value?.props,
-  // 可以传递主应用的数据给子应用
-  mainAppData: {
-    theme: 'dark',
-    user: { name: '管理员' },
-  },
+  // 传递用户信息和 token 给子应用
+  userInfo: getUserInfo(),
+  token: getToken(),
 }))
 
 // 生命周期事件
