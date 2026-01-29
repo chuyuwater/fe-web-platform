@@ -229,7 +229,7 @@ const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
   border-right: 1px solid #f0f0f0;
 
   &.menu-collapsed {
-    width: 80px;
+    width: 50px;
   }
 
   &::-webkit-scrollbar {

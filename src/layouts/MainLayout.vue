@@ -2,7 +2,7 @@
 import { Menu as AntMenu, Badge, Dropdown, MenuItem } from 'ant-design-vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import defaultAvatar from '@/assets/default-avatar.svg'
+import defaultAvatar from '@/assets/default-avatar.png'
 import { logout } from '@/servers/user'
 import { getUserInfo, removeToken, removeUserInfo } from '../utils/storage'
 import Menu from './Menu.vue'
