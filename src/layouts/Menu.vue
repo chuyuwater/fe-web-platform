@@ -77,7 +77,7 @@ const menuData: MenuItem[] = [
     children: [
       {
         key: 'user-list',
-        title: '组织列表',
+        title: '用户列表',
         icon: 'setting',
         path: '/user-list',
       },
