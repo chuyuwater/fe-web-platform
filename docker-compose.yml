@@ -1,0 +1,7 @@
+services:
+  portal-web:
+    container_name: portal-web
+    restart: always
+    image: dev.chuyuwater.cn:32003/dev/portal-web:latest
+    ports:
+      - "23002:80"
