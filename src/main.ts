@@ -1,4 +1,4 @@
-import Antd from 'ant-design-vue'
+// import Antd from 'ant-design-vue'
 import { createApp } from 'vue'
 import WujieVue from 'wujie-vue3'
 import App from './App.vue'
@@ -11,7 +11,7 @@ import './styles/scrollbar.less'
 const app = createApp(App)
 
 // 注册 Ant Design Vue
-app.use(Antd)
+// app.use(Antd)
 
 // 注册路由
 app.use(router)
