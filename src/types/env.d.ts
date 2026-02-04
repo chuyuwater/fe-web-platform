@@ -1,0 +1,13 @@
+/// <reference types="vite/client" />
+
+/** 环境变量类型声明 */
+interface ImportMetaEnv {
+  /** 当前环境变量 dev 开发环境| test 测试环境| pre 预发环境| prod 生产环境 */
+  readonly VITE_APP_ENV: 'dev' | 'test' | 'pre' | 'prod'
+  /** 代理 URL */
+  readonly VITE_PROXY_URL: string
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv
+}

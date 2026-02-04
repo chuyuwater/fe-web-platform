@@ -7,8 +7,15 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vue-tsc -b && vite build",
+    "dev": "vite --mode dev",
+    "dev:test": "vite --mode test",
+    "dev:pre": "vite --mode pre",
+    "dev:prod": "vite --mode prod",
+    "build": "vue-tsc -b && vite build --mode prod",
+    "build:dev": "vue-tsc -b && vite build --mode dev",
+    "build:test": "vue-tsc -b && vite build --mode test",
+    "build:pre": "vue-tsc -b && vite build --mode pre",
+    "build:prod": "vue-tsc -b && vite build --mode prod",
     "preview": "vite preview",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
