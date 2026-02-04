@@ -28,17 +28,8 @@ export interface MicroApp {
  */
 export const microApps: MicroApp[] = [
   {
-    name: 'app-vue',
-    url: 'http://localhost:5174/',
-    title: 'Vue 子应用',
-    icon: '🟢',
-    showInMenu: true,
-    exec: 'alive',
-    preload: false,
-  },
-  {
     name: 'application-store',
-    url: 'http://localhost:5174/application-store',
+    url: '/portal-basic-platform/application-store',
     title: '应用商店',
     icon: 'home',
     showInMenu: true,
@@ -47,7 +38,7 @@ export const microApps: MicroApp[] = [
   },
   {
     name: 'my-application',
-    url: 'http://localhost:5174/my-application',
+    url: '/portal-basic-platform/my-application',
     title: '我的应用',
     icon: 'home',
     showInMenu: true,
@@ -56,7 +47,7 @@ export const microApps: MicroApp[] = [
   },
   {
     name: 'tenant-list',
-    url: 'http://localhost:5174/tenant-list',
+    url: '/portal-basic-platform/tenant-list',
     title: '租户管理',
     icon: 'home',
     showInMenu: true,
@@ -65,7 +56,7 @@ export const microApps: MicroApp[] = [
   },
   {
     name: 'organization-list',
-    url: 'http://localhost:5174/organization-list',
+    url: '/portal-basic-platform/organization-list',
     title: '组织管理',
     icon: 'home',
     showInMenu: true,
@@ -74,7 +65,7 @@ export const microApps: MicroApp[] = [
   },
   {
     name: 'user-list',
-    url: 'http://localhost:5174/user-list',
+    url: '/portal-basic-platform/user-list',
     title: '用户管理',
     icon: 'user',
     showInMenu: true,
@@ -83,7 +74,7 @@ export const microApps: MicroApp[] = [
   },
   {
     name: 'role-management',
-    url: 'http://localhost:5174/role-management',
+    url: '/portal-basic-platform/role-management',
     title: '角色管理',
     icon: 'user',
     showInMenu: true,
