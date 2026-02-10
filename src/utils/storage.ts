@@ -27,6 +27,7 @@ export interface UserInfo {
  */
 export interface RememberAccount {
   username: string
+  accountType?: 'account' | 'phone' | 'email'
 }
 
 /**

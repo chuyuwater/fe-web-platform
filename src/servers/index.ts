@@ -1,6 +1,8 @@
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import { message } from 'ant-design-vue'
 import axios from 'axios'
-import { getToken, getUserInfo } from '@/utils/storage'
+import router from '@/router'
+import { getToken, getUserInfo, removeToken, removeUserInfo } from '@/utils/storage'
 
 /**
  * 请求响应数据结构
@@ -79,6 +81,20 @@ request.interceptors.request.use(
   },
 )
 
+/**
+ * 处理401未授权，执行退出登录
+ */
+function handleUnauthorized() {
+  console.warn('[请求] 401 未授权，执行退出登录')
+  // 清除用户信息和 token
+  removeUserInfo()
+  removeToken()
+  // 提示用户
+  message.warning('登录已过期，请重新登录')
+  // 跳转到登录页
+  router.push('/login')
+}
+
 // 响应拦截器
 request.interceptors.response.use(
   (response: AxiosResponse) => {
@@ -87,6 +103,12 @@ request.interceptors.response.use(
     return data
   },
   (error: any) => {
+    // 处理 401 未授权
+    if (error.response?.status === 401) {
+      handleUnauthorized()
+      return Promise.reject(error)
+    }
+
     // 如果有响应数据，返回响应数据而不是直接reject
     // 这样即使状态码是400/500等，也能拿到接口返回的错误信息
     if (error.response?.data) {

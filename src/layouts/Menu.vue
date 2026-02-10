@@ -10,7 +10,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons-vue'
 import { Menu } from 'ant-design-vue'
-import { computed, h, ref } from 'vue'
+import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 // 菜单项接口
@@ -161,25 +161,37 @@ const selectedKeys = computed(() => {
   return key ? [key] : []
 })
 
-// 默认展开的菜单
-const openKeys = computed(() => {
-  const path = route.path
-  // 查找包含当前路径的父级菜单
-  const findParentKeys = (items: MenuItem[], parentKey?: string): string[] => {
-    for (const item of items) {
-      if (item.path === path && parentKey) {
-        return [parentKey]
-      }
-      if (item.children) {
-        const found = findParentKeys(item.children, item.key)
-        if (found.length > 0)
-          return found
-      }
+// 查找包含当前路径的父级菜单
+function findParentKeys(items: MenuItem[], path: string, parentKey?: string): string[] {
+  for (const item of items) {
+    if (item.path === path && parentKey) {
+      return [parentKey]
     }
-    return []
+    if (item.children) {
+      const found = findParentKeys(item.children, path, item.key)
+      if (found.length > 0)
+        return found
+    }
   }
-  return findParentKeys(menuData)
-})
+  return []
+}
+
+// 展开的菜单 - 使用 ref 以便响应式更新
+const openKeys = ref<string[]>(findParentKeys(menuData, route.path))
+
+// 监听路由变化，自动展开对应菜单
+watch(
+  () => route.path,
+  (newPath) => {
+    const parentKeys = findParentKeys(menuData, newPath)
+    if (parentKeys.length > 0) {
+      // 合并新的父级 key，避免关闭已展开的菜单
+      const newOpenKeys = [...new Set([...openKeys.value, ...parentKeys])]
+      openKeys.value = newOpenKeys
+    }
+  },
+  { immediate: true },
+)
 
 // 创建路径映射
 const pathMap = new Map<string, string>()
@@ -213,8 +225,12 @@ const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
       </div>
     </div>
     <Menu
-      mode="inline" :inline-collapsed="collapsed" :items="menuItems" :selected-keys="selectedKeys"
-      :default-open-keys="openKeys" @click="handleMenuClick"
+      v-model:open-keys="openKeys"
+      mode="inline"
+      :inline-collapsed="collapsed"
+      :items="menuItems"
+      :selected-keys="selectedKeys"
+      @click="handleMenuClick"
     />
   </div>
 </template>

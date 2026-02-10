@@ -14,6 +14,7 @@ export function getCaptcha(): Promise<GetCaptchaResponse> {
     method: 'get',
   })
 }
+
 interface LoginResponse {
   status: number
   msg: string
@@ -26,14 +27,16 @@ interface LoginResponse {
     tenantId: string
     token: string
     userId: string
-  }
+  } | { nameCn: string, id: string }[]
 }
 export function login(data: {
-  account: string
+  account?: string // 账号
+  phone?: string // 手机号
+  email?: string // 邮箱
   password: string
   captchaId: string
   captchaCode: string
-  tenantId?: string
+  tenantId?: string // 租户id
 }): Promise<LoginResponse> {
   return request({
     url: '/api/portal/v1/auth/login',
