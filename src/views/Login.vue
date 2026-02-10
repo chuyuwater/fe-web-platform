@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Rule } from 'ant-design-vue/es/form'
 import { LockOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
-import { Button, Checkbox, Form, FormItem, Input, message, Spin } from 'ant-design-vue'
-import { onMounted, ref } from 'vue'
+import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin } from 'ant-design-vue'
+import { computed, h, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCaptcha, login } from '@/servers/user'
 import { getRememberAccount, removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
@@ -12,6 +12,19 @@ const router = useRouter()
 
 // 登录方式
 const loginType = ref<'account' | 'scan' | 'sms' | 'email'>('account')
+
+// 账号类型（账号/手机号/邮箱）
+const accountType = ref<'account' | 'phone' | 'email'>('account')
+
+// 账号输入框占位符
+const accountTypePlaceholder = computed(() => {
+  const map: Record<string, string> = {
+    account: '请输入账号',
+    phone: '请输入手机号',
+    email: '请输入邮箱',
+  }
+  return map[accountType.value]
+})
 
 // 表单实例
 const formRef = ref()
@@ -24,8 +37,10 @@ const formData = ref({
   remember: false,
 })
 
-// 密码可见性
-const passwordVisible = ref(false)
+// 切换账号类型时清除 username 校验
+watch(accountType, () => {
+  formRef.value?.clearValidate('username')
+})
 
 // 验证码相关
 const captchaImage = ref('')
@@ -33,17 +48,34 @@ const captchaKey = ref('')
 const captchaLoading = ref(false)
 
 // 表单校验规则
-const rules: Record<string, Rule[]> = {
-  username: [
-    { required: true, message: '请输入账号', trigger: 'blur' },
-  ],
-  password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-  ],
-  captchaCode: [
-    { required: true, message: '请输入验证码', trigger: 'blur' },
-  ],
-}
+const rules = computed<Record<string, Rule[]>>(() => {
+  const usernameRules: Rule[] = [
+    { required: true, message: accountTypePlaceholder.value, trigger: 'blur' },
+  ]
+  if (accountType.value === 'phone') {
+    usernameRules.push({
+      pattern: /^1\d{10}$/,
+      message: '请输入正确的手机号',
+      trigger: 'blur',
+    })
+  }
+  else if (accountType.value === 'email') {
+    usernameRules.push({
+      type: 'email',
+      message: '请输入正确的邮箱地址',
+      trigger: 'blur',
+    })
+  }
+  return {
+    username: usernameRules,
+    password: [
+      { required: true, message: '请输入密码', trigger: 'blur' },
+    ],
+    captchaCode: [
+      { required: true, message: '请输入验证码', trigger: 'blur' },
+    ],
+  }
+})
 
 // 获取验证码
 async function loadCaptcha() {
@@ -71,11 +103,14 @@ function refreshCaptcha() {
 
 onMounted(() => {
   loadCaptcha()
-  // 回填记住的账号
+  // 回填记住的账号和类型
   const rememberedAccount = getRememberAccount()
   if (rememberedAccount?.username) {
     formData.value.username = rememberedAccount.username
     formData.value.remember = true
+    if (rememberedAccount.accountType) {
+      accountType.value = rememberedAccount.accountType
+    }
   }
 })
 
@@ -96,12 +131,22 @@ async function handleLogin() {
   }
 
   try {
-    const res = await login({
-      account: formData.value.username,
+    // 根据账号类型传递对应字段
+    const loginParams: Parameters<typeof login>[0] = {
       password: formData.value.password,
       captchaId: captchaKey.value,
       captchaCode: formData.value.captchaCode,
-    })
+    }
+    if (accountType.value === 'phone') {
+      loginParams.phone = formData.value.username
+    }
+    else if (accountType.value === 'email') {
+      loginParams.email = formData.value.username
+    }
+    else {
+      loginParams.account = formData.value.username
+    }
+    const res = await login(loginParams)
 
     // 检查返回的状态码，判断是否成功
     // 通常 status === 200 或 status === 0 表示成功，具体根据后端接口定义
@@ -109,15 +154,16 @@ async function handleLogin() {
       console.log('登录成功', res)
 
       // 存储登录信息到localStorage
-      if (res.data) {
+      if (res.data && !Array.isArray(res.data)) {
         setUserInfo(res.data)
       }
 
       // 处理记住账号
       if (formData.value.remember) {
-        // 如果勾选了记住账号，存储账号信息
+        // 如果勾选了记住账号，存储账号信息和类型
         setRememberAccount({
           username: formData.value.username,
+          accountType: accountType.value,
         })
       }
       else {
@@ -129,6 +175,10 @@ async function handleLogin() {
 
       // 跳转到首页
       router.push('/')
+    }
+    else if (res.status === 100 && Array.isArray(res.data)) {
+      // 多租户场景：弹出租户选择弹窗
+      showTenantModal(res.data, loginParams)
     }
     else {
       // 登录失败，显示错误信息
@@ -148,6 +198,72 @@ async function handleLogin() {
     // 刷新验证码
     refreshCaptcha()
   }
+}
+
+// 显示租户选择弹窗
+function showTenantModal(tenants: { nameCn: string, id: string }[], loginParams: Parameters<typeof login>[0]) {
+  const selectedId = ref(tenants[0]?.id || '')
+  Modal.confirm({
+    title: '请选择租户',
+    icon: null,
+    maskClosable: false,
+    okText: '确认',
+    cancelText: '取消',
+    content: () => h(Select as any, {
+      value: selectedId.value,
+      onChange: (value: string) => {
+        selectedId.value = value
+      },
+      options: tenants.map(tenant => ({ label: tenant.nameCn, value: tenant.id })),
+      style: {
+        width: '100%',
+        marginTop: '16px',
+      },
+      placeholder: '请选择租户',
+    }),
+    async onOk() {
+      if (!selectedId.value) {
+        message.error('请选择租户')
+        throw new Error('请选择租户')
+      }
+      try {
+        const res = await login({
+          ...loginParams,
+          tenantId: selectedId.value,
+        })
+        if (res.status === 200 || res.status === 0) {
+          if (res.data && !Array.isArray(res.data)) {
+            setUserInfo(res.data)
+          }
+          if (formData.value.remember) {
+            setRememberAccount({
+              username: formData.value.username,
+              accountType: accountType.value,
+            })
+          }
+          else {
+            removeRememberAccount()
+          }
+          message.success('登录成功')
+          router.push('/')
+        }
+        else {
+          const errorMsg = res.msg || '登录失败，请检查账号密码'
+          message.error(errorMsg)
+          refreshCaptcha()
+        }
+      }
+      catch (error: any) {
+        const errorMsg = error?.message || '网络错误，请检查网络连接后重试'
+        message.error(errorMsg)
+        refreshCaptcha()
+        throw error
+      }
+    },
+    onCancel() {
+      refreshCaptcha()
+    },
+  })
 }
 </script>
 
@@ -197,24 +313,37 @@ async function handleLogin() {
           <div class="form-inputs">
             <!-- 账号输入框 -->
             <FormItem name="username" class="form-item-no-margin">
-              <Input v-model:value="formData.username" class="login-input" placeholder="请输入账号" size="large">
-                <template #prefix>
-                  <UserOutlined />
-                </template>
-              </Input>
+              <InputGroup compact class="account-input-group">
+                <Select v-model:value="accountType" class="account-type-select" size="large">
+                  <SelectOption value="phone">
+                    手机号
+                  </SelectOption>
+                  <SelectOption value="account">
+                    用户账号
+                  </SelectOption>
+                  <SelectOption value="email">
+                    邮箱
+                  </SelectOption>
+                </Select>
+                <Input v-model:value="formData.username" class="login-input account-input" :placeholder="accountTypePlaceholder" size="large">
+                  <template #prefix>
+                    <UserOutlined />
+                  </template>
+                </Input>
+              </InputGroup>
             </FormItem>
 
             <!-- 密码输入框 -->
             <FormItem name="password" class="form-item-no-margin">
-              <Input
-                v-model:value="formData.password" class="login-input" type="password" placeholder="请输入密码"
+              <InputPassword
+                v-model:value="formData.password" class="login-input" placeholder="请输入密码"
                 size="large"
-                :visibility-toggle="{ visible: passwordVisible, onVisibleChange: (v: boolean) => { passwordVisible = v } }"
+                :visibility-toggle="true"
               >
                 <template #prefix>
                   <LockOutlined />
                 </template>
-              </Input>
+              </InputPassword>
             </FormItem>
 
             <!-- 图形验证码 -->
@@ -470,6 +599,40 @@ async function handleLogin() {
           }
         }
 
+        .account-input-group {
+          display: flex !important;
+          width: 100%;
+
+          .account-type-select {
+            width: 105px;
+            flex-shrink: 0;
+
+            :deep(.ant-select-selector) {
+              height: 40px;
+              border-radius: 3px 0 0 3px;
+              font-family: 'Microsoft YaHei', sans-serif;
+              font-size: 14px;
+              color: #212529;
+              display: flex;
+              align-items: center;
+            }
+
+            :deep(.ant-select-arrow) {
+              color: #b7c4cc;
+            }
+          }
+
+          .account-input {
+            flex: 1;
+            width: 0;
+            height: 40px;
+
+            :deep(.ant-input) {
+              border-radius: 0 3px 3px 0;
+            }
+          }
+        }
+
         .captcha-section {
           display: flex;
           gap: 12px;
@@ -613,5 +776,11 @@ async function handleLogin() {
       }
     }
   }
+}
+
+:global(.ant-modal-confirm-content) {
+  max-width: 100% !important;
+  width: 100%;
+  margin-bottom: 16px;
 }
 </style>
