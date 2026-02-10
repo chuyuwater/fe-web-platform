@@ -33,6 +33,13 @@ WujieVue.bus.$on('unauthorized', () => {
   router.push('/login')
 })
 
+// 监听跳转到首页事件（从 NotFound 页面触发）
+WujieVue.bus.$on('navigateToHome', () => {
+  console.log('[主应用] 收到跳转到首页通知')
+  // 跳转到主应用首页
+  router.replace({ name: 'Home' })
+})
+
 // 预加载配置的微应用
 microApps.forEach((microApp) => {
   if (microApp.preload) {

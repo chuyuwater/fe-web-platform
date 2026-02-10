@@ -1,24 +1,24 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
-
-const router = useRouter()
+import { Button } from 'ant-design-vue'
+import WujieVue from 'wujie-vue3'
 
 function goHome() {
-  router.push('/home')
+  // 通过 wujie bus 通知主应用跳转到首页
+  WujieVue.bus.$emit('navigateToHome')
 }
 </script>
 
 <template>
   <div class="not-found">
     <div class="content">
-      <div class="error-code">
-        404
-      </div>
-      <h1>页面未找到</h1>
-      <p>抱歉，您访问的页面不存在或已被移除</p>
-      <button class="home-btn" @click="goHome">
-        🏠 返回首页
-      </button>
+      <img src="@/assets/404.png" alt="404">
+      <h1>404</h1>
+      <p style="color: #666;font-size: 14px;">
+        很抱歉，当前页面找不到了...
+      </p>
+      <Button type="primary" @click="goHome">
+        返回首页
+      </Button>
     </div>
   </div>
 </template>
@@ -32,9 +32,10 @@ function goHome() {
   background: var(--bg-primary);
 }
 
-.content {
-  text-align: center;
-  padding: 40px;
+.content {display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 .error-code {
