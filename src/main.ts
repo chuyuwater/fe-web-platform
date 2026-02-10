@@ -1,5 +1,6 @@
 // import Antd from 'ant-design-vue'
 import { message } from 'ant-design-vue'
+import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import WujieVue from 'wujie-vue3'
 import App from './App.vue'
@@ -10,8 +11,10 @@ import 'ant-design-vue/dist/reset.css'
 import './style.css'
 import './styles/scrollbar.less'
 
+const pinia = createPinia()
 const app = createApp(App)
 
+app.use(pinia)
 // 注册 Ant Design Vue
 // app.use(Antd)
 

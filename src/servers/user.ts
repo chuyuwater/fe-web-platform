@@ -15,19 +15,21 @@ export function getCaptcha(): Promise<GetCaptchaResponse> {
   })
 }
 
+export interface LoginInfo {
+  adminFlag: number
+  avatar: string
+  lastLoginTime: string
+  orgId: string | null
+  realName: string
+  tenantId: string
+  token: string
+  userId: string
+}
+
 interface LoginResponse {
   status: number
   msg: string
-  data: {
-    adminFlag: number
-    avatar: string
-    lastLoginTime: string
-    orgId: string | null
-    realName: string
-    tenantId: string
-    token: string
-    userId: string
-  } | { nameCn: string, id: string }[]
+  data: LoginInfo | { nameCn: string, id: string }[]
 }
 export function login(data: {
   account?: string // 账号
@@ -49,5 +51,12 @@ export function logout() {
   return request({
     url: '/api/portal/v1/auth/logout',
     method: 'post',
+  })
+}
+
+export function getUserInfo() {
+  return request({
+    url: '/api/portal/v1/self/profile',
+    method: 'get',
   })
 }

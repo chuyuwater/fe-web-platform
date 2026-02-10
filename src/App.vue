@@ -1,5 +1,33 @@
 <script setup lang="ts">
+import { onBeforeMount, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { getUserInfo } from '@/servers/user'
 // 主应用根组件
+import useGlobalStore from '@/store/global'
+import { getUserInfo as getLocalUserInfo, getToken, updateUserInfo } from './utils/storage'
+
+const route = useRoute()
+const globalStore = useGlobalStore()
+onBeforeMount(() => {
+  globalStore.setToken(getToken())
+  globalStore.setUserInfo(getLocalUserInfo())
+})
+onMounted(() => {
+  const token = getToken()
+  if (route.path !== '/login' && token) {
+    getUserInfo().then((res) => {
+      if (res.status === 0) {
+        const { realName, avatar } = res.data
+        const userInfo = {
+          realName,
+          avatar,
+        }
+        globalStore.updateUserInfo(userInfo)
+        updateUserInfo(userInfo)
+      }
+    })
+  }
+})
 </script>
 
 <template>

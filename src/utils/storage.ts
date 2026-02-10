@@ -103,6 +103,22 @@ export function getUserInfo(): UserInfo | null {
 }
 
 /**
+ * 更新部分用户信息
+ */
+export function updateUserInfo(partialUserInfo: Partial<UserInfo>): void {
+  const currentUserInfo = getUserInfo()
+  if (!currentUserInfo) {
+    return
+  }
+  // 合并现有用户信息和新的部分信息
+  const updatedUserInfo: UserInfo = {
+    ...currentUserInfo,
+    ...partialUserInfo,
+  }
+  setUserInfo(updatedUserInfo)
+}
+
+/**
  * 移除用户信息
  */
 export function removeUserInfo(): void {
@@ -124,7 +140,7 @@ export function setToken(token: string): void {
 /**
  * 获取 Token
  */
-export function getToken(): string | null {
+export function getToken(): string | undefined {
   // 优先从单独的 token 存储中获取
   try {
     const token = localStorage.getItem(CHUYU_PLATFORM_TOKEN)
@@ -137,7 +153,7 @@ export function getToken(): string | null {
   }
   // 如果没有单独的 token，则从 userInfo 中获取
   const userInfo = getUserInfo()
-  return userInfo?.token || null
+  return userInfo?.token
 }
 
 /**

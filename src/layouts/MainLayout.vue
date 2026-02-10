@@ -1,23 +1,19 @@
 <script setup lang="ts">
 import { Menu as AntMenu, Badge, Dropdown, MenuItem } from 'ant-design-vue'
+import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/default-avatar.png'
 import { logout } from '@/servers/user'
-import { getUserInfo, removeToken, removeUserInfo } from '../utils/storage'
+import useGlobalStore from '@/store/global'
+import { removeToken, removeUserInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
 const selectApplication = ref('首页')
 const router = useRouter()
 const route = useRoute()
-
-const userInfo = computed(() => getUserInfo())
-
-// 获取用户头像，如果没有则使用默认头像
-const userAvatar = computed(() => {
-  return userInfo.value?.avatar || defaultAvatar
-})
-
+const globalStore = useGlobalStore()
+const { userInfo } = storeToRefs(globalStore)
 // 判断是否是首页
 const isHomePage = computed(() => route.path === '/')
 
@@ -114,7 +110,7 @@ async function handleLogout() {
             <Dropdown :trigger="['hover']">
               <div class="header-right-user">
                 <img
-                  :src="userAvatar"
+                  :src="userInfo?.avatar || defaultAvatar"
                   alt="用户头像"
                   class="header-right-user-avatar"
                   draggable="false"

@@ -5,11 +5,11 @@ import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, mes
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCaptcha, login } from '@/servers/user'
+import useGlobalStore from '@/store/global'
 import { getRememberAccount, removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
-// import loginBackground from '@/assets/login-bg.png'
 
 const router = useRouter()
-
+const globalStore = useGlobalStore()
 // 登录方式
 const loginType = ref<'account' | 'scan' | 'sms' | 'email'>('account')
 
@@ -234,6 +234,8 @@ function showTenantModal(tenants: { nameCn: string, id: string }[], loginParams:
         if (res.status === 200 || res.status === 0) {
           if (res.data && !Array.isArray(res.data)) {
             setUserInfo(res.data)
+            globalStore.setUserInfo(res.data as any)
+            globalStore.setToken(res.data.token)
           }
           if (formData.value.remember) {
             setRememberAccount({
