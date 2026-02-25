@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { MenuProps } from 'ant-design-vue'
+import type { PlatformKey } from '@/config/apps'
+import type { MenuItem } from '@/config/menus'
 import {
   AppstoreOutlined,
   HomeOutlined,
@@ -12,103 +14,21 @@ import {
 import { Menu } from 'ant-design-vue'
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { platformMenus } from '@/config/menus'
 
-// 菜单项接口
-interface MenuItem {
-  key: string
-  title: string
-  icon?: string
-  path?: string
-  children?: MenuItem[]
-}
-
-// 菜单数据配置
-const menuData: MenuItem[] = [
-  {
-    key: 'home',
-    title: '应用管理',
-    icon: 'home',
-    path: '/',
-    children: [
-      {
-        key: 'application-store',
-        title: '应用列表',
-        icon: 'app',
-        path: '/application-store',
-      },
-      {
-        key: 'my-application',
-        title: '我的应用',
-        icon: 'app',
-        path: '/my-application',
-      },
-    ],
-  },
-  {
-    key: 'tenant-management',
-    title: '租户管理',
-    icon: 'team',
-    children: [
-      {
-        key: 'tenant-list',
-        title: '租户列表',
-        icon: 'setting',
-        path: '/tenant-list',
-      },
-    ],
-  },
-  {
-    key: 'organization-management',
-    title: '组织管理',
-    icon: 'setting',
-    children: [
-      {
-        key: 'organization-list',
-        title: '组织列表',
-        icon: 'setting',
-        path: '/organization-list',
-      },
-    ],
-  },
-  {
-    key: 'user-management',
-    title: '用户管理',
-    icon: 'user',
-    children: [
-      {
-        key: 'user-list',
-        title: '用户列表',
-        icon: 'setting',
-        path: '/user-list',
-      },
-    ],
-  },
-  {
-    key: 'role',
-    title: '权限管理',
-    icon: 'setting',
-    children: [
-      {
-        key: 'role-management',
-        title: '角色管理',
-        icon: 'setting',
-        path: '/role-management',
-      },
-    ],
-  },
-]
+const props = withDefaults(defineProps<{ platform?: PlatformKey }>(), {
+  platform: 'basic',
+})
 
 const router = useRouter()
 const route = useRoute()
 
-// 菜单收起状态
 const collapsed = ref(false)
 
 function toggleCollapsed() {
   collapsed.value = !collapsed.value
 }
 
-// 图标映射
 const iconComponents: Record<string, any> = {
   home: HomeOutlined,
   app: AppstoreOutlined,
@@ -117,11 +37,11 @@ const iconComponents: Record<string, any> = {
   user: UserOutlined,
 }
 
-// 转换菜单数据为 antd 格式
+const menuData = computed(() => platformMenus[props.platform] ?? [])
+
 function transformMenuItems(items: MenuItem[]): MenuProps['items'] {
   return items.map((item) => {
     const icon = item.icon ? h(iconComponents[item.icon] || SettingOutlined) : undefined
-
     if (item.children && item.children.length > 0) {
       return {
         key: item.key,
@@ -130,7 +50,6 @@ function transformMenuItems(items: MenuItem[]): MenuProps['items'] {
         children: transformMenuItems(item.children),
       }
     }
-
     return {
       key: item.key,
       icon,
@@ -139,34 +58,30 @@ function transformMenuItems(items: MenuItem[]): MenuProps['items'] {
   })
 }
 
-const menuItems = computed(() => transformMenuItems(menuData))
+const menuItems = computed(() => transformMenuItems(menuData.value))
 
-// 当前激活的菜单项
-const selectedKeys = computed(() => {
-  const path = route.path
-  // 递归查找匹配的菜单项
-  const findActiveKey = (items: MenuItem[]): string | null => {
-    for (const item of items) {
-      if (item.path === path)
-        return item.key
-      if (item.children) {
-        const found = findActiveKey(item.children)
-        if (found)
-          return found
-      }
+function findActiveKey(items: MenuItem[], path: string): string | null {
+  for (const item of items) {
+    if (item.path === path)
+      return item.key
+    if (item.children) {
+      const found = findActiveKey(item.children, path)
+      if (found)
+        return found
     }
-    return null
   }
-  const key = findActiveKey(menuData)
+  return null
+}
+
+const selectedKeys = computed(() => {
+  const key = findActiveKey(menuData.value, route.path)
   return key ? [key] : []
 })
 
-// 查找包含当前路径的父级菜单
 function findParentKeys(items: MenuItem[], path: string, parentKey?: string): string[] {
   for (const item of items) {
-    if (item.path === path && parentKey) {
+    if (item.path === path && parentKey)
       return [parentKey]
-    }
     if (item.children) {
       const found = findParentKeys(item.children, path, item.key)
       if (found.length > 0)
@@ -176,43 +91,43 @@ function findParentKeys(items: MenuItem[], path: string, parentKey?: string): st
   return []
 }
 
-// 展开的菜单 - 使用 ref 以便响应式更新
-const openKeys = ref<string[]>(findParentKeys(menuData, route.path))
+const openKeys = ref<string[]>([])
 
-// 监听路由变化，自动展开对应菜单
+// 平台切换时重置展开状态，路由变化时自动展开对应菜单
 watch(
-  () => route.path,
-  (newPath) => {
-    const parentKeys = findParentKeys(menuData, newPath)
+  [() => props.platform, () => route.path],
+  ([_platform, newPath], [oldPlatform]) => {
+    if (_platform !== oldPlatform) {
+      openKeys.value = findParentKeys(menuData.value, newPath)
+      return
+    }
+    const parentKeys = findParentKeys(menuData.value, newPath)
     if (parentKeys.length > 0) {
-      // 合并新的父级 key，避免关闭已展开的菜单
-      const newOpenKeys = [...new Set([...openKeys.value, ...parentKeys])]
-      openKeys.value = newOpenKeys
+      openKeys.value = [...new Set([...openKeys.value, ...parentKeys])]
     }
   },
   { immediate: true },
 )
 
-// 创建路径映射
-const pathMap = new Map<string, string>()
-function buildPathMap(items: MenuItem[]) {
-  for (const item of items) {
-    if (item.path) {
-      pathMap.set(item.key, item.path)
-    }
-    if (item.children) {
-      buildPathMap(item.children)
+// 路径映射（随菜单数据变化自动重建）
+const pathMap = computed(() => {
+  const map = new Map<string, string>()
+  function build(items: MenuItem[]) {
+    for (const item of items) {
+      if (item.path)
+        map.set(item.key, item.path)
+      if (item.children)
+        build(item.children)
     }
   }
-}
-buildPathMap(menuData)
+  build(menuData.value)
+  return map
+})
 
-// 点击菜单项
 const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
-  const path = pathMap.get(key as string)
-  if (path) {
+  const path = pathMap.value.get(key as string)
+  if (path)
     router.push(path)
-  }
 }
 </script>
 
@@ -277,7 +192,14 @@ const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
 
   :deep(.ant-menu) {
     border-inline-end: none !important;
-
+    .ant-menu-item{
+      padding-left: 12px !important;
+    }
+    .ant-menu-sub{
+      .ant-menu-item{
+      padding-left: 24px !important;
+    }
+    }
     .ant-menu-submenu-title {
       padding-left: 12px !important;
     }

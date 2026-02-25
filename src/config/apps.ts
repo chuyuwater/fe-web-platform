@@ -3,13 +3,20 @@
  * 在此处配置需要加载的子应用
  */
 
+/** 平台标识 */
+export type PlatformKey = 'basic' | 'ops'
+
 export interface MicroApp {
   /** 子应用唯一标识 */
   name: string
-  /** 子应用入口地址 */
+  /** 子应用入口地址（wujie 加载地址） */
   url: string
   /** 菜单显示名称 */
   title: string
+  /** 所属平台 */
+  platform: PlatformKey
+  /** 自定义路由路径，默认为 /${name} */
+  routePath?: string
   /** 菜单图标 */
   icon?: string
   /** 是否在菜单中显示 */
@@ -27,10 +34,12 @@ export interface MicroApp {
  * 请根据实际情况修改子应用的入口地址
  */
 export const microApps: MicroApp[] = [
+  // ========== 基础平台 ==========
   {
     name: 'application-store',
     url: '/portal-basic-platform/application-store',
     title: '应用商店',
+    platform: 'basic',
     icon: 'home',
     showInMenu: true,
     exec: 'alive',
@@ -40,6 +49,7 @@ export const microApps: MicroApp[] = [
     name: 'my-application',
     url: '/portal-basic-platform/my-application',
     title: '我的应用',
+    platform: 'basic',
     icon: 'home',
     showInMenu: true,
     exec: 'alive',
@@ -49,6 +59,7 @@ export const microApps: MicroApp[] = [
     name: 'tenant-list',
     url: '/portal-basic-platform/tenant-list',
     title: '租户管理',
+    platform: 'basic',
     icon: 'home',
     showInMenu: true,
     exec: 'alive',
@@ -58,6 +69,7 @@ export const microApps: MicroApp[] = [
     name: 'organization-list',
     url: '/portal-basic-platform/organization-list',
     title: '组织管理',
+    platform: 'basic',
     icon: 'home',
     showInMenu: true,
     exec: 'alive',
@@ -67,6 +79,7 @@ export const microApps: MicroApp[] = [
     name: 'user-list',
     url: '/portal-basic-platform/user-list',
     title: '用户管理',
+    platform: 'basic',
     icon: 'user',
     showInMenu: true,
     exec: 'alive',
@@ -76,18 +89,166 @@ export const microApps: MicroApp[] = [
     name: 'role-management',
     url: '/portal-basic-platform/role-management',
     title: '角色管理',
+    platform: 'basic',
     icon: 'user',
     showInMenu: true,
+    exec: 'alive',
+    preload: false,
+  },
+  // ========== 运维平台 ==========
+  {
+    name: 'ops-home',
+    url: '/ops/home',
+    title: '首页',
+    platform: 'ops',
+    routePath: '/ops/home',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-region',
+    url: '/ops/region',
+    title: '区域站点设置',
+    platform: 'ops',
+    routePath: '/ops/region',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-slaRuleIndex',
+    url: '/ops/slaRuleIndex',
+    title: 'SLA规则设置',
+    platform: 'ops',
+    routePath: '/ops/slaRuleIndex',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-incidentAlertRuleList',
+    url: '/ops/incidentAlertRuleList',
+    title: '告警工单自动生成规则',
+    platform: 'ops',
+    routePath: '/ops/incidentAlertRuleList',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-inspection',
+    url: '/ops/inspection',
+    title: '巡检工单管理',
+    platform: 'ops',
+    routePath: '/ops/inspection',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-inspection-plan',
+    url: '/ops/inspection-plan',
+    title: '巡检计划',
+    platform: 'ops',
+    routePath: '/ops/inspection-plan',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-inspection-template',
+    url: '/ops/inspection-template',
+    title: '巡检模板',
+    platform: 'ops',
+    routePath: '/ops/inspection-template',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-inspection-template-item',
+    url: '/ops/inspection-template-item',
+    title: '巡检常用项模板',
+    platform: 'ops',
+    routePath: '/ops/inspection-template-item',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-inspection-template-detail',
+    url: '/ops/inspection-template-detail',
+    title: '巡检模板明细',
+    platform: 'ops',
+    routePath: '/ops/inspection-template-detail',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-repair',
+    url: '/ops/repair',
+    title: '维修工单管理',
+    platform: 'ops',
+    routePath: '/ops/repair',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-incidentAlert',
+    url: '/ops/incidentAlert',
+    title: '告警工单管理',
+    platform: 'ops',
+    routePath: '/ops/incidentAlert',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-emergency-alert',
+    url: '/ops/emergency-alert',
+    title: '告警信息管理',
+    platform: 'ops',
+    routePath: '/ops/emergency-alert',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-emergency-warning',
+    url: '/ops/emergency-warning',
+    title: '预警信息管理',
+    platform: 'ops',
+    routePath: '/ops/emergency-warning',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-dict',
+    url: '/ops/dict',
+    title: '数据字典',
+    platform: 'ops',
+    routePath: '/ops/dict',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-permission',
+    url: '/ops/permission',
+    title: '权限',
+    platform: 'ops',
+    routePath: '/ops/permission',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'ops-wiki',
+    url: '/ops/wiki',
+    title: '知识中心',
+    platform: 'ops',
+    routePath: '/ops/wiki',
     exec: 'alive',
     preload: false,
   },
 ]
 
 /**
- * 获取菜单中显示的应用列表
+ * 获取菜单中显示的应用列表（可按平台过滤）
  */
-export function getMenuApps(): MicroApp[] {
-  return microApps.filter(app => app.showInMenu !== false)
+export function getMenuApps(platform?: PlatformKey): MicroApp[] {
+  return microApps.filter(
+    app => app.showInMenu !== false && (platform ? app.platform === platform : true),
+  )
 }
 
 /**

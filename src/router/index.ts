@@ -4,9 +4,9 @@ import { microApps } from '../config/apps'
 import MainLayout from '../layouts/MainLayout.vue'
 import { getToken } from '../utils/storage'
 
-// 动态生成微应用路由
+// 动态生成微应用路由（支持 routePath 自定义路由路径）
 const microAppRoutes: RouteRecordRaw[] = microApps.map(app => ({
-  path: `/${app.name}/:path*`,
+  path: `${app.routePath ?? `/${app.name}`}/:path*`,
   name: app.name,
   component: () => import('../views/MicroApp.vue'),
   meta: {

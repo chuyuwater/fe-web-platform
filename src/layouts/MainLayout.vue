@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { PlatformKey } from '@/config/apps'
 import { Menu as AntMenu, Badge, Dropdown, MenuItem } from 'ant-design-vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/default-avatar.png'
+import { getDefaultPath, getPlatformByPath, platformConfigs } from '@/config/menus'
 import { logout } from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { removeToken, removeUserInfo } from '../utils/storage'
@@ -14,16 +16,21 @@ const router = useRouter()
 const route = useRoute()
 const globalStore = useGlobalStore()
 const { userInfo } = storeToRefs(globalStore)
-// 判断是否是首页
+
 const isHomePage = computed(() => route.path === '/')
 
-// 指示器样式
+/** 当前所属平台 key，供 Menu 组件使用 */
+const currentPlatform = computed<PlatformKey>(() => {
+  if (isHomePage.value)
+    return 'basic'
+  return getPlatformByPath(route.path)
+})
+
 const indicatorStyle = reactive({
   left: '0px',
   width: '0px',
 })
 
-// 更新指示器位置
 function updateIndicator(target?: HTMLElement) {
   nextTick(() => {
     const activeItem = target || document.querySelector('.header-right-menu-item-active') as HTMLElement
@@ -39,19 +46,20 @@ function updateIndicator(target?: HTMLElement) {
   })
 }
 
-function handleMenuClick(menu: string, path: string, event: MouseEvent) {
+function handleMenuClick(menu: string, platformKey: PlatformKey | 'home', event: MouseEvent) {
   selectApplication.value = menu
   updateIndicator(event.currentTarget as HTMLElement)
+  const path = platformKey === 'home' ? '/' : getDefaultPath(platformKey)
   router.push(path)
 }
 
-// 监听路由变化，同步选中状态
 watch(() => route.path, (path) => {
   if (path === '/') {
     selectApplication.value = '首页'
   }
   else {
-    selectApplication.value = '基础平台'
+    const matched = platformConfigs.find(c => path.startsWith(c.prefix))
+    selectApplication.value = matched?.label ?? '基础平台'
   }
   updateIndicator()
 }, { immediate: true })
@@ -84,16 +92,23 @@ async function handleLogout() {
             <div
               class="header-right-menu-item"
               :class="{ 'header-right-menu-item-active': selectApplication === '首页' }"
-              @click="handleMenuClick('首页', '/', $event)"
+              @click="handleMenuClick('首页', 'home', $event)"
             >
               首页
             </div>
             <div
               class="header-right-menu-item"
               :class="{ 'header-right-menu-item-active': selectApplication === '基础平台' }"
-              @click="handleMenuClick('基础平台', '/application-store', $event)"
+              @click="handleMenuClick('基础平台', 'basic', $event)"
             >
               基础平台
+            </div>
+            <div
+              class="header-right-menu-item"
+              :class="{ 'header-right-menu-item-active': selectApplication === '运维平台' }"
+              @click="handleMenuClick('运维平台', 'ops', $event)"
+            >
+              运维平台
             </div>
             <!-- 滑动指示器 -->
             <div class="menu-indicator" :style="indicatorStyle" />
@@ -140,7 +155,7 @@ async function handleLogout() {
     </header>
     <div class="body">
       <!-- 左侧菜单 - 首页不显示 -->
-      <Menu v-if="!isHomePage" />
+      <Menu v-if="!isHomePage" :platform="currentPlatform" />
 
       <!-- 右侧内容区域 -->
       <main class="content">
