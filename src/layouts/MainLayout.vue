@@ -22,7 +22,7 @@ const isHomePage = computed(() => route.path === '/')
 /** 当前所属平台 key，供 Menu 组件使用 */
 const currentPlatform = computed<PlatformKey>(() => {
   if (isHomePage.value)
-    return 'basic'
+    return 'portal'
   return getPlatformByPath(route.path)
 })
 
@@ -99,7 +99,7 @@ async function handleLogout() {
             <div
               class="header-right-menu-item"
               :class="{ 'header-right-menu-item-active': selectApplication === '基础平台' }"
-              @click="handleMenuClick('基础平台', 'basic', $event)"
+              @click="handleMenuClick('基础平台', 'portal', $event)"
             >
               基础平台
             </div>

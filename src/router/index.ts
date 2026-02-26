@@ -1,12 +1,11 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { createRouter, createWebHistory } from 'vue-router'
-import { microApps } from '../config/apps'
+import { getAppRoutePath, microApps } from '../config/apps'
 import MainLayout from '../layouts/MainLayout.vue'
 import { getToken } from '../utils/storage'
 
-// 动态生成微应用路由（支持 routePath 自定义路由路径）
 const microAppRoutes: RouteRecordRaw[] = microApps.map(app => ({
-  path: `${app.routePath ?? `/${app.name}`}/:path*`,
+  path: `${getAppRoutePath(app)}/:path*`,
   name: app.name,
   component: () => import('../views/MicroApp.vue'),
   meta: {

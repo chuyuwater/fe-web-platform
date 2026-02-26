@@ -4,7 +4,7 @@
  */
 
 /** 平台标识 */
-export type PlatformKey = 'basic' | 'ops'
+export type PlatformKey = 'portal' | 'ops'
 
 export interface MicroApp {
   /** 子应用唯一标识 */
@@ -39,7 +39,7 @@ export const microApps: MicroApp[] = [
     name: 'application-store',
     url: '/portal-basic-platform/application-store',
     title: '应用商店',
-    platform: 'basic',
+    platform: 'portal',
     icon: 'home',
     showInMenu: true,
     exec: 'alive',
@@ -49,7 +49,7 @@ export const microApps: MicroApp[] = [
     name: 'my-application',
     url: '/portal-basic-platform/my-application',
     title: '我的应用',
-    platform: 'basic',
+    platform: 'portal',
     icon: 'home',
     showInMenu: true,
     exec: 'alive',
@@ -59,7 +59,7 @@ export const microApps: MicroApp[] = [
     name: 'tenant-list',
     url: '/portal-basic-platform/tenant-list',
     title: '租户管理',
-    platform: 'basic',
+    platform: 'portal',
     icon: 'home',
     showInMenu: true,
     exec: 'alive',
@@ -69,7 +69,7 @@ export const microApps: MicroApp[] = [
     name: 'organization-list',
     url: '/portal-basic-platform/organization-list',
     title: '组织管理',
-    platform: 'basic',
+    platform: 'portal',
     icon: 'home',
     showInMenu: true,
     exec: 'alive',
@@ -79,7 +79,7 @@ export const microApps: MicroApp[] = [
     name: 'user-list',
     url: '/portal-basic-platform/user-list',
     title: '用户管理',
-    platform: 'basic',
+    platform: 'portal',
     icon: 'user',
     showInMenu: true,
     exec: 'alive',
@@ -89,7 +89,7 @@ export const microApps: MicroApp[] = [
     name: 'role-management',
     url: '/portal-basic-platform/role-management',
     title: '角色管理',
-    platform: 'basic',
+    platform: 'portal',
     icon: 'user',
     showInMenu: true,
     exec: 'alive',
@@ -101,7 +101,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/home',
     title: '首页',
     platform: 'ops',
-    routePath: '/ops/home',
     exec: 'alive',
     preload: false,
   },
@@ -110,7 +109,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/region',
     title: '区域站点设置',
     platform: 'ops',
-    routePath: '/ops/region',
     exec: 'alive',
     preload: false,
   },
@@ -119,7 +117,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/slaRuleIndex',
     title: 'SLA规则设置',
     platform: 'ops',
-    routePath: '/ops/slaRuleIndex',
     exec: 'alive',
     preload: false,
   },
@@ -128,7 +125,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/incidentAlertRuleList',
     title: '告警工单自动生成规则',
     platform: 'ops',
-    routePath: '/ops/incidentAlertRuleList',
     exec: 'alive',
     preload: false,
   },
@@ -137,7 +133,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/inspection',
     title: '巡检工单管理',
     platform: 'ops',
-    routePath: '/ops/inspection',
     exec: 'alive',
     preload: false,
   },
@@ -146,7 +141,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/inspection-plan',
     title: '巡检计划',
     platform: 'ops',
-    routePath: '/ops/inspection-plan',
     exec: 'alive',
     preload: false,
   },
@@ -155,7 +149,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/inspection-template',
     title: '巡检模板',
     platform: 'ops',
-    routePath: '/ops/inspection-template',
     exec: 'alive',
     preload: false,
   },
@@ -164,7 +157,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/inspection-template-item',
     title: '巡检常用项模板',
     platform: 'ops',
-    routePath: '/ops/inspection-template-item',
     exec: 'alive',
     preload: false,
   },
@@ -173,7 +165,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/inspection-template-detail',
     title: '巡检模板明细',
     platform: 'ops',
-    routePath: '/ops/inspection-template-detail',
     exec: 'alive',
     preload: false,
   },
@@ -182,7 +173,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/repair',
     title: '维修工单管理',
     platform: 'ops',
-    routePath: '/ops/repair',
     exec: 'alive',
     preload: false,
   },
@@ -191,7 +181,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/incidentAlert',
     title: '告警工单管理',
     platform: 'ops',
-    routePath: '/ops/incidentAlert',
     exec: 'alive',
     preload: false,
   },
@@ -200,7 +189,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/emergency-alert',
     title: '告警信息管理',
     platform: 'ops',
-    routePath: '/ops/emergency-alert',
     exec: 'alive',
     preload: false,
   },
@@ -209,7 +197,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/emergency-warning',
     title: '预警信息管理',
     platform: 'ops',
-    routePath: '/ops/emergency-warning',
     exec: 'alive',
     preload: false,
   },
@@ -218,7 +205,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/dict',
     title: '数据字典',
     platform: 'ops',
-    routePath: '/ops/dict',
     exec: 'alive',
     preload: false,
   },
@@ -227,7 +213,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/permission',
     title: '权限',
     platform: 'ops',
-    routePath: '/ops/permission',
     exec: 'alive',
     preload: false,
   },
@@ -236,7 +221,6 @@ export const microApps: MicroApp[] = [
     url: '/ops/wiki',
     title: '知识中心',
     platform: 'ops',
-    routePath: '/ops/wiki',
     exec: 'alive',
     preload: false,
   },
@@ -256,4 +240,16 @@ export function getMenuApps(platform?: PlatformKey): MicroApp[] {
  */
 export function getAppByName(name: string): MicroApp | undefined {
   return microApps.find(app => app.name === name)
+}
+
+/**
+ * 计算微应用的路由路径：/micro/{platform}/{subPath}
+ * subPath 规则：如果 name 以 "{platform}-" 开头，则去掉前缀；否则直接使用 name
+ */
+export function getAppRoutePath(app: MicroApp): string {
+  if (app.routePath)
+    return app.routePath
+  const prefix = `${app.platform}-`
+  const subPath = app.name.startsWith(prefix) ? app.name.slice(prefix.length) : app.name
+  return `/micro/${app.platform}/${subPath}`
 }

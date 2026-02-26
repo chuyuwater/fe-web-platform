@@ -17,7 +17,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { platformMenus } from '@/config/menus'
 
 const props = withDefaults(defineProps<{ platform?: PlatformKey }>(), {
-  platform: 'basic',
+  platform: 'portal',
 })
 
 const router = useRouter()
