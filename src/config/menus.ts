@@ -84,15 +84,7 @@ export const platformMenus: Record<PlatformKey, MenuItem[]> = {
 
   ops: [
     { key: 'ops-home', title: '首页', icon: 'app', path: '/micro/ops/home' },
-    {
-      key: 'ops-emergency-group',
-      title: '警情中心',
-      icon: 'team',
-      children: [
-        { key: 'ops-emergency-alert', title: '告警信息管理', icon: 'team', path: '/micro/ops/emergency-alert' },
-        { key: 'ops-emergency-warning', title: '预警信息管理', icon: 'team', path: '/micro/ops/emergency-warning' },
-      ],
-    },
+    { key: 'ops-emergency-alert', title: '告警信息管理', icon: 'team', path: '/micro/ops/emergency-alert' },
     {
       key: 'ops-config',
       title: '配置中心',
@@ -113,7 +105,6 @@ export const platformMenus: Record<PlatformKey, MenuItem[]> = {
         { key: 'ops-inspection-plan', title: '巡检计划', icon: 'app', path: '/micro/ops/inspection-plan' },
         { key: 'ops-inspection-template', title: '巡检模板', icon: 'app', path: '/micro/ops/inspection-template' },
         { key: 'ops-inspection-template-item', title: '巡检常用项模板', icon: 'app', path: '/micro/ops/inspection-template-item' },
-        { key: 'ops-inspection-template-detail', title: '巡检模板明细', icon: 'app', path: '/micro/ops/inspection-template-detail' },
       ],
     },
     { key: 'ops-repair', title: '维修工单管理', icon: 'setting', path: '/micro/ops/repair' },
