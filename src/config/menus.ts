@@ -20,6 +20,7 @@ export const platformConfigs: {
 }[] = [
   { key: 'portal', prefix: '/micro/portal', label: '基础平台', defaultPath: '/micro/portal/application-store' },
   { key: 'ops', prefix: '/micro/ops', label: '运维平台', defaultPath: '/micro/ops/home' },
+  { key: 'project', prefix: '/micro/project', label: '项目管理', defaultPath: '/micro/project/filing' },
 ]
 
 /** 根据路由路径推断当前所属平台 */
