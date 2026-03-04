@@ -141,6 +141,13 @@ function handleEditProfile() {
             >
               运维平台
             </div>
+            <div
+              class="header-right-menu-item"
+              :class="{ 'header-right-menu-item-active': selectApplication === '项目管理' }"
+              @click="handleMenuClick('项目管理', 'project', $event)"
+            >
+              项目管理
+            </div>
             <!-- 滑动指示器 -->
             <div class="menu-indicator" :style="indicatorStyle" />
           </div>
