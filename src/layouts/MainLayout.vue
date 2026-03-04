@@ -2,7 +2,7 @@
 import type { AppCardDTO, ResTreeDTO, TreeNode } from '@/servers/client'
 import { Menu as AntMenu, Badge, Dropdown, MenuItem, Modal } from 'ant-design-vue'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/default-avatar.png'
 import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
@@ -43,6 +43,9 @@ const currentAppId = computed(() => {
   const id = route.params.appId
   return typeof id === 'string' ? id : (Array.isArray(id) ? id[0] : '')
 })
+
+/** 供 MicroApp 根据 customId 查找接口返回的 routeLink */
+provide('appMenuTree', appMenuTree)
 
 const indicatorStyle = reactive({
   left: '0px',

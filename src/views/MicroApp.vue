@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import type { Ref } from 'vue'
+import type { ResTreeDTO, TreeNode } from '@/servers/client'
 import { Spin } from 'ant-design-vue'
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import WujieVue from 'wujie-vue3'
+import { getResFromNode } from '@/servers/client'
 import { getMicroAppUrl } from '../config/apps'
 import { getToken, getUserInfo } from '../utils/storage'
 
@@ -10,18 +13,45 @@ const route = useRoute()
 const error = ref<string | null>(null)
 const loadingRef = ref<HTMLElement | null>(null)
 
+/** 当前应用菜单树（由 MainLayout provide），用于按 customId 取接口返回的 routeLink */
+const appMenuTree = inject<Ref<TreeNode<ResTreeDTO>[]>>('appMenuTree', ref([]))
+
 const appId = computed(() => {
   const id = route.params.appId
   return typeof id === 'string' ? id : (Array.isArray(id) ? id[0] : '')
 })
 
+/** 当前路由的 subPath（菜单 customId） */
 const subPath = computed(() => {
   const p = route.params.path
   return Array.isArray(p) ? p.filter(Boolean).join('/') : (p || '')
 })
 
-/** 当前微应用在 wujie 下的加载地址（应用名即路由，base 为 /{appId}） */
-const appUrl = computed(() => getMicroAppUrl(appId.value ?? '', subPath.value ?? ''))
+/** 从菜单树中根据 customId 查找接口返回的 routeLink */
+function findRouteLinkByCustomId(nodes: TreeNode<ResTreeDTO>[], customId: string): string | null {
+  for (const node of nodes) {
+    const res = getResFromNode(node)
+    if (res?.customId === customId && res?.routeLink)
+      return res.routeLink
+    const children = node.children ?? (node as any).children
+    if (Array.isArray(children) && children.length > 0) {
+      const found = findRouteLinkByCustomId(children, customId)
+      if (found)
+        return found
+    }
+  }
+  return null
+}
+
+/** 微应用加载地址：优先使用接口返回的 routeLink，无则回退为 /{appId}/{customId} */
+const appUrl = computed(() => {
+  const id = appId.value ?? ''
+  const customId = subPath.value ?? ''
+  const routeLink = findRouteLinkByCustomId(appMenuTree?.value ?? [], customId)
+  if (routeLink)
+    return routeLink
+  return getMicroAppUrl(id, customId)
+})
 
 /** 子应用实例名（wujie 保活用，需唯一） */
 const wujieName = computed(() => `micro-${appId.value}-${subPath.value || 'index'}`)
@@ -92,7 +122,7 @@ function handleDeactivated() {
       </div>
     </div>
 
-    <!-- 微应用容器 - 由 appId + path 解析的 url 加载子应用 -->
+    <!-- 微应用容器 - 使用接口返回的 routeLink 作为加载地址 -->
     <WujieVue
       v-if="appUrl"
       :sync="true"
