@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import type { MenuProps } from 'ant-design-vue'
-import type { PlatformKey } from '@/config/apps'
-import type { MenuItem } from '@/config/menus'
 import {
   AppstoreOutlined,
   HomeOutlined,
@@ -14,11 +12,19 @@ import {
 import { Menu } from 'ant-design-vue'
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { platformMenus } from '@/config/menus'
+import { getMicroRoutePrefix } from '@/config/apps'
+import type { ResTreeDTO, TreeNode } from '@/servers/client'
 
-const props = withDefaults(defineProps<{ platform?: PlatformKey }>(), {
-  platform: 'portal',
-})
+const props = withDefaults(
+  defineProps<{
+    appId: string
+    menuTree: TreeNode<ResTreeDTO>[]
+  }>(),
+  {
+    appId: '',
+    menuTree: () => [],
+  },
+)
 
 const router = useRouter()
 const route = useRoute()
@@ -37,55 +43,94 @@ const iconComponents: Record<string, any> = {
   user: UserOutlined,
 }
 
-const menuData = computed(() => platformMenus[props.platform] ?? [])
+function getRes(node: TreeNode<ResTreeDTO>): { nameCn: string; icon?: string; routeLink?: string; customId?: string; id?: string } | undefined {
+  const d = node.data ?? (node as any).data
+  const res = d?.res ?? (node as any).res
+  return res
+}
 
-function transformMenuItems(items: MenuItem[]): MenuProps['items'] {
-  return items.map((item) => {
-    const icon = item.icon ? h(iconComponents[item.icon] || SettingOutlined) : undefined
-    if (item.children && item.children.length > 0) {
+/** 从后端菜单树转换为 ant-design-vue Menu items，并收集 key -> path 映射 */
+function buildMenuItemsAndPathMap(
+  nodes: TreeNode<ResTreeDTO>[],
+  prefix: string,
+  pathMap: Map<string, string>,
+): MenuProps['items'] {
+  if (!nodes?.length)
+    return []
+
+  return nodes.map((node) => {
+    const res = getRes(node)
+    const nameCn = res?.nameCn ?? ''
+    const iconName = (res?.icon ?? 'setting') as string
+    const icon = h(iconComponents[iconName] || SettingOutlined)
+    const routeLink = res?.routeLink ?? res?.customId ?? ''
+    const key = res?.id ?? routeLink ?? String(Math.random())
+
+    const children = node.children ?? (node as any).children
+    const hasChildren = Array.isArray(children) && children.length > 0
+
+    if (hasChildren) {
+      const childItems = buildMenuItemsAndPathMap(children, prefix, pathMap)
       return {
-        key: item.key,
+        key,
         icon,
-        label: item.title,
-        children: transformMenuItems(item.children),
+        label: nameCn,
+        children: childItems,
       }
     }
+
+    if (routeLink) {
+      const fullPath = (routeLink.startsWith('/') ? `${prefix}${routeLink}` : `${prefix}/${routeLink}`).replace(/\/+/g, '/')
+      pathMap.set(key, fullPath)
+    }
+
     return {
-      key: item.key,
+      key,
       icon,
-      label: item.title,
+      label: nameCn,
     }
   })
 }
 
-const menuItems = computed(() => transformMenuItems(menuData.value))
+const routePrefix = computed(() => getMicroRoutePrefix(props.appId))
 
-function findActiveKey(items: MenuItem[], path: string): string | null {
-  for (const item of items) {
-    if (item.path === path)
-      return item.key
-    if (item.children) {
-      const found = findActiveKey(item.children, path)
-      if (found)
-        return found
-    }
+const menuState = computed(() => {
+  const pathMap = new Map<string, string>()
+  const items = buildMenuItemsAndPathMap(props.menuTree, routePrefix.value, pathMap) ?? []
+  return { menuItems: items, pathMap }
+})
+
+const pathMap = computed(() => menuState.value.pathMap)
+const menuItems = computed(() => menuState.value.menuItems)
+
+function findKeyByPath(path: string): string | null {
+  for (const [key, p] of pathMap.value) {
+    if (p === path || path.startsWith(p + '/'))
+      return key
   }
   return null
 }
 
 const selectedKeys = computed(() => {
-  const key = findActiveKey(menuData.value, route.path)
+  const key = findKeyByPath(route.path)
   return key ? [key] : []
 })
 
-function findParentKeys(items: MenuItem[], path: string, parentKey?: string): string[] {
+function findParentKeysForPath(path: string, items: MenuProps['items'], parentKey?: string): string[] {
+  if (!items)
+    return []
   for (const item of items) {
-    if (item.path === path && parentKey)
-      return [parentKey]
-    if (item.children) {
-      const found = findParentKeys(item.children, path, item.key)
-      if (found.length > 0)
-        return found
+    if (item && typeof item === 'object' && 'key' in item) {
+      const key = item.key as string
+      const p = pathMap.value.get(key)
+      if (p === path || (p && path.startsWith(p + '/')))
+        return parentKey ? [parentKey] : []
+      const children = (item as any).children
+      if (children?.length) {
+        const found = findParentKeysForPath(path, children, key)
+        if (found.length > 0)
+          return found
+      }
     }
   }
   return []
@@ -93,36 +138,15 @@ function findParentKeys(items: MenuItem[], path: string, parentKey?: string): st
 
 const openKeys = ref<string[]>([])
 
-// 平台切换时重置展开状态，路由变化时自动展开对应菜单
 watch(
-  [() => props.platform, () => route.path],
-  ([_platform, newPath], [oldPlatform]) => {
-    if (_platform !== oldPlatform) {
-      openKeys.value = findParentKeys(menuData.value, newPath)
-      return
-    }
-    const parentKeys = findParentKeys(menuData.value, newPath)
-    if (parentKeys.length > 0) {
-      openKeys.value = [...new Set([...openKeys.value, ...parentKeys])]
-    }
+  [() => props.appId, () => props.menuTree, () => route.path],
+  () => {
+    const keys = findParentKeysForPath(route.path, menuItems.value)
+    if (keys.length > 0)
+      openKeys.value = [...new Set([...openKeys.value, ...keys])]
   },
   { immediate: true },
 )
-
-// 路径映射（随菜单数据变化自动重建）
-const pathMap = computed(() => {
-  const map = new Map<string, string>()
-  function build(items: MenuItem[]) {
-    for (const item of items) {
-      if (item.path)
-        map.set(item.key, item.path)
-      if (item.children)
-        build(item.children)
-    }
-  }
-  build(menuData.value)
-  return map
-})
 
 const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
   const path = pathMap.value.get(key as string)

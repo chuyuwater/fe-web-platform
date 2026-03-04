@@ -1,0 +1,77 @@
+/**
+ * 鉴权中心 - 前端渲染相关接口
+ * 获取当前用户授权的应用列表、应用下的菜单（资源树）等
+ */
+import request from './index'
+
+/** 后端返回的应用卡片（授权应用） */
+export interface AppCardDTO {
+  appId: string
+  nameCn: string
+  icon?: string
+  memo?: string
+  /** 授权 id（GrantAppDTO 扩展字段） */
+  grantId?: string
+  /** 是否禁用 0-启用 1-禁用（GrantAppDTO 扩展字段） */
+  forbidden?: number
+  createTime?: string
+  createUser?: string
+  createUserName?: string
+}
+
+/** 资源树节点（菜单） */
+export interface ResourceTreeRes {
+  id: string
+  nameCn: string
+  appId: string
+  customId?: string
+  parentId?: string
+  idPath?: string
+  clientType?: number
+  icon?: string
+  /** 路由地址，用于前端跳转与微应用加载 */
+  routeLink?: string
+  showOrder?: number
+  hidden?: number
+  showLevel?: number
+}
+
+/** 资源树节点 DTO（后端返回的菜单节点） */
+export interface ResTreeDTO {
+  res?: ResourceTreeRes
+  perm?: unknown
+  granted?: boolean
+}
+
+/** 树节点（与后端 TreeNode 结构一致） */
+export interface TreeNode<T = unknown> {
+  data?: T
+  children?: TreeNode<T>[]
+}
+
+/** 获取当前用户有权访问的应用列表（用于导航栏） */
+export function listApps(): Promise<AppCardDTO[]> {
+  return request({
+    url: '/api/portal/v1/client/app',
+    method: 'get',
+  }).then((res: any) => (Array.isArray(res) ? res : res?.data ?? []))
+}
+
+/** PC 端 clientType */
+export const CLIENT_TYPE_PC = 1
+
+/**
+ * 获取当前用户、当前组织下、指定应用的资源树（菜单）
+ * 用于点击导航栏应用后渲染左侧菜单
+ */
+export function listAppMenuTree(appId: string): Promise<TreeNode<ResTreeDTO>[]> {
+  return request({
+    url: '/api/portal/v1/client/res',
+    method: 'get',
+    params: {
+      appId,
+      clientType: CLIENT_TYPE_PC,
+      withPerm: false,
+    },
+  }).then((res: any) => (Array.isArray(res) ? res : res?.data ?? []))
+}

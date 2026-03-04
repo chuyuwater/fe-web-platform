@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PlatformKey } from '@/config/apps'
+import type { AppCardDTO } from '@/servers/client'
 import { Menu as AntMenu, Badge, Dropdown, MenuItem, Modal } from 'ant-design-vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -7,13 +7,15 @@ import { useRoute, useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/default-avatar.png'
 import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
-import { getDefaultPath, getPlatformByPath, platformConfigs } from '@/config/menus'
+import { getMicroRoutePrefix } from '@/config/apps'
+import { listApps, listAppMenuTree } from '@/servers/client'
+import type { TreeNode } from '@/servers/client'
+import type { ResTreeDTO } from '@/servers/client'
 import { logout } from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { removeToken, removeUserInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
-const selectApplication = ref('首页')
 const router = useRouter()
 const route = useRoute()
 const globalStore = useGlobalStore()
@@ -22,19 +24,73 @@ const { userInfo } = storeToRefs(globalStore)
 const userInfoModalRef = ref<InstanceType<typeof UserInfoModal> | null>(null)
 const changePasswordModalRef = ref<InstanceType<typeof ChangePasswordModal> | null>(null)
 
+/** 当前用户授权的应用列表（导航栏） */
+const appList = ref<AppCardDTO[]>([])
+const loadingApps = ref(false)
+
+/** 当前选中的导航项：'home' 表示首页，否则为 appId */
+const selectApplication = ref<string>('home')
+
+/** 当前应用下的菜单树（左侧菜单数据），由接口 /client/res 返回 */
+const appMenuTree = ref<TreeNode<ResTreeDTO>[]>([])
+const loadingMenu = ref(false)
+
 const isHomePage = computed(() => route.path === '/')
 
-/** 当前所属平台 key，供 Menu 组件使用 */
-const currentPlatform = computed<PlatformKey>(() => {
-  if (isHomePage.value)
-    return 'portal'
-  return getPlatformByPath(route.path)
+/** 当前路由对应的 appId（在 /micro/:appId 下时） */
+const currentAppId = computed(() => {
+  const id = route.params.appId
+  return typeof id === 'string' ? id : (Array.isArray(id) ? id[0] : '')
 })
 
 const indicatorStyle = reactive({
   left: '0px',
   width: '0px',
 })
+
+/** 从菜单树中取第一个叶子节点的 path（用于进入应用时默认跳转） */
+function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
+  for (const node of nodes) {
+    const res = node.data?.res ?? (node as any).res
+    const routeLink = res?.routeLink ?? res?.customId
+    if (routeLink && (!node.children?.length))
+      return routeLink
+    if (node.children?.length) {
+      const found = getFirstLeafPath(node.children)
+      if (found)
+        return found
+    }
+  }
+  return null
+}
+
+/** 拉取用户授权的应用列表 */
+async function fetchAppList() {
+  loadingApps.value = true
+  try {
+    const list = await listApps()
+    appList.value = (list || []).filter((app: AppCardDTO) => app.forbidden !== 1)
+  }
+  finally {
+    loadingApps.value = false
+  }
+}
+
+/** 拉取指定应用下的菜单树 */
+async function fetchAppMenu(appId: string) {
+  if (!appId) {
+    appMenuTree.value = []
+    return
+  }
+  loadingMenu.value = true
+  try {
+    const tree = await listAppMenuTree(appId)
+    appMenuTree.value = tree || []
+  }
+  finally {
+    loadingMenu.value = false
+  }
+}
 
 function updateIndicator(target?: HTMLElement) {
   nextTick(() => {
@@ -51,25 +107,43 @@ function updateIndicator(target?: HTMLElement) {
   })
 }
 
-function handleMenuClick(menu: string, platformKey: PlatformKey | 'home', event: MouseEvent) {
-  selectApplication.value = menu
+function handleNavHome(event: MouseEvent) {
+  selectApplication.value = 'home'
   updateIndicator(event.currentTarget as HTMLElement)
-  const path = platformKey === 'home' ? '/' : getDefaultPath(platformKey)
+  router.push('/')
+}
+
+async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
+  selectApplication.value = app.appId
+  updateIndicator(event.currentTarget as HTMLElement)
+  await fetchAppMenu(app.appId)
+  const firstPath = getFirstLeafPath(appMenuTree.value)
+  const prefix = getMicroRoutePrefix(app.appId)
+  const path = firstPath
+    ? (firstPath.startsWith('/') ? `${prefix}${firstPath}` : `${prefix}/${firstPath}`).replace(/\/+/g, '/')
+    : prefix
   router.push(path)
 }
 
 watch(() => route.path, (path) => {
   if (path === '/') {
-    selectApplication.value = '首页'
+    selectApplication.value = 'home'
   }
-  else {
-    const matched = platformConfigs.find(c => path.startsWith(c.prefix))
-    selectApplication.value = matched?.label ?? '基础平台'
+  else if (path.startsWith('/micro/')) {
+    selectApplication.value = currentAppId.value ?? 'home'
   }
   updateIndicator()
 }, { immediate: true })
 
+watch(currentAppId, (appId) => {
+  if (appId)
+    fetchAppMenu(appId)
+  else
+    appMenuTree.value = []
+}, { immediate: true })
+
 onMounted(() => {
+  fetchAppList()
   updateIndicator()
 })
 
@@ -122,25 +196,20 @@ function handleEditProfile() {
           <div class="header-right-menu">
             <div
               class="header-right-menu-item"
-              :class="{ 'header-right-menu-item-active': selectApplication === '首页' }"
-              @click="handleMenuClick('首页', 'home', $event)"
+              :class="{ 'header-right-menu-item-active': selectApplication === 'home' }"
+              @click="handleNavHome($event)"
             >
               首页
             </div>
-            <div
-              class="header-right-menu-item"
-              :class="{ 'header-right-menu-item-active': selectApplication === '基础平台' }"
-              @click="handleMenuClick('基础平台', 'portal', $event)"
-            >
-              基础平台
-            </div>
-            <div
-              class="header-right-menu-item"
-              :class="{ 'header-right-menu-item-active': selectApplication === '运维平台' }"
-              @click="handleMenuClick('运维平台', 'ops', $event)"
-            >
-              运维平台
-            </div>
+            <template v-for="app in appList" :key="app.appId">
+              <div
+                class="header-right-menu-item"
+                :class="{ 'header-right-menu-item-active': selectApplication === app.appId }"
+                @click="handleNavApp(app, $event)"
+              >
+                {{ app.nameCn }}
+              </div>
+            </template>
             <!-- 滑动指示器 -->
             <div class="menu-indicator" :style="indicatorStyle" />
           </div>
@@ -184,8 +253,12 @@ function handleEditProfile() {
       </div>
     </header>
     <div class="body">
-      <!-- 左侧菜单 - 首页不显示 -->
-      <Menu v-if="!isHomePage" :platform="currentPlatform" />
+      <!-- 左侧菜单 - 进入应用后根据接口渲染 -->
+      <Menu
+        v-if="!isHomePage && currentAppId"
+        :app-id="currentAppId"
+        :menu-tree="appMenuTree"
+      />
 
       <!-- 右侧内容区域 -->
       <main class="content">

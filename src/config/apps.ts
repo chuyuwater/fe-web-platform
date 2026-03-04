@@ -237,3 +237,31 @@ export function getAppRoutePath(app: MicroApp): string {
   const subPath = app.name.startsWith(prefix) ? app.name.slice(prefix.length) : app.name
   return `/micro/${app.platform}/${subPath}`
 }
+
+/**
+ * 后端应用 appId 到子应用 baseUrl 的映射（用于动态微应用路由）
+ * 鉴权中心返回的 appId 与此处 key 对应，value 为 wujie 加载子应用时的基础路径
+ */
+export const appIdToBaseUrl: Record<string, string> = {
+  portal: '/portal-basic-platform',
+  ops: '/ops',
+}
+
+/**
+ * 根据 appId 与菜单路径（routeLink/customId）计算 wujie 子应用完整加载地址
+ */
+export function getMicroAppUrl(appId: string, subPath: string): string {
+  const base = appIdToBaseUrl[appId]
+  if (!base)
+    return ''
+  const baseNorm = base.endsWith('/') ? base.slice(0, -1) : base
+  const pathNorm = subPath.startsWith('/') ? subPath.slice(1) : subPath
+  return pathNorm ? `${baseNorm}/${pathNorm}` : baseNorm
+}
+
+/**
+ * 根据 appId 获取前端微应用路由前缀（/micro/{appId}）
+ */
+export function getMicroRoutePrefix(appId: string): string {
+  return `/micro/${appId}`
+}

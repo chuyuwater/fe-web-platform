@@ -3,33 +3,40 @@ import { Spin } from 'ant-design-vue'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import WujieVue from 'wujie-vue3'
-import { getAppByName } from '../config/apps'
+import { appIdToBaseUrl, getMicroAppUrl } from '../config/apps'
 import { getToken, getUserInfo } from '../utils/storage'
 
 const route = useRoute()
 const error = ref<string | null>(null)
 const loadingRef = ref<HTMLElement | null>(null)
-// 获取当前微应用配置
-const appConfig = computed(() => {
-  const appName = route.meta.appName as string
-  return getAppByName(appName)
+
+const appId = computed(() => {
+  const id = route.params.appId
+  return typeof id === 'string' ? id : (Array.isArray(id) ? id[0] : '')
 })
 
-// 微应用实际访问的 URL (保持子应用内部路由)
-const appUrl = computed(() => {
-  if (!appConfig.value)
-    return ''
-  const subPath = route.params.path
-  const pathStr = Array.isArray(subPath) ? subPath.join('/') : (subPath || '')
-  // 拼接时需要处理斜杠
-  const baseUrl = appConfig.value.url.endsWith('/') ? appConfig.value.url.slice(0, -1) : appConfig.value.url
-  return pathStr ? `${baseUrl}/${pathStr}` : appConfig.value.url
+const subPath = computed(() => {
+  const p = route.params.path
+  return Array.isArray(p) ? p.filter(Boolean).join('/') : (p || '')
 })
+
+/** 当前微应用在 wujie 下的加载地址（由 appId + 菜单 path 映射） */
+const appUrl = computed(() => {
+  const id = appId.value
+  const path = subPath.value
+  if (!id)
+    return ''
+  if (path)
+    return getMicroAppUrl(id, path)
+  const base = appIdToBaseUrl[id]
+  return base ? (base.endsWith('/') ? base.slice(0, -1) : base) : ''
+})
+
+/** 子应用实例名（wujie 保活用，需唯一） */
+const wujieName = computed(() => `micro-${appId.value}-${subPath.value || 'index'}`)
 
 // 传递给子应用的 props
 const appProps = computed(() => ({
-  ...appConfig.value?.props,
-  // 传递用户信息和 token 给子应用
   userInfo: getUserInfo(),
   token: getToken(),
 }))
@@ -37,38 +44,36 @@ const appProps = computed(() => ({
 // 生命周期事件
 function handleBeforeLoad() {
   error.value = null
-  console.log(`[wujie] ${appConfig.value?.name} 开始加载`)
+  console.log(`[wujie] ${wujieName.value} 开始加载`)
 }
 
 function handleBeforeMount() {
-  console.log(`[wujie] ${appConfig.value?.name} 即将挂载`)
+  console.log(`[wujie] ${wujieName.value} 即将挂载`)
 }
 
 function handleAfterMount() {
-  console.log(`[wujie] ${appConfig.value?.name} 挂载完成`)
+  console.log(`[wujie] ${wujieName.value} 挂载完成`)
 }
 
 function handleBeforeUnmount() {
-  console.log(`[wujie] ${appConfig.value?.name} 即将卸载`)
+  console.log(`[wujie] ${wujieName.value} 即将卸载`)
 }
 
 function handleAfterUnmount() {
-  console.log(`[wujie] ${appConfig.value?.name} 卸载完成`)
+  console.log(`[wujie] ${wujieName.value} 卸载完成`)
 }
 
 function handleLoadError(e: Error) {
   error.value = `加载失败: ${e.message}`
-  console.error(`[wujie] ${appConfig.value?.name} 加载失败`, e)
+  console.error(`[wujie] ${wujieName.value} 加载失败`, e)
 }
 
-// 子应用激活时触发（alive 模式专用，兼容子应用可能使用保活）
 function handleActivated() {
-  console.log(`[wujie] ${appConfig.value?.name} 已激活`)
+  console.log(`[wujie] ${wujieName.value} 已激活`)
 }
 
-// 子应用失活时触发（alive 模式专用）
 function handleDeactivated() {
-  console.log(`[wujie] ${appConfig.value?.name} 已失活`)
+  console.log(`[wujie] ${wujieName.value} 已失活`)
 }
 </script>
 
@@ -88,7 +93,7 @@ function handleDeactivated() {
         <h3>应用加载失败</h3>
         <p>{{ error }}</p>
         <p class="error-hint">
-          请检查子应用是否已启动：<code>{{ appConfig?.url }}</code>
+          请检查子应用是否已启动：<code>{{ appUrl }}</code>
         </p>
         <button class="retry-btn" @click="error = null">
           重新加载
@@ -96,11 +101,11 @@ function handleDeactivated() {
       </div>
     </div>
 
-    <!-- 微应用容器 - 重建模式，开启路由同步，使用 wujie 内置 loading -->
+    <!-- 微应用容器 - 由 appId + path 解析的 url 加载子应用 -->
     <WujieVue
-      v-if="appConfig"
+      v-if="appUrl"
       :sync="true"
-      :name="appConfig.name"
+      :name="wujieName"
       :url="appUrl"
       :loading="loadingRef"
       :props="appProps"
