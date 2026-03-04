@@ -16,7 +16,7 @@ onMounted(() => {
   const token = getToken()
   if (route.path !== '/login' && token) {
     getUserInfo().then((res) => {
-      if (res.status === 0) {
+      if (res.status === 0 && res.data) {
         const { realName, avatar } = res.data
         const userInfo = {
           realName,

@@ -82,7 +82,7 @@ async function handleLogout() {
   router.push('/login')
 }
 
-function handleUserMenuClick({ key }: { key: string }) {
+function handleUserMenuClick({ key }: { key: string | number }) {
   if (key === 'profile') {
     userInfoModalRef.value?.open()
     return
