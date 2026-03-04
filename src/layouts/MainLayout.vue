@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { PlatformKey } from '@/config/apps'
-import { Menu as AntMenu, Badge, Dropdown, MenuItem } from 'ant-design-vue'
+import { Menu as AntMenu, Badge, Dropdown, MenuItem, Modal } from 'ant-design-vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/default-avatar.png'
+import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
+import UserInfoModal from '@/components/UserInfoModal.vue'
 import { getDefaultPath, getPlatformByPath, platformConfigs } from '@/config/menus'
 import { logout } from '@/servers/user'
 import useGlobalStore from '@/store/global'
@@ -16,6 +18,9 @@ const router = useRouter()
 const route = useRoute()
 const globalStore = useGlobalStore()
 const { userInfo } = storeToRefs(globalStore)
+
+const userInfoModalRef = ref<InstanceType<typeof UserInfoModal> | null>(null)
+const changePasswordModalRef = ref<InstanceType<typeof ChangePasswordModal> | null>(null)
 
 const isHomePage = computed(() => route.path === '/')
 
@@ -76,6 +81,32 @@ async function handleLogout() {
   removeToken()
   router.push('/login')
 }
+
+function handleUserMenuClick({ key }: { key: string }) {
+  if (key === 'profile') {
+    userInfoModalRef.value?.open()
+    return
+  }
+  if (key === 'changePassword') {
+    changePasswordModalRef.value?.open()
+    return
+  }
+  if (key === 'logout') {
+    Modal.confirm({
+      title: '确定退出吗？',
+      okText: '退出',
+      cancelText: '取消',
+      onOk: () => handleLogout(),
+    })
+  }
+}
+
+function handleEditProfile() {
+  const id = userInfo.value?.userId
+  if (!id)
+    return
+  router.push(`/micro/portal/user-list/user/${id}`)
+}
 </script>
 
 <template>
@@ -135,16 +166,15 @@ async function handleLogout() {
                 </div>
               </div>
               <template #overlay>
-                <AntMenu @click="handleLogout">
+                <AntMenu @click="handleUserMenuClick">
+                  <MenuItem key="profile">
+                    用户信息
+                  </MenuItem>
+                  <MenuItem key="changePassword">
+                    修改密码
+                  </MenuItem>
                   <MenuItem key="logout">
-                    <div style="display: flex; align-items: center;">
-                      <svg
-                        width="1em" height="1em" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
-                      >
-                        <path d="M533.333333 64a21.333333 21.333333 0 0 1 21.333334 21.333333v42.666667a21.333333 21.333333 0 0 1-21.333334 21.333333H170.666667v725.333334h362.666666a21.333333 21.333333 0 0 1 21.333334 21.333333v42.666667a21.333333 21.333333 0 0 1-21.333334 21.333333H170.666667a85.333333 85.333333 0 0 1-85.226667-81.066667L85.333333 874.666667V149.333333a85.333333 85.333333 0 0 1 81.066667-85.226666L170.666667 64h362.666666z m194.581334 219.584l183.168 183.168a64 64 0 0 1 2.88 87.424l-2.88 3.072-183.168 183.168a21.333333 21.333333 0 0 1-30.165334 0l-30.165333-30.165333a21.333333 21.333333 0 0 1 0-30.165334L792.96 554.666667H362.666667a21.333333 21.333333 0 0 1-21.333334-21.333334v-42.666666a21.333333 21.333333 0 0 1 21.333334-21.333334h430.293333l-125.376-125.418666a21.333333 21.333333 0 0 1 0-30.165334l30.165333-30.165333a21.333333 21.333333 0 0 1 30.165334 0z" />
-                      </svg>
-                      <span style="margin-left: 8px;">退出登录</span>
-                    </div>
+                    退出登录
                   </MenuItem>
                 </AntMenu>
               </template>
@@ -162,6 +192,8 @@ async function handleLogout() {
         <router-view />
       </main>
     </div>
+    <UserInfoModal ref="userInfoModalRef" @edit-profile="handleEditProfile" />
+    <ChangePasswordModal ref="changePasswordModalRef" />
   </div>
 </template>
 
