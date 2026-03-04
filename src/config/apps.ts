@@ -265,3 +265,12 @@ export function getMicroAppUrl(appId: string, subPath: string): string {
 export function getMicroRoutePrefix(appId: string): string {
   return `/micro/${appId}`
 }
+
+/**
+ * 拼接路径，避免多余斜杠（根据 suffix 是否以 / 开头决定是否再加 /）
+ */
+export function joinPath(prefix: string, suffix: string): string {
+  if (!suffix)
+    return prefix.replace(/\/+$/, '') || '/'
+  return (suffix.startsWith('/') ? `${prefix.replace(/\/+$/, '')}${suffix}` : `${prefix.replace(/\/+$/, '')}/${suffix}`).replace(/\/+/g, '/')
+}

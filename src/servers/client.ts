@@ -2,6 +2,7 @@
  * 鉴权中心 - 前端渲染相关接口
  * 获取当前用户授权的应用列表、应用下的菜单（资源树）等
  */
+import { message } from 'ant-design-vue'
 import request from './index'
 
 /** 后端返回的应用卡片（授权应用） */
@@ -49,12 +50,24 @@ export interface TreeNode<T = unknown> {
   children?: TreeNode<T>[]
 }
 
+/** 从后端菜单树节点中取出 res（兼容 data.res 或直接 res） */
+export function getResFromNode(node: TreeNode<ResTreeDTO>): ResourceTreeRes | undefined {
+  const d = (node as TreeNode<ResTreeDTO>).data ?? (node as any).data
+  const res = d?.res ?? (node as any).res
+  return res
+}
+
 /** 获取当前用户有权访问的应用列表（用于导航栏） */
 export function listApps(): Promise<AppCardDTO[]> {
   return request({
     url: '/api/portal/v1/client/app',
     method: 'get',
-  }).then((res: any) => (Array.isArray(res) ? res : res?.data ?? []))
+  })
+    .then((res: any) => (Array.isArray(res) ? res : res?.data ?? []))
+    .catch((err: any) => {
+      message.error(err?.message || err?.msg || '获取应用列表失败')
+      return []
+    })
 }
 
 /** PC 端 clientType */
@@ -73,5 +86,10 @@ export function listAppMenuTree(appId: string): Promise<TreeNode<ResTreeDTO>[]> 
       clientType: CLIENT_TYPE_PC,
       withPerm: false,
     },
-  }).then((res: any) => (Array.isArray(res) ? res : res?.data ?? []))
+  })
+    .then((res: any) => (Array.isArray(res) ? res : res?.data ?? []))
+    .catch((err: any) => {
+      message.error(err?.message || err?.msg || '获取菜单失败')
+      return []
+    })
 }

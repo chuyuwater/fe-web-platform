@@ -13,7 +13,8 @@ import {
 import { Menu } from 'ant-design-vue'
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getMicroRoutePrefix } from '@/config/apps'
+import { getMicroRoutePrefix, joinPath } from '@/config/apps'
+import { getResFromNode } from '@/servers/client'
 
 const props = withDefaults(
   defineProps<{
@@ -43,12 +44,6 @@ const iconComponents: Record<string, any> = {
   user: UserOutlined,
 }
 
-function getRes(node: TreeNode<ResTreeDTO>): { nameCn: string, icon?: string, routeLink?: string, customId?: string, id?: string } | undefined {
-  const d = node.data ?? (node as any).data
-  const res = d?.res ?? (node as any).res
-  return res
-}
-
 /** 从后端菜单树转换为 ant-design-vue Menu items，并收集 key -> path 映射 */
 function buildMenuItemsAndPathMap(
   nodes: TreeNode<ResTreeDTO>[],
@@ -59,7 +54,7 @@ function buildMenuItemsAndPathMap(
     return []
 
   return nodes.map((node) => {
-    const res = getRes(node)
+    const res = getResFromNode(node)
     const nameCn = res?.nameCn ?? ''
     const iconName = (res?.icon ?? 'setting') as string
     const icon = h(iconComponents[iconName] || SettingOutlined)
@@ -80,8 +75,7 @@ function buildMenuItemsAndPathMap(
     }
 
     if (routeLink) {
-      const fullPath = (routeLink.startsWith('/') ? `${prefix}${routeLink}` : `${prefix}/${routeLink}`).replace(/\/+/g, '/')
-      pathMap.set(key, fullPath)
+      pathMap.set(key, joinPath(prefix, routeLink))
     }
 
     return {

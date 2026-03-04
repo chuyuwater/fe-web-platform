@@ -7,8 +7,8 @@ import { useRoute, useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/default-avatar.png'
 import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
-import { getMicroRoutePrefix } from '@/config/apps'
-import { listAppMenuTree, listApps } from '@/servers/client'
+import { getMicroRoutePrefix, joinPath } from '@/config/apps'
+import { getResFromNode, listAppMenuTree, listApps } from '@/servers/client'
 import { logout } from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { removeToken, removeUserInfo } from '../utils/storage'
@@ -33,6 +33,9 @@ const selectApplication = ref<string>('home')
 const appMenuTree = ref<TreeNode<ResTreeDTO>[]>([])
 const loadingMenu = ref(false)
 
+/** 按 appId 缓存已拉取的菜单树，避免重复请求 */
+const menuTreeCache = ref<Record<string, TreeNode<ResTreeDTO>[]>>({})
+
 const isHomePage = computed(() => route.path === '/')
 
 /** 当前路由对应的 appId（在 /micro/:appId 下时） */
@@ -49,12 +52,13 @@ const indicatorStyle = reactive({
 /** 从菜单树中取第一个叶子节点的 path（用于进入应用时默认跳转） */
 function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
   for (const node of nodes) {
-    const res = node.data?.res ?? (node as any).res
+    const res = getResFromNode(node)
     const routeLink = res?.routeLink ?? res?.customId
-    if (routeLink && (!node.children?.length))
+    const children = node.children ?? (node as any).children
+    if (routeLink && !(Array.isArray(children) && children.length > 0))
       return routeLink
-    if (node.children?.length) {
-      const found = getFirstLeafPath(node.children)
+    if (Array.isArray(children) && children.length > 0) {
+      const found = getFirstLeafPath(children)
       if (found)
         return found
     }
@@ -74,16 +78,23 @@ async function fetchAppList() {
   }
 }
 
-/** 拉取指定应用下的菜单树 */
+/** 拉取指定应用下的菜单树（带缓存，同一 appId 不重复请求） */
 async function fetchAppMenu(appId: string) {
   if (!appId) {
     appMenuTree.value = []
     return
   }
+  if (menuTreeCache.value[appId]) {
+    appMenuTree.value = menuTreeCache.value[appId]
+    return
+  }
+  appMenuTree.value = []
   loadingMenu.value = true
   try {
     const tree = await listAppMenuTree(appId)
-    appMenuTree.value = tree || []
+    const list = tree || []
+    menuTreeCache.value[appId] = list
+    appMenuTree.value = list
   }
   finally {
     loadingMenu.value = false
@@ -116,10 +127,7 @@ async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
   updateIndicator(event.currentTarget as HTMLElement)
   await fetchAppMenu(app.appId)
   const firstPath = getFirstLeafPath(appMenuTree.value)
-  const prefix = getMicroRoutePrefix(app.appId)
-  const path = firstPath
-    ? (firstPath.startsWith('/') ? `${prefix}${firstPath}` : `${prefix}/${firstPath}`).replace(/\/+/g, '/')
-    : prefix
+  const path = firstPath ? joinPath(getMicroRoutePrefix(app.appId), firstPath) : getMicroRoutePrefix(app.appId)
   router.push(path)
 }
 
@@ -147,8 +155,7 @@ onMounted(() => {
 
 // 退出登录
 async function handleLogout() {
-  const res = await logout()
-  console.log(res)
+  await logout()
   removeUserInfo()
   removeToken()
   router.push('/login')
