@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MenuProps } from 'ant-design-vue'
+import type { ResTreeDTO, TreeNode } from '@/servers/client'
 import {
   AppstoreOutlined,
   HomeOutlined,
@@ -13,12 +14,11 @@ import { Menu } from 'ant-design-vue'
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getMicroRoutePrefix } from '@/config/apps'
-import type { ResTreeDTO, TreeNode } from '@/servers/client'
 
 const props = withDefaults(
   defineProps<{
-    appId: string
-    menuTree: TreeNode<ResTreeDTO>[]
+    appId?: string
+    menuTree?: TreeNode<ResTreeDTO>[]
   }>(),
   {
     appId: '',
@@ -43,7 +43,7 @@ const iconComponents: Record<string, any> = {
   user: UserOutlined,
 }
 
-function getRes(node: TreeNode<ResTreeDTO>): { nameCn: string; icon?: string; routeLink?: string; customId?: string; id?: string } | undefined {
+function getRes(node: TreeNode<ResTreeDTO>): { nameCn: string, icon?: string, routeLink?: string, customId?: string, id?: string } | undefined {
   const d = node.data ?? (node as any).data
   const res = d?.res ?? (node as any).res
   return res
@@ -105,7 +105,7 @@ const menuItems = computed(() => menuState.value.menuItems)
 
 function findKeyByPath(path: string): string | null {
   for (const [key, p] of pathMap.value) {
-    if (p === path || path.startsWith(p + '/'))
+    if (p === path || path.startsWith(`${p || ''}/`))
       return key
   }
   return null
@@ -123,7 +123,7 @@ function findParentKeysForPath(path: string, items: MenuProps['items'], parentKe
     if (item && typeof item === 'object' && 'key' in item) {
       const key = item.key as string
       const p = pathMap.value.get(key)
-      if (p === path || (p && path.startsWith(p + '/')))
+      if (p === path || (p && path.startsWith(`${p || ''}/`)))
         return parentKey ? [parentKey] : []
       const children = (item as any).children
       if (children?.length) {
