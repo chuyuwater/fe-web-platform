@@ -119,4 +119,8 @@ export const platformMenus: Record<PlatformKey, MenuItem[]> = {
     },
     { key: 'ops-wiki', title: '知识中心', icon: 'home', path: '/micro/ops/wiki' },
   ],
+  project: [
+    { key: 'pms-project-filing', title: '项目报备', icon: 'app', path: '/micro/project/filing' },
+    { key: 'pms-pre-approval', title: '项目预立项', icon: 'team', path: '/micro/project/approval' },
+  ],
 }

@@ -4,7 +4,7 @@
  */
 
 /** 平台标识 */
-export type PlatformKey = 'portal' | 'ops'
+export type PlatformKey = 'portal' | 'ops' | 'project'
 
 export interface MicroApp {
   /** 子应用唯一标识 */
@@ -205,6 +205,22 @@ export const microApps: MicroApp[] = [
     url: '/ops/wiki',
     title: '知识中心',
     platform: 'ops',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'pms-project-filing',
+    url: '/pms/projectFiling',
+    title: '项目报备',
+    platform: 'project',
+    exec: 'alive',
+    preload: false,
+  },
+  {
+    name: 'pms-pre-approval',
+    url: '/pms/preApproval',
+    title: '项目预立项',
+    platform: 'project',
     exec: 'alive',
     preload: false,
   },
