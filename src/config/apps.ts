@@ -209,7 +209,7 @@ export const microApps: MicroApp[] = [
     preload: false,
   },
   {
-    name: 'pms-project-filing',
+    name: 'project-filing',
     url: '/pms/projectFiling',
     title: '项目报备',
     platform: 'project',
@@ -218,7 +218,7 @@ export const microApps: MicroApp[] = [
     preload: false,
   },
   {
-    name: 'pms-pre-approval',
+    name: 'project-approval',
     url: '/pms/preApproval',
     title: '项目预立项',
     platform: 'project',
