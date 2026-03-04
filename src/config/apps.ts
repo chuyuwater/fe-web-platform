@@ -226,6 +226,17 @@ export const microApps: MicroApp[] = [
     exec: 'alive',
     preload: false,
   },
+  { name: 'project-project-initiation', url: '/pms/projectInitiation', title: '项目立项', platform: 'project', exec: 'alive', preload: false },
+  { name: 'project-project-ledger', url: '/pms/projectLedger', title: '项目台账', platform: 'project', exec: 'alive', preload: false },
+  { name: 'project-project-list', url: '/pms/projectList', title: '项目清单', platform: 'project', exec: 'alive', preload: false },
+  { name: 'project-station', url: '/pms/station', title: '站点管理', platform: 'project', exec: 'alive', preload: false },
+  { name: 'project-equipment', url: '/pms/equipment', title: '设备管理', platform: 'project', exec: 'alive', preload: false },
+  { name: 'project-warehouse', url: '/pms/warehouse', title: '仓库管理', platform: 'project', exec: 'alive', preload: false },
+  { name: 'project-warehouse-rk', url: '/pms/warehouse/rk', title: '仓库入库', platform: 'project', exec: 'alive', preload: false },
+  { name: 'project-warehouse-ck', url: '/pms/warehouse/ck', title: '仓库出库', platform: 'project', exec: 'alive', preload: false },
+  { name: 'project-warehouse-inventory', url: '/pms/warehouse/inventory', title: '库存管理', platform: 'project', exec: 'alive', preload: false },
+  { name: 'project-base-data-tree-list', url: '/pms/baseDataTree/pmProjectBaseDataTreeList', title: '仓库物资种类', platform: 'project', exec: 'alive', preload: false },
+  { name: 'project-equipment-manufacturer', url: '/pms/pmEquipmentManufacturer', title: '供应商管理', platform: 'project', exec: 'alive', preload: false },
 ]
 
 /**

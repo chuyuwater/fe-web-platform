@@ -123,5 +123,16 @@ export const platformMenus: Record<PlatformKey, MenuItem[]> = {
   project: [
     { key: 'project-filing', title: '项目报备', icon: 'app', path: '/micro/project/filing' },
     { key: 'project-approval', title: '项目预立项', icon: 'team', path: '/micro/project/approval' },
+    { key: 'project-project-initiation', title: '项目立项', icon: 'app', path: '/micro/project/project-initiation' },
+    { key: 'project-project-ledger', title: '项目台账', icon: 'team', path: '/micro/project/project-ledger' },
+    { key: 'project-project-list', title: '项目清单', icon: 'app', path: '/micro/project/project-list' },
+    { key: 'project-station', title: '站点管理', icon: 'team', path: '/micro/project/station' },
+    { key: 'project-equipment', title: '设备管理', icon: 'app', path: '/micro/project/equipment' },
+    { key: 'project-warehouse', title: '仓库管理', icon: 'team', path: '/micro/project/warehouse' },
+    { key: 'project-warehouse-rk', title: '仓库入库', icon: 'app', path: '/micro/project/warehouse-rk' },
+    { key: 'project-warehouse-ck', title: '仓库出库', icon: 'team', path: '/micro/project/warehouse-ck' },
+    { key: 'project-warehouse-inventory', title: '库存管理', icon: 'app', path: '/micro/project/warehouse-inventory' },
+    { key: 'project-base-data-tree-list', title: '仓库物资种类', icon: 'team', path: '/micro/project/base-data-tree-list' },
+    { key: 'project-equipment-manufacturer', title: '供应商管理', icon: 'app', path: '/micro/project/equipment-manufacturer' },
   ],
 }
