@@ -3,7 +3,7 @@ import { Spin } from 'ant-design-vue'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import WujieVue from 'wujie-vue3'
-import { appIdToBaseUrl, getMicroAppUrl } from '../config/apps'
+import { getMicroAppUrl } from '../config/apps'
 import { getToken, getUserInfo } from '../utils/storage'
 
 const route = useRoute()
@@ -20,17 +20,8 @@ const subPath = computed(() => {
   return Array.isArray(p) ? p.filter(Boolean).join('/') : (p || '')
 })
 
-/** 当前微应用在 wujie 下的加载地址（由 appId + 菜单 path 映射） */
-const appUrl = computed(() => {
-  const id = appId.value
-  const path = subPath.value
-  if (!id)
-    return ''
-  if (path)
-    return getMicroAppUrl(id, path)
-  const base = appIdToBaseUrl[id]
-  return base ? (base.endsWith('/') ? base.slice(0, -1) : base) : ''
-})
+/** 当前微应用在 wujie 下的加载地址（应用名即路由，base 为 /{appId}） */
+const appUrl = computed(() => getMicroAppUrl(appId.value ?? '', subPath.value ?? ''))
 
 /** 子应用实例名（wujie 保活用，需唯一） */
 const wujieName = computed(() => `micro-${appId.value}-${subPath.value || 'index'}`)

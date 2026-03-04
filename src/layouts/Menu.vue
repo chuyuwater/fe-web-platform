@@ -58,8 +58,9 @@ function buildMenuItemsAndPathMap(
     const nameCn = res?.nameCn ?? ''
     const iconName = (res?.icon ?? 'setting') as string
     const icon = h(iconComponents[iconName] || SettingOutlined)
-    const routeLink = res?.routeLink ?? res?.customId ?? ''
-    const key = res?.id ?? routeLink ?? String(Math.random())
+    /** 用菜单的 customId 作为 subPath，无则用 routeLink */
+    const subPath = res?.customId ?? res?.routeLink ?? ''
+    const key = res?.id ?? subPath ?? String(Math.random())
 
     const children = node.children ?? (node as any).children
     const hasChildren = Array.isArray(children) && children.length > 0
@@ -74,8 +75,8 @@ function buildMenuItemsAndPathMap(
       }
     }
 
-    if (routeLink) {
-      pathMap.set(key, joinPath(prefix, routeLink))
+    if (subPath) {
+      pathMap.set(key, joinPath(prefix, subPath))
     }
 
     return {

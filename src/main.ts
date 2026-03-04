@@ -4,7 +4,6 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import WujieVue from 'wujie-vue3'
 import App from './App.vue'
-import { microApps } from './config/apps'
 import router from './router'
 import { removeToken, removeUserInfo } from './utils/storage'
 import 'ant-design-vue/dist/reset.css'
@@ -43,25 +42,8 @@ WujieVue.bus.$on('navigateToHome', () => {
   router.replace({ name: 'Home' })
 })
 
-// 预加载配置的微应用
-microApps.forEach((microApp) => {
-  if (microApp.preload) {
-    // 使用 wujie 预加载
-    WujieVue.preloadApp({
-      name: microApp.name,
-      url: microApp.url,
-      exec: microApp.exec === 'umd',
-      alive: microApp.exec === 'alive',
-      props: microApp.props,
-    })
-  }
-})
+// 微应用由后端配置，按需加载，不再做静态预加载
 
 app.mount('#app')
 
-// 日志输出
 console.log('%c[微前端平台] 主应用已启动', 'color: #6366f1; font-weight: bold; font-size: 14px;')
-console.log('%c已配置的微应用:', 'color: #10b981; font-weight: bold;')
-microApps.forEach((app) => {
-  console.log(`  📦 ${app.title} (${app.name}) - ${app.url}`)
-})

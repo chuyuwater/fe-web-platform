@@ -49,14 +49,14 @@ const indicatorStyle = reactive({
   width: '0px',
 })
 
-/** 从菜单树中取第一个叶子节点的 path（用于进入应用时默认跳转） */
+/** 从菜单树中取第一个叶子节点的 path（用于进入应用时默认跳转，以 customId 为 subPath） */
 function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
   for (const node of nodes) {
     const res = getResFromNode(node)
-    const routeLink = res?.routeLink ?? res?.customId
+    const subPath = res?.customId ?? res?.routeLink
     const children = node.children ?? (node as any).children
-    if (routeLink && !(Array.isArray(children) && children.length > 0))
-      return routeLink
+    if (subPath && !(Array.isArray(children) && children.length > 0))
+      return subPath
     if (Array.isArray(children) && children.length > 0) {
       const found = getFirstLeafPath(children)
       if (found)
