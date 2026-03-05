@@ -144,7 +144,7 @@ function handleEditProfile() {
             <div
               class="header-right-menu-item"
               :class="{ 'header-right-menu-item-active': selectApplication === '项目管理' }"
-              @click="handleMenuClick('项目管理', 'project', $event)"
+              @click="handleMenuClick('项目管理', 'pms', $event)"
             >
               项目管理
             </div>
