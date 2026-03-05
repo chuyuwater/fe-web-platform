@@ -15,15 +15,23 @@ const appConfig = computed(() => {
   return getAppByName(appName)
 })
 
-// 微应用实际访问的 URL (保持子应用内部路由)
+// 微应用实际访问的 URL (保持子应用内部路由)；本地开发时可用 VITE_MICRO_APP_BASE 指向子应用端口
 const appUrl = computed(() => {
   if (!appConfig.value)
     return ''
   const subPath = route.params.path
   const pathStr = Array.isArray(subPath) ? subPath.join('/') : (subPath || '')
-  // 拼接时需要处理斜杠
   const baseUrl = appConfig.value.url.endsWith('/') ? appConfig.value.url.slice(0, -1) : appConfig.value.url
-  return pathStr ? `${baseUrl}/${pathStr}` : appConfig.value.url
+  let url = pathStr ? `${baseUrl}/${pathStr}` : appConfig.value.url
+  const devBase = import.meta.env.VITE_MICRO_APP_BASE
+  if (devBase && url.startsWith('/')) {
+    // 本地子应用 dev 时 base 为 '/'，没有 /portal-basic-platform 前缀，需去掉该前缀否则子应用路由匹配不到
+    let pathForDev = url
+    if (pathForDev.startsWith('/portal-basic-platform'))
+      pathForDev = pathForDev.replace(/^\/portal-basic-platform/, '') || '/'
+    url = devBase.replace(/\/$/, '') + pathForDev
+  }
+  return url
 })
 
 // 传递给子应用的 props
