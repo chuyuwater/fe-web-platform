@@ -1,18 +1,17 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { createRouter, createWebHistory } from 'vue-router'
-import { getAppRoutePath, microApps } from '../config/apps'
 import MainLayout from '../layouts/MainLayout.vue'
 import { getToken } from '../utils/storage'
 
-const microAppRoutes: RouteRecordRaw[] = microApps.map(app => ({
-  path: `${getAppRoutePath(app)}/:path*`,
-  name: app.name,
+/** 动态微应用路由：导航由后端应用列表驱动，菜单由后端资源树驱动 */
+const microAppRoute: RouteRecordRaw = {
+  path: '/micro/:appId/:path*',
+  name: 'MicroApp',
   component: () => import('../views/MicroApp.vue'),
   meta: {
-    title: app.title,
-    appName: app.name,
+    title: '子应用',
   },
-}))
+}
 
 const routes: RouteRecordRaw[] = [
   {
@@ -30,7 +29,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../views/Home.vue'),
         meta: { title: '首页' },
       },
-      ...microAppRoutes,
+      microAppRoute,
     ],
   },
   {

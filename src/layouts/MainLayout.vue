@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import type { PlatformKey } from '@/config/apps'
+import type { AppCardDTO, ResTreeDTO, TreeNode } from '@/servers/client'
 import { Menu as AntMenu, Badge, Dropdown, MenuItem, Modal } from 'ant-design-vue'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/default-avatar.png'
 import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
-import { getDefaultPath, getPlatformByPath, platformConfigs } from '@/config/menus'
+import { getMicroRoutePrefix, joinPath } from '@/config/apps'
+import { getResFromNode, listAppMenuTree, listApps } from '@/servers/client'
 import { logout } from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { removeToken, removeUserInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
-const selectApplication = ref('首页')
 const router = useRouter()
 const route = useRoute()
 const globalStore = useGlobalStore()
@@ -22,23 +22,148 @@ const { userInfo } = storeToRefs(globalStore)
 const userInfoModalRef = ref<InstanceType<typeof UserInfoModal> | null>(null)
 const changePasswordModalRef = ref<InstanceType<typeof ChangePasswordModal> | null>(null)
 
+/** 当前用户授权的应用列表（导航栏） */
+const appList = ref<AppCardDTO[]>([])
+const loadingApps = ref(false)
+
+/** 根据容器宽度动态计算的可展示应用数量，超出部分放入「更多」下拉 */
+const visibleCount = ref(0)
+const visibleApps = computed(() => appList.value.slice(0, visibleCount.value))
+const overflowApps = computed(() => appList.value.slice(visibleCount.value))
+const moreDropdownVisible = ref(false)
+const moreTriggerRef = ref<HTMLElement | null>(null)
+const menuContainerRef = ref<HTMLElement | null>(null)
+const measureRef = ref<HTMLElement | null>(null)
+
+/** 「...」按钮预留宽度（min-width + padding 等） */
+const MORE_BUTTON_WIDTH = 56
+/** 菜单项之间的 gap */
+const MENU_GAP = 12
+
+/** 根据导航栏可用宽度计算能展示的应用数量 */
+function updateVisibleCount() {
+  nextTick(() => {
+    const container = menuContainerRef.value
+    const measure = measureRef.value
+    if (!container || !measure) {
+      visibleCount.value = appList.value.length
+      return
+    }
+    if (appList.value.length === 0) {
+      visibleCount.value = 0
+      return
+    }
+    const containerWidth = container.getBoundingClientRect().width
+    const children = measure.children
+    if (!children.length) {
+      visibleCount.value = appList.value.length
+      return
+    }
+    // children[0] 为「首页」，children[1..n] 为应用项
+    const homeWidth = (children[0] as HTMLElement).offsetWidth
+    let used = homeWidth + MENU_GAP + MORE_BUTTON_WIDTH
+    let count = 0
+    for (let i = 1; i < children.length; i++) {
+      const itemWidth = (children[i] as HTMLElement).offsetWidth + MENU_GAP
+      if (used + itemWidth <= containerWidth) {
+        used += itemWidth
+        count++
+      }
+      else {
+        break
+      }
+    }
+    visibleCount.value = count
+  })
+}
+
+/** 当前选中的导航项：'home' 表示首页，否则为 appId */
+const selectApplication = ref<string>('home')
+
+/** 当前应用下的菜单树（左侧菜单数据），由接口 /client/res 返回 */
+const appMenuTree = ref<TreeNode<ResTreeDTO>[]>([])
+const loadingMenu = ref(false)
+
+/** 按 appId 缓存已拉取的菜单树，避免重复请求 */
+const menuTreeCache = ref<Record<string, TreeNode<ResTreeDTO>[]>>({})
+
 const isHomePage = computed(() => route.path === '/')
 
-/** 当前所属平台 key，供 Menu 组件使用 */
-const currentPlatform = computed<PlatformKey>(() => {
-  if (isHomePage.value)
-    return 'portal'
-  return getPlatformByPath(route.path)
+/** 当前路由对应的 appId（在 /micro/:appId 下时） */
+const currentAppId = computed(() => {
+  const id = route.params.appId
+  return typeof id === 'string' ? id : (Array.isArray(id) ? id[0] : '')
 })
+
+/** 供 MicroApp 根据 customId 查找接口返回的 routeLink */
+provide('appMenuTree', appMenuTree)
 
 const indicatorStyle = reactive({
   left: '0px',
   width: '0px',
 })
 
+/** 从菜单树中取第一个叶子节点的 path（用于进入应用时默认跳转，以 customId 为 subPath） */
+function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
+  for (const node of nodes) {
+    const res = getResFromNode(node)
+    const subPath = res?.customId ?? res?.routeLink
+    const children = node.children ?? (node as any).children
+    if (subPath && !(Array.isArray(children) && children.length > 0))
+      return subPath
+    if (Array.isArray(children) && children.length > 0) {
+      const found = getFirstLeafPath(children)
+      if (found)
+        return found
+    }
+  }
+  return null
+}
+
+/** 拉取用户授权的应用列表 */
+async function fetchAppList() {
+  loadingApps.value = true
+  try {
+    const list = await listApps()
+    appList.value = (list || []).filter((app: AppCardDTO) => app.forbidden !== 1)
+  }
+  finally {
+    loadingApps.value = false
+  }
+}
+
+/** 拉取指定应用下的菜单树（带缓存，同一 appId 不重复请求） */
+async function fetchAppMenu(appId: string) {
+  if (!appId) {
+    appMenuTree.value = []
+    return
+  }
+  if (menuTreeCache.value[appId]) {
+    appMenuTree.value = menuTreeCache.value[appId]
+    return
+  }
+  appMenuTree.value = []
+  loadingMenu.value = true
+  try {
+    const tree = await listAppMenuTree(appId)
+    const list = tree || []
+    menuTreeCache.value[appId] = list
+    appMenuTree.value = list
+  }
+  finally {
+    loadingMenu.value = false
+  }
+}
+
 function updateIndicator(target?: HTMLElement) {
   nextTick(() => {
-    const activeItem = target || document.querySelector('.header-right-menu-item-active') as HTMLElement
+    // 若当前选中的是「更多」里的应用，指示器指向「...」按钮
+    const isActiveInOverflow = overflowApps.value.some(
+      app => selectApplication.value === app.appId,
+    )
+    const activeItem = isActiveInOverflow && moreTriggerRef.value
+      ? moreTriggerRef.value
+      : (target || document.querySelector('.header-right-menu-item-active') as HTMLElement)
     if (activeItem) {
       const menuContainer = document.querySelector('.header-right-menu') as HTMLElement
       if (menuContainer) {
@@ -51,32 +176,77 @@ function updateIndicator(target?: HTMLElement) {
   })
 }
 
-function handleMenuClick(menu: string, platformKey: PlatformKey | 'home', event: MouseEvent) {
-  selectApplication.value = menu
+function handleNavHome(event: MouseEvent) {
+  selectApplication.value = 'home'
+  moreDropdownVisible.value = false
   updateIndicator(event.currentTarget as HTMLElement)
-  const path = platformKey === 'home' ? '/' : getDefaultPath(platformKey)
+  router.push('/')
+}
+
+async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
+  selectApplication.value = app.appId
+  moreDropdownVisible.value = false
+  updateIndicator(event.currentTarget as HTMLElement)
+  await fetchAppMenu(app.appId)
+  const firstPath = getFirstLeafPath(appMenuTree.value)
+  const path = firstPath ? joinPath(getMicroRoutePrefix(app.appId), firstPath) : getMicroRoutePrefix(app.appId)
+  router.push(path)
+}
+
+/** 从「更多」下拉中点击应用时 */
+async function handleNavAppFromMore(app: AppCardDTO) {
+  selectApplication.value = app.appId
+  moreDropdownVisible.value = false
+  updateIndicator()
+  await fetchAppMenu(app.appId)
+  const firstPath = getFirstLeafPath(appMenuTree.value)
+  const path = firstPath ? joinPath(getMicroRoutePrefix(app.appId), firstPath) : getMicroRoutePrefix(app.appId)
   router.push(path)
 }
 
 watch(() => route.path, (path) => {
   if (path === '/') {
-    selectApplication.value = '首页'
+    selectApplication.value = 'home'
   }
-  else {
-    const matched = platformConfigs.find(c => path.startsWith(c.prefix))
-    selectApplication.value = matched?.label ?? '基础平台'
+  else if (path.startsWith('/micro/')) {
+    selectApplication.value = currentAppId.value ?? 'home'
   }
   updateIndicator()
 }, { immediate: true })
 
+watch(currentAppId, (appId) => {
+  if (appId)
+    fetchAppMenu(appId)
+  else
+    appMenuTree.value = []
+}, { immediate: true })
+
+let resizeObserver: ResizeObserver | null = null
 onMounted(() => {
+  fetchAppList()
   updateIndicator()
+  // 根据容器宽度动态计算可见项数
+  visibleCount.value = appList.value.length
+  resizeObserver = new ResizeObserver(() => updateVisibleCount())
+  nextTick(() => {
+    if (menuContainerRef.value)
+      resizeObserver?.observe(menuContainerRef.value)
+  })
 })
+onUnmounted(() => {
+  if (resizeObserver && menuContainerRef.value)
+    resizeObserver.unobserve(menuContainerRef.value)
+  resizeObserver?.disconnect()
+  resizeObserver = null
+})
+watch(
+  () => appList.value.length,
+  () => updateVisibleCount(),
+)
 
 // 退出登录
 async function handleLogout() {
-  const res = await logout()
-  console.log(res)
+  await logout()
   removeUserInfo()
   removeToken()
   router.push('/login')
@@ -119,35 +289,61 @@ function handleEditProfile() {
           <span class="logo-text">楚禹数字平台</span>
         </div>
         <div class="header-right">
-          <div class="header-right-menu">
+          <div ref="menuContainerRef" class="header-right-menu">
+            <!-- 测量层：与菜单项同款样式，用于根据容器宽度计算可见数量 -->
+            <div ref="measureRef" class="header-right-menu-measure" aria-hidden="true">
+              <div class="header-right-menu-item header-right-menu-item-nowrap">
+                首页
+              </div>
+              <div
+                v-for="app in appList"
+                :key="app.appId"
+                class="header-right-menu-item header-right-menu-item-nowrap"
+              >
+                {{ app.nameCn }}
+              </div>
+            </div>
             <div
-              class="header-right-menu-item"
-              :class="{ 'header-right-menu-item-active': selectApplication === '首页' }"
-              @click="handleMenuClick('首页', 'home', $event)"
+              class="header-right-menu-item header-right-menu-item-nowrap"
+              :class="{ 'header-right-menu-item-active': selectApplication === 'home' }"
+              @click="handleNavHome($event)"
             >
               首页
             </div>
-            <div
-              class="header-right-menu-item"
-              :class="{ 'header-right-menu-item-active': selectApplication === '基础平台' }"
-              @click="handleMenuClick('基础平台', 'portal', $event)"
+            <template v-for="app in visibleApps" :key="app.appId">
+              <div
+                class="header-right-menu-item header-right-menu-item-nowrap"
+                :class="{ 'header-right-menu-item-active': selectApplication === app.appId }"
+                @click="handleNavApp(app, $event)"
+              >
+                {{ app.nameCn }}
+              </div>
+            </template>
+            <Dropdown
+              v-if="overflowApps.length > 0"
+              v-model:open="moreDropdownVisible"
+              trigger="click"
+              placement="bottomLeft"
             >
-              基础平台
-            </div>
-            <div
-              class="header-right-menu-item"
-              :class="{ 'header-right-menu-item-active': selectApplication === '运维平台' }"
-              @click="handleMenuClick('运维平台', 'ops', $event)"
-            >
-              运维平台
-            </div>
-            <div
-              class="header-right-menu-item"
-              :class="{ 'header-right-menu-item-active': selectApplication === '项目管理' }"
-              @click="handleMenuClick('项目管理', 'pms', $event)"
-            >
-              项目管理
-            </div>
+              <div
+                ref="moreTriggerRef"
+                class="header-right-menu-item header-right-menu-item-more"
+                :class="{ 'header-right-menu-item-active': overflowApps.some(a => selectApplication === a.appId) }"
+              >
+                ...
+              </div>
+              <template #overlay>
+                <AntMenu
+                  selectable
+                  :selected-keys="selectApplication !== 'home' && overflowApps.some(a => a.appId === selectApplication) ? [selectApplication] : []"
+                  @click="({ key }) => { const app = overflowApps.find(a => a.appId === key); app && handleNavAppFromMore(app) }"
+                >
+                  <MenuItem v-for="app in overflowApps" :key="app.appId">
+                    {{ app.nameCn }}
+                  </MenuItem>
+                </AntMenu>
+              </template>
+            </Dropdown>
             <!-- 滑动指示器 -->
             <div class="menu-indicator" :style="indicatorStyle" />
           </div>
@@ -191,8 +387,12 @@ function handleEditProfile() {
       </div>
     </header>
     <div class="body">
-      <!-- 左侧菜单 - 首页不显示 -->
-      <Menu v-if="!isHomePage" :platform="currentPlatform" />
+      <!-- 左侧菜单 - 进入应用后根据接口渲染 -->
+      <Menu
+        v-if="!isHomePage && currentAppId"
+        :app-id="currentAppId"
+        :menu-tree="appMenuTree"
+      />
 
       <!-- 右侧内容区域 -->
       <main class="content">
@@ -273,11 +473,30 @@ function handleEditProfile() {
     }
     .header-right-menu {
       width: 100%;
+      min-width: 0;
       height: 100%;
       display: flex;
       align-items: center;
       position: relative;
-      gap:12px;
+      gap: 12px;
+      flex-wrap: nowrap;
+      overflow: hidden;
+      /* 测量层：脱离文档流、移出视口，用于根据宽度计算可见项数 */
+      .header-right-menu-measure {
+        position: absolute;
+        left: -9999px;
+        top: 0;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: nowrap;
+        visibility: hidden;
+        pointer-events: none;
+        .header-right-menu-item {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+      }
       .header-right-menu-item {
         display: flex;
         align-items: center;
@@ -294,6 +513,14 @@ function handleEditProfile() {
           color: #0080FF;
           background: rgba(0, 128, 255, 0.04);
         }
+      }
+      .header-right-menu-item-nowrap {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .header-right-menu-item-more {
+        flex-shrink: 0;
+        min-width: 44px;
       }
 
       .header-right-menu-item-active {

@@ -99,7 +99,6 @@ function handleUnauthorized() {
 request.interceptors.response.use(
   (response: AxiosResponse) => {
     const { data } = response
-    console.log(data, '1231231')
     return data
   },
   (error: any) => {
