@@ -46,7 +46,8 @@ const iconComponents: Record<string, any> = {
 
 /** 判断 icon 是否为 URL（接口可能返回图标地址） */
 function isIconUrl(icon: string | undefined): boolean {
-  if (!icon || typeof icon !== 'string') return false
+  if (!icon || typeof icon !== 'string')
+    return false
   return icon.startsWith('http://') || icon.startsWith('https://') || icon.startsWith('/')
 }
 

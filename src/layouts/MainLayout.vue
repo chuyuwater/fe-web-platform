@@ -282,7 +282,8 @@ function handleEditProfile() {
 
 /** 判断接口 /api/portal/v1/client/app 返回的 icon 是否为 URL */
 function isAppIconUrl(icon: string | undefined): boolean {
-  if (!icon || typeof icon !== 'string') return false
+  if (!icon || typeof icon !== 'string')
+    return false
   return icon.startsWith('http://') || icon.startsWith('https://') || icon.startsWith('/')
 }
 </script>
