@@ -57,6 +57,35 @@ export function getResFromNode(node: TreeNode<ResTreeDTO>): ResourceTreeRes | un
   return res
 }
 
+/** 用户组织 DTO（当前用户的组织树节点） */
+export interface UserOrgDTO {
+  userId: string
+  orgId: string
+  nodeId: string
+  /** 0-组织，1-部门 */
+  nodeType: number
+  orgName: string
+  idPath: string
+  namePath: string
+  orgForbidden: number
+  nodeCategory: number
+  /** 0-兼职，1-主职 */
+  mainJob: number
+}
+
+/** 获取当前用户的组织树（含主职和兼职） */
+export function getUserOrgTree(): Promise<TreeNode<UserOrgDTO>[]> {
+  return request({
+    url: '/api/portal/v1/client/org-tree',
+    method: 'get',
+  })
+    .then((res: any) => (Array.isArray(res) ? res : res?.data ?? []))
+    .catch((err: any) => {
+      message.error(err?.message || err?.msg || '获取组织树失败')
+      return []
+    })
+}
+
 /** 获取当前用户有权访问的应用列表（用于导航栏） */
 export function listApps(): Promise<AppCardDTO[]> {
   return request({

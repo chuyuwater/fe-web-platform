@@ -6,6 +6,7 @@ import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, wat
 import { useRoute, useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/default-avatar.png'
 import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
+import OrgSwitcher from '@/components/OrgSwitcher.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import { getResFromNode, listAppMenuTree, listApps } from '@/servers/client'
@@ -349,7 +350,7 @@ function handleEditProfile() {
           </div>
           <div class="header-right-information">
             <div class="header-right-tree">
-              测试用组织树
+              <OrgSwitcher />
             </div>
             <Badge count="0" show-zero style="margin-top: 2px;">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -465,10 +466,8 @@ function handleEditProfile() {
       justify-content: center;
       gap: 20px;
       flex-shrink: 0;
-      .header-right-tree{
-        color:#212529;
-        font-size: 14px;
-        font-weight: 700;
+      .header-right-tree {
+        flex-shrink: 0;
       }
     }
     .header-right-menu {
