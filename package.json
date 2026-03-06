@@ -7,6 +7,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "dev:local": "vite --mode local",
     "dev": "vite --mode dev",
     "dev:test": "vite --mode test",
     "dev:pre": "vite --mode pre",
