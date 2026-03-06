@@ -3,8 +3,8 @@
  * 应用列表、菜单等已由后端鉴权中心配置，此处仅保留路由与 URL 计算
  */
 
-/** 平台标识（与后端 appId 一致，如 portal、ops） */
-export type PlatformKey = 'portal' | 'ops'
+/** 平台标识 */
+export type PlatformKey = 'portal' | 'ops' | 'pms'
 
 /**
  * 根据 appId 与 subPath（菜单 customId，无则用 routeLink）计算 wujie 子应用完整加载地址

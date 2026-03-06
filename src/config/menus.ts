@@ -20,6 +20,7 @@ export const platformConfigs: {
 }[] = [
   { key: 'portal', prefix: '/micro/portal', label: '基础平台', defaultPath: '/micro/portal/application-store' },
   { key: 'ops', prefix: '/micro/ops', label: '运维平台', defaultPath: '/micro/ops/home' },
+  { key: 'pms', prefix: '/micro/pms', label: '项目管理', defaultPath: '/micro/pms/filing' },
 ]
 
 /** 根据路由路径推断当前所属平台 */
@@ -118,5 +119,26 @@ export const platformMenus: Record<PlatformKey, MenuItem[]> = {
       ],
     },
     { key: 'ops-wiki', title: '知识中心', icon: 'home', path: '/micro/ops/wiki' },
+  ],
+  pms: [
+    { key: 'pms-filing', title: '项目报备', icon: 'app', path: '/micro/pms/filing' },
+    { key: 'pms-approval', title: '项目预立项', icon: 'team', path: '/micro/pms/approval' },
+    { key: 'pms-project-initiation', title: '项目立项', icon: 'app', path: '/micro/pms/project-initiation' },
+    { key: 'pms-project-ledger', title: '项目台账', icon: 'team', path: '/micro/pms/project-ledger' },
+    { key: 'pms-project-list', title: '项目清单', icon: 'app', path: '/micro/pms/project-list' },
+    { key: 'pms-station', title: '站点管理', icon: 'team', path: '/micro/pms/station' },
+    { key: 'pms-equipment', title: '设备管理', icon: 'app', path: '/micro/pms/equipment' },
+    {
+      key: 'pms-warehouse',
+      title: '仓库管理',
+      icon: 'team',
+      children: [
+        { key: 'pms-warehouse-rk', title: '仓库入库', icon: 'app', path: '/micro/pms/warehouse-rk' },
+        { key: 'pms-warehouse-ck', title: '仓库出库', icon: 'team', path: '/micro/pms/warehouse-ck' },
+        { key: 'pms-warehouse-inventory', title: '库存管理', icon: 'app', path: '/micro/pms/warehouse-inventory' },
+        { key: 'pms-base-data-tree-list', title: '仓库物资种类', icon: 'team', path: '/micro/pms/base-data-tree-list' },
+      ],
+    },
+    { key: 'pms-equipment-manufacturer', title: '供应商管理', icon: 'app', path: '/micro/pms/equipment-manufacturer' },
   ],
 }
