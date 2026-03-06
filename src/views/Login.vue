@@ -156,6 +156,7 @@ async function handleLogin() {
       // 存储登录信息到localStorage
       if (res.data && !Array.isArray(res.data)) {
         setUserInfo(res.data)
+        globalStore.setUserInfo(res.data as any)
       }
 
       // 处理记住账号
