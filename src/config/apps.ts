@@ -235,7 +235,7 @@ export const microApps: MicroApp[] = [
   { name: 'pms-warehouse-rk', url: '/pms/warehouse/rk', title: '仓库入库', platform: 'pms', exec: 'alive', preload: false },
   { name: 'pms-warehouse-ck', url: '/pms/warehouse/ck', title: '仓库出库', platform: 'pms', exec: 'alive', preload: false },
   { name: 'pms-warehouse-inventory', url: '/pms/warehouse/inventory', title: '库存管理', platform: 'pms', exec: 'alive', preload: false },
-  { name: 'pms-base-data-tree-list', url: '/pms/baseDataTree/pmProjectBaseDataTreeList', title: '仓库物资种类', platform: 'pms', exec: 'alive', preload: false },
+  { name: 'pms-base-data-tree-list', url: '/pms/warehouse/wz', title: '仓库物资种类', platform: 'pms', exec: 'alive', preload: false },
   { name: 'pms-equipment-manufacturer', url: '/pms/pmEquipmentManufacturer', title: '供应商管理', platform: 'pms', exec: 'alive', preload: false },
 ]
 
