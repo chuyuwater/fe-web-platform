@@ -81,6 +81,14 @@ export const platformMenus: Record<PlatformKey, MenuItem[]> = {
         { key: 'role-management', title: '角色管理', icon: 'setting', path: '/micro/portal/role-management' },
       ],
     },
+    {
+      key: 'config-management',
+      title: '配置管理',
+      icon: 'setting',
+      children: [
+        { key: 'dict-management', title: '字典管理', icon: 'setting', path: '/micro/portal/dict-management' },
+      ],
+    },
   ],
 
   ops: [
