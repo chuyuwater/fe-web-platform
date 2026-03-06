@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AppCardDTO, ResTreeDTO, TreeNode } from '@/servers/client'
+import { AppstoreOutlined } from '@ant-design/icons-vue'
 import { Menu as AntMenu, Badge, Dropdown, MenuItem, Modal } from 'ant-design-vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue'
@@ -278,6 +279,12 @@ function handleEditProfile() {
     return
   router.push(`/micro/portal/user-list/user/${id}`)
 }
+
+/** 判断接口 /api/portal/v1/client/app 返回的 icon 是否为 URL */
+function isAppIconUrl(icon: string | undefined): boolean {
+  if (!icon || typeof icon !== 'string') return false
+  return icon.startsWith('http://') || icon.startsWith('https://') || icon.startsWith('/')
+}
 </script>
 
 <template>
@@ -299,8 +306,10 @@ function handleEditProfile() {
               <div
                 v-for="app in appList"
                 :key="app.appId"
-                class="header-right-menu-item header-right-menu-item-nowrap"
+                class="header-right-menu-item header-right-menu-item-nowrap header-right-menu-item-with-icon"
               >
+                <img v-if="isAppIconUrl(app.icon)" :src="app.icon" class="nav-app-icon" alt="">
+                <AppstoreOutlined v-else class="nav-app-icon-default" />
                 {{ app.nameCn }}
               </div>
             </div>
@@ -313,10 +322,12 @@ function handleEditProfile() {
             </div>
             <template v-for="app in visibleApps" :key="app.appId">
               <div
-                class="header-right-menu-item header-right-menu-item-nowrap"
+                class="header-right-menu-item header-right-menu-item-nowrap header-right-menu-item-with-icon"
                 :class="{ 'header-right-menu-item-active': selectApplication === app.appId }"
                 @click="handleNavApp(app, $event)"
               >
+                <img v-if="isAppIconUrl(app.icon)" :src="app.icon" class="nav-app-icon" alt="">
+                <AppstoreOutlined v-else class="nav-app-icon-default" />
                 {{ app.nameCn }}
               </div>
             </template>
@@ -339,8 +350,10 @@ function handleEditProfile() {
                   :selected-keys="selectApplication !== 'home' && overflowApps.some(a => a.appId === selectApplication) ? [selectApplication] : []"
                   @click="({ key }) => { const app = overflowApps.find(a => a.appId === key); app && handleNavAppFromMore(app) }"
                 >
-                  <MenuItem v-for="app in overflowApps" :key="app.appId">
-                    {{ app.nameCn }}
+                  <MenuItem v-for="app in overflowApps" :key="app.appId" class="nav-dropdown-item-with-icon">
+                    <img v-if="isAppIconUrl(app.icon)" :src="app.icon" class="nav-app-icon nav-app-icon-dropdown" alt="">
+                    <AppstoreOutlined v-else class="nav-app-icon-default nav-app-icon-dropdown" />
+                    <span>{{ app.nameCn }}</span>
                   </MenuItem>
                 </AntMenu>
               </template>
@@ -512,6 +525,22 @@ function handleEditProfile() {
           color: #0080FF;
           background: rgba(0, 128, 255, 0.04);
         }
+
+        &.header-right-menu-item-with-icon {
+          gap: 8px;
+        }
+
+        .nav-app-icon {
+          width: 20px;
+          height: 20px;
+          object-fit: contain;
+          flex-shrink: 0;
+        }
+
+        .nav-app-icon-default {
+          font-size: 18px;
+          flex-shrink: 0;
+        }
       }
       .header-right-menu-item-nowrap {
         flex-shrink: 0;
@@ -573,6 +602,29 @@ function handleEditProfile() {
   flex: 1;
   display: flex;
   overflow: hidden;
+}
+
+// 导航栏「更多」下拉中的应用项图标
+:deep(.nav-dropdown-item-with-icon) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .nav-app-icon,
+  .nav-app-icon-default {
+    flex-shrink: 0;
+  }
+
+  .nav-app-icon,
+  .nav-app-icon-dropdown {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+  }
+
+  .nav-app-icon-default.nav-app-icon-dropdown {
+    font-size: 16px;
+  }
 }
 
 // 内容区域样式

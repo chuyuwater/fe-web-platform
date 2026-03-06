@@ -44,6 +44,25 @@ const iconComponents: Record<string, any> = {
   user: UserOutlined,
 }
 
+/** 判断 icon 是否为 URL（接口可能返回图标地址） */
+function isIconUrl(icon: string | undefined): boolean {
+  if (!icon || typeof icon !== 'string') return false
+  return icon.startsWith('http://') || icon.startsWith('https://') || icon.startsWith('/')
+}
+
+/** 默认菜单项图标（无 icon 或未知 icon 时使用） */
+const DEFAULT_MENU_ICON = AppstoreOutlined
+
+/** 根据接口 /api/portal/v1/client/res 返回的 icon 字段渲染图标：支持图标名（映射到组件）或图标 URL */
+function renderMenuIcon(iconValue: string | undefined) {
+  if (isIconUrl(iconValue)) {
+    return h('img', { src: iconValue, class: 'menu-item-icon-img', alt: '' })
+  }
+  const iconName = (iconValue ?? 'app') as string
+  const Component = iconComponents[iconName] || DEFAULT_MENU_ICON
+  return h(Component)
+}
+
 /** 从后端菜单树转换为 ant-design-vue Menu items，并收集 key -> path 映射 */
 function buildMenuItemsAndPathMap(
   nodes: TreeNode<ResTreeDTO>[],
@@ -56,8 +75,8 @@ function buildMenuItemsAndPathMap(
   return nodes.map((node) => {
     const res = getResFromNode(node)
     const nameCn = res?.nameCn ?? ''
-    const iconName = (res?.icon ?? 'setting') as string
-    const icon = h(iconComponents[iconName] || SettingOutlined)
+    /** 图标来自接口 /api/portal/v1/client/res 的 res.icon 字段 */
+    const icon = renderMenuIcon(res?.icon)
     /** 用菜单的 customId 作为 subPath，无则用 routeLink */
     const subPath = res?.customId ?? res?.routeLink ?? ''
     const key = res?.id ?? subPath ?? String(Math.random())
@@ -211,6 +230,11 @@ const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
 
   :deep(.ant-menu) {
     border-inline-end: none !important;
+    .menu-item-icon-img {
+      width: 14px;
+      height: 14px;
+      object-fit: contain;
+    }
     .ant-menu-item{
       padding-left: 12px !important;
     }
