@@ -13,7 +13,7 @@ const route = useRoute()
 const error = ref<string | null>(null)
 const loadingRef = ref<HTMLElement | null>(null)
 
-/** 当前应用菜单树（由 MainLayout provide），用于按 customId 取接口返回的 routeLink */
+/** 当前应用菜单树（由 MainLayout provide），用于按 customId 取接口返回的 routeLink，并传给子应用做 Tab 权限过滤 */
 const appMenuTree = inject<Ref<TreeNode<ResTreeDTO>[]>>('appMenuTree', ref([]))
 
 const appId = computed(() => {
@@ -56,10 +56,11 @@ const appUrl = computed(() => {
 /** 子应用实例名（wujie 保活用，需唯一） */
 const wujieName = computed(() => `micro-${appId.value}-${subPath.value || 'index'}`)
 
-// 传递给子应用的 props
+// 传递给子应用的 props（含菜单树，供子应用按菜单权限动态渲染 Tab 等）
 const appProps = computed(() => ({
   userInfo: getUserInfo(),
   token: getToken(),
+  menuTree: appMenuTree?.value ?? [],
 }))
 
 // 生命周期事件
