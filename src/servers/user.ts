@@ -86,3 +86,18 @@ export function updatePassword(data: { oldPasswd: string, password: string }): P
     data,
   })
 }
+
+export interface UpdateProfileParams {
+  realName: string
+  phone: string
+  email?: string
+  avatar?: string
+}
+
+export function updateProfile(data: UpdateProfileParams): Promise<CommonResponse> {
+  return request({
+    url: '/api/portal/v1/self/profile',
+    method: 'put',
+    data,
+  })
+}

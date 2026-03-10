@@ -273,13 +273,6 @@ function handleUserMenuClick({ key }: { key: string | number }) {
   }
 }
 
-function handleEditProfile() {
-  const id = userInfo.value?.userId
-  if (!id)
-    return
-  router.push(`/micro/portal/user-list/user/${id}`)
-}
-
 /** 判断接口 /api/portal/v1/client/app 返回的 icon 是否为 URL */
 function isAppIconUrl(icon: string | undefined): boolean {
   if (!icon || typeof icon !== 'string')
@@ -414,7 +407,7 @@ function isAppIconUrl(icon: string | undefined): boolean {
         <router-view />
       </main>
     </div>
-    <UserInfoModal ref="userInfoModalRef" @edit-profile="handleEditProfile" />
+    <UserInfoModal ref="userInfoModalRef" />
     <ChangePasswordModal ref="changePasswordModalRef" />
   </div>
 </template>

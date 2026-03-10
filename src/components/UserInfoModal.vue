@@ -1,17 +1,39 @@
 <script setup lang="ts">
+import type { FormInstance, Rule } from 'ant-design-vue/es/form'
 import type { SelfProfile } from '@/servers/user'
-import { Button, Modal, Spin } from 'ant-design-vue'
-import { reactive, ref } from 'vue'
-import { getUserInfo } from '@/servers/user'
-
-const emit = defineEmits<{
-  (e: 'editProfile'): void
-}>()
+import { Button, Form, FormItem, Input, message, Modal, Spin } from 'ant-design-vue'
+import { reactive, ref, watch } from 'vue'
+import { getUserInfo, updateProfile } from '@/servers/user'
 
 const visible = ref(false)
 const loading = ref(false)
+const editing = ref(false)
+const submitting = ref(false)
 
 const profile = reactive<Partial<SelfProfile>>({})
+
+const formRef = ref<FormInstance>()
+const formState = reactive({
+  realName: '',
+  phone: '',
+  email: '',
+})
+
+const phonePattern = /^1[3-9]\d{9}$/
+
+const rules: Record<string, Rule[]> = {
+  realName: [
+    { required: true, message: '请输入姓名', trigger: 'blur' },
+    { min: 2, max: 20, message: '姓名长度必须在2到20之间', trigger: 'blur' },
+  ],
+  phone: [
+    { required: true, message: '请输入手机号码', trigger: 'blur' },
+    { pattern: phonePattern, message: '手机号格式不正确', trigger: 'blur' },
+  ],
+  email: [
+    { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
+  ],
+}
 
 async function loadProfile() {
   loading.value = true
@@ -28,13 +50,57 @@ async function loadProfile() {
 
 function open() {
   visible.value = true
+  editing.value = false
   loadProfile()
 }
 
-function handleEditProfile() {
-  visible.value = false
-  emit('editProfile')
+function enterEdit() {
+  formState.realName = profile.realName || ''
+  formState.phone = profile.phone || ''
+  formState.email = profile.email || ''
+  editing.value = true
 }
+
+function cancelEdit() {
+  editing.value = false
+  formRef.value?.resetFields()
+}
+
+async function handleSave() {
+  try {
+    await formRef.value?.validate()
+  }
+  catch {
+    return
+  }
+
+  submitting.value = true
+  try {
+    const res = await updateProfile({
+      realName: formState.realName,
+      phone: formState.phone,
+      email: formState.email || undefined,
+    })
+    if (res.status === 0) {
+      message.success('资料修改成功')
+      editing.value = false
+      await loadProfile()
+    }
+    else {
+      message.error(res.msg || '修改失败')
+    }
+  }
+  finally {
+    submitting.value = false
+  }
+}
+
+watch(visible, (val) => {
+  if (!val) {
+    editing.value = false
+    formRef.value?.resetFields()
+  }
+})
 
 defineExpose({
   open,
@@ -44,12 +110,13 @@ defineExpose({
 <template>
   <Modal
     v-model:open="visible"
-    title="用户信息"
+    :title="editing ? '修改资料' : '用户信息'"
     :footer="null"
     :width="480"
   >
     <Spin :spinning="loading">
-      <div class="user-info-modal">
+      <!-- 查看模式 -->
+      <div v-if="!editing" class="user-info-modal">
         <div class="user-info-content">
           <div class="info-item">
             <span class="label">姓名：</span>
@@ -64,8 +131,8 @@ defineExpose({
             <span class="value">{{ profile.phone || '--' }}</span>
           </div>
           <div class="info-item">
-            <span class="label">性别：</span>
-            <span class="value">--</span>
+            <span class="label">邮箱：</span>
+            <span class="value">{{ profile.email || '--' }}</span>
           </div>
           <div class="info-item">
             <span class="label">创建时间：</span>
@@ -84,11 +151,42 @@ defineExpose({
             block
             size="small"
             class="edit-button"
-            @click="handleEditProfile"
+            @click="enterEdit"
           >
             修改资料
           </Button>
         </div>
+      </div>
+
+      <!-- 编辑模式 -->
+      <div v-else class="user-edit-form">
+        <Form
+          ref="formRef"
+          :model="formState"
+          :rules="rules"
+          :label-col="{ span: 6 }"
+          :wrapper-col="{ span: 16 }"
+        >
+          <FormItem label="姓名" name="realName">
+            <Input v-model:value="formState.realName" placeholder="请输入姓名" />
+          </FormItem>
+          <FormItem label="手机号码" name="phone">
+            <Input v-model:value="formState.phone" placeholder="请输入手机号码" />
+          </FormItem>
+          <FormItem label="邮箱" name="email">
+            <Input v-model:value="formState.email" placeholder="请输入邮箱（选填）" />
+          </FormItem>
+          <FormItem :wrapper-col="{ span: 16, offset: 6 }">
+            <div class="form-actions">
+              <Button @click="cancelEdit">
+                取消
+              </Button>
+              <Button type="primary" :loading="submitting" @click="handleSave">
+                保存
+              </Button>
+            </div>
+          </FormItem>
+        </Form>
       </div>
     </Spin>
   </Modal>
@@ -146,5 +244,15 @@ defineExpose({
 
 .edit-button {
   margin-top: 4px;
+}
+
+.user-edit-form {
+  padding-top: 16px;
+}
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
 }
 </style>
