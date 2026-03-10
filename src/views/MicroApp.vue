@@ -2,7 +2,7 @@
 import type { Ref } from 'vue'
 import type { ResTreeDTO, TreeNode } from '@/servers/client'
 import { Spin } from 'ant-design-vue'
-import { computed, inject, ref } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import WujieVue from 'wujie-vue3'
 import { getResFromNode } from '@/servers/client'
@@ -11,6 +11,8 @@ import { getToken, getUserInfo } from '../utils/storage'
 
 const route = useRoute()
 const error = ref<string | null>(null)
+/** 子应用是否正在加载（用于显示 loading） */
+const subAppLoading = ref(false)
 const loadingRef = ref<HTMLElement | null>(null)
 
 /** 当前应用菜单树（由 MainLayout provide），用于按 customId 取接口返回的 routeLink，并传给子应用做 Tab 权限过滤 */
@@ -63,9 +65,16 @@ const appProps = computed(() => ({
   menuTree: appMenuTree?.value ?? [],
 }))
 
+// 有 appUrl 时先显示 loading，避免从挂载到 beforeLoad 的短暂空白
+watch(appUrl, (url) => {
+  if (url)
+    subAppLoading.value = true
+}, { immediate: true })
+
 // 生命周期事件
 function handleBeforeLoad() {
   error.value = null
+  subAppLoading.value = true
   console.log(`[wujie] ${wujieName.value} 开始加载`)
 }
 
@@ -74,6 +83,7 @@ function handleBeforeMount() {
 }
 
 function handleAfterMount() {
+  subAppLoading.value = false
   console.log(`[wujie] ${wujieName.value} 挂载完成`)
 }
 
@@ -86,6 +96,7 @@ function handleAfterUnmount() {
 }
 
 function handleLoadError(e: Error) {
+  subAppLoading.value = false
   error.value = `加载失败: ${e.message}`
   console.error(`[wujie] ${wujieName.value} 加载失败`, e)
 }
@@ -101,9 +112,9 @@ function handleDeactivated() {
 
 <template>
   <div class="micro-app-container">
-    <!-- Loading 元素 - 传递给 wujie，由 wujie 控制显示/隐藏 -->
-    <div ref="loadingRef" class="loading-overlay">
-      <Spin size="large" />
+    <!-- 子应用加载中时显示 loading -->
+    <div v-show="subAppLoading && !error" ref="loadingRef" class="loading-overlay">
+      <Spin size="large" tip="子应用加载中..." />
     </div>
 
     <!-- 错误状态 -->
