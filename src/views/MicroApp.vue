@@ -58,11 +58,10 @@ const appUrl = computed(() => {
 /** 子应用实例名（wujie 保活用，需唯一） */
 const wujieName = computed(() => `micro-${appId.value}-${subPath.value || 'index'}`)
 
-// 传递给子应用的 props（含菜单树，供子应用按菜单权限动态渲染 Tab 等）
+// 传递给子应用的 props
 const appProps = computed(() => ({
   userInfo: getUserInfo(),
   token: getToken(),
-  menuTree: appMenuTree?.value ?? [],
 }))
 
 // 有 appUrl 时先显示 loading，避免从挂载到 beforeLoad 的短暂空白
