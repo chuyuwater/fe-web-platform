@@ -102,11 +102,20 @@ export function listApps(): Promise<AppCardDTO[]> {
 /** PC 端 clientType */
 export const CLIENT_TYPE_PC = 1
 
+/** 资源类型：0-页面（菜单），1-按钮 */
+export const RES_TYPE_MENU = 0
+export const RES_TYPE_BUTTON = 1
+
 /**
  * 获取当前用户、当前组织下、指定应用的资源树（菜单）
  * 用于点击导航栏应用后渲染左侧菜单
+ * @param appId 应用 ID
+ * @param resType 资源类型，默认 0（菜单/页面）
  */
-export function listAppMenuTree(appId: string): Promise<TreeNode<ResTreeDTO>[]> {
+export function listAppMenuTree(
+  appId: string,
+  resType: number = RES_TYPE_MENU,
+): Promise<TreeNode<ResTreeDTO>[]> {
   return request({
     url: '/api/portal/v1/client/res',
     method: 'get',
@@ -114,6 +123,7 @@ export function listAppMenuTree(appId: string): Promise<TreeNode<ResTreeDTO>[]> 
       appId,
       clientType: CLIENT_TYPE_PC,
       withPerm: false,
+      resType,
     },
   })
     .then((res: any) => (Array.isArray(res) ? res : res?.data ?? []))
