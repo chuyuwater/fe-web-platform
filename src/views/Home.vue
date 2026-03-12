@@ -163,7 +163,6 @@ if (typeof document !== 'undefined') {
         <div class="main-segmented-wrap">
           <Segmented
             v-model:value="activeMainTab"
-            block
             :options="mainSegmentOptions"
           >
             <template #label="{ value: val }">
@@ -179,6 +178,9 @@ if (typeof document !== 'undefined') {
               </span>
             </template>
           </Segmented>
+          <a class="more-link" @click="activeMainTab === 'todo' ? goTodoMore() : goMessageMore()">
+            更多
+          </a>
         </div>
         <div v-show="activeMainTab === 'todo'" class="todo-panel">
           <div class="panel-header">
@@ -189,9 +191,6 @@ if (typeof document !== 'undefined') {
                 :tab="t.label"
               />
             </Tabs>
-            <a class="more-link" @click="goTodoMore">
-              更多
-            </a>
           </div>
           <Spin :spinning="todoLoading">
             <Table
@@ -224,12 +223,6 @@ if (typeof document !== 'undefined') {
           </Spin>
         </div>
         <div v-show="activeMainTab === 'message'" class="message-panel">
-          <div class="panel-header">
-            <span class="panel-title">消息列表</span>
-            <a class="more-link" @click="goMessageMore">
-              更多
-            </a>
-          </div>
           <Spin :spinning="messageLoading">
             <Table
               :columns="[
@@ -301,11 +294,15 @@ if (typeof document !== 'undefined') {
 
 .main-segmented-wrap {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 12px 12px 0;
-  margin-bottom: 8px;
 
   :deep(.ant-segmented) {
-    width: 100%;
+    width: auto;
+    flex-shrink: 0;
   }
 }
 
@@ -344,10 +341,6 @@ if (typeof document !== 'undefined') {
   :deep(.ant-tabs-tab) {
     padding: 4px 12px;
   }
-}
-
-.panel-title {
-  font-weight: 500;
 }
 
 .more-link {
