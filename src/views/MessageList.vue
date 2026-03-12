@@ -197,6 +197,7 @@ const tablePagination = computed(() => ({
   pageSizeOptions: ['10', '20', '50', '100'],
   showTotal: (total: number) => `共 ${total} 条`,
   size: 'small' as const,
+  position: ['bottomRight'] as const,
 }))
 
 function onTableChange(pag: TablePaginationConfig) {

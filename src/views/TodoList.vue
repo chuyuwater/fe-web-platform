@@ -202,6 +202,7 @@ const tablePagination = computed(() => ({
   pageSizeOptions: ['10', '20', '50'],
   showTotal: (total: number) => `共 ${total} 条`,
   size: 'small' as const,
+  position: ['bottomRight'] as const,
 }))
 
 watch(() => route.query.tab, (tab) => {
