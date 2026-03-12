@@ -26,14 +26,22 @@ const activeTodoTab = ref<TodoListType>('myTodo')
 
 const todoList = ref<TodoItem[]>([])
 const todoTotal = ref(0)
-/** 我的待办数量，用于待办中心角标 */
-const myTodoCount = ref(0)
+/** 各 Tab 类型待办数量（Segmented 用 myTodo，各子 Tab 用对应 key） */
+const todoCountByTab = ref<Record<TodoListType, number>>({
+  myTodo: 0,
+  initiate_by_me: 0,
+  my_done: 0,
+  sendToMe: 0,
+})
 const todoLoading = ref(false)
 const messageList = ref<MsgItem[]>([])
 const messageTotal = ref(0)
 const messageLoading = ref(false)
 
-const todoCount = computed(() => myTodoCount.value)
+/** Segmented 待办角标：各类型待办总和 */
+const todoCount = computed(() =>
+  (todoCountByTab.value.myTodo + todoCountByTab.value.initiate_by_me
+    + todoCountByTab.value.my_done + todoCountByTab.value.sendToMe))
 const messageCount = computed(() => messageTotal.value)
 
 async function fetchTodoList() {
@@ -47,8 +55,7 @@ async function fetchTodoList() {
     })
     todoList.value = res.list ?? []
     todoTotal.value = res.total ?? 0
-    if (activeTodoTab.value === 'myTodo')
-      myTodoCount.value = res.total ?? 0
+    todoCountByTab.value[activeTodoTab.value] = res.total ?? 0
   }
   catch {
     todoList.value = []
@@ -127,17 +134,30 @@ watch(activeMainTab, (v) => {
     fetchMessageList()
 })
 
-async function refreshMyTodoCount() {
+/** 拉取各类型待办数量（用于 Segmented 与子 Tab 角标） */
+async function refreshTodoCounts() {
+  const keys: TodoListType[] = ['myTodo', 'initiate_by_me', 'my_done', 'sendToMe']
   try {
-    const res = await getTodoList({ scope: 'target_me', processState: 0, page: 1, size: 1 })
-    myTodoCount.value = res.total ?? 0
+    const results = await Promise.all(
+      keys.map(async (key) => {
+        const q = getTodoQueryByTab(key)
+        const res = await getTodoList({ ...q, page: 1, size: 1 })
+        return { key, total: res.total ?? 0 }
+      }),
+    )
+    const next = { ...todoCountByTab.value }
+    results.forEach(({ key, total }) => {
+      next[key] = total
+    })
+    todoCountByTab.value = next
   }
   catch {
-    myTodoCount.value = 0
+    todoCountByTab.value = { myTodo: 0, initiate_by_me: 0, my_done: 0, sendToMe: 0 }
   }
 }
 
 onMounted(() => {
+  refreshTodoCounts()
   fetchTodoList()
 })
 
@@ -145,11 +165,13 @@ onMounted(() => {
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      refreshMyTodoCount()
-      if (activeMainTab.value === 'todo')
+      if (activeMainTab.value === 'todo') {
+        refreshTodoCounts()
         fetchTodoList()
-      else if (activeMainTab.value === 'message')
+      }
+      else if (activeMainTab.value === 'message') {
         fetchMessageList()
+      }
     }
   })
 }
@@ -171,9 +193,10 @@ if (typeof document !== 'undefined') {
                 <BellOutlined v-else />
                 {{ val === 'todo' ? '待办中心' : '消息中心' }}
                 <Badge
+                  v-if="(val === 'todo' ? todoCount : messageCount) > 0"
                   :count="val === 'todo' ? todoCount : messageCount"
                   :overflow-count="99"
-                  class="segment-badge"
+                  class="segment-badge segment-badge-standalone"
                 />
               </span>
             </template>
@@ -184,12 +207,23 @@ if (typeof document !== 'undefined') {
         </div>
         <div v-show="activeMainTab === 'todo'" class="todo-panel">
           <div class="panel-header">
-            <Tabs v-model:active-key="activeTodoTab" size="small" type="card" class="sub-tabs">
+            <Tabs v-model:active-key="activeTodoTab" size="small" class="sub-tabs">
               <Tabs.TabPane
                 v-for="t in todoListTypes"
                 :key="t.key"
-                :tab="t.label"
-              />
+              >
+                <template #tab>
+                  <span class="sub-tab-label">
+                    {{ t.label }}
+                    <Badge
+                      v-if="todoCountByTab[t.key] > 0"
+                      :count="todoCountByTab[t.key]"
+                      :overflow-count="99"
+                      class="sub-tab-badge"
+                    />
+                  </span>
+                </template>
+              </Tabs.TabPane>
             </Tabs>
           </div>
           <Spin :spinning="todoLoading">
@@ -316,6 +350,26 @@ if (typeof document !== 'undefined') {
       font-size: 12px;
     }
   }
+
+  .segment-badge-standalone {
+    margin-left: 4px;
+  }
+}
+
+.sub-tab-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  .sub-tab-badge {
+    :deep(.ant-badge-count) {
+      font-size: 11px;
+      line-height: 16px;
+      min-width: 16px;
+      height: 16px;
+    }
+  }
 }
 
 .todo-panel,
@@ -340,6 +394,14 @@ if (typeof document !== 'undefined') {
 
   :deep(.ant-tabs-tab) {
     padding: 4px 12px;
+  }
+
+  /* 非 card 模式，使用默认 line 样式 */
+  :deep(.ant-tabs-ink-bar) {
+    background: #1677ff;
+  }
+  :deep(.ant-tabs-tab-active) {
+    color: #1677ff;
   }
 }
 
