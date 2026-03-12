@@ -492,8 +492,6 @@ onMounted(() => {
 }
 
 .todo-tabs {
-  margin-bottom: 16px;
-
   :deep(.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab) {
     padding: 6px 16px;
   }

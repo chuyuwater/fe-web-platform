@@ -334,7 +334,6 @@ if (typeof document !== 'undefined') {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
   flex-shrink: 0;
 }
 
@@ -342,9 +341,6 @@ if (typeof document !== 'undefined') {
   flex: 1;
   min-width: 0;
 
-  :deep(.ant-tabs-nav) {
-    margin-bottom: 8px;
-  }
   :deep(.ant-tabs-tab) {
     padding: 4px 12px;
   }
