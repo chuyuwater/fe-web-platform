@@ -2,14 +2,18 @@
 import type { MsgItem } from '@/servers/message'
 import type { TodoItem, TodoListType } from '@/servers/todo'
 import { BellOutlined, FileTextOutlined } from '@ant-design/icons-vue'
-import { Badge, Spin, Table, Tabs } from 'ant-design-vue'
+import { Badge, Segmented, Spin, Table, Tabs } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getMessageList } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab } from '@/servers/todo'
 
-/** 待办中心 / 消息中心 顶层 tab */
+/** 待办中心 / 消息中心 顶层（Segmented 分段） */
 const activeMainTab = ref<'todo' | 'message'>('todo')
+const mainSegmentOptions = [
+  { value: 'todo' as const },
+  { value: 'message' as const },
+]
 
 /** 待办子 tab：我的待办、我发起的、我的已办、送阅我的 */
 const todoListTypes: { key: TodoListType, label: string }[] = [
@@ -154,100 +158,100 @@ if (typeof document !== 'undefined') {
 <template>
   <div class="home">
     <div class="dashboard-grid">
-      <!-- 左上：待办中心 + 消息中心 -->
+      <!-- 左上：待办中心 + 消息中心（Segmented + 下方 Tabs） -->
       <div class="box box-todo-msg">
-        <Tabs v-model:active-key="activeMainTab" class="main-tabs">
-          <Tabs.TabPane key="todo">
-            <template #tab>
-              <span class="main-tab-label">
-                <FileTextOutlined />
-                待办中心
-                <Badge :count="todoCount" :overflow-count="99" class="tab-badge" />
+        <div class="main-segmented-wrap">
+          <Segmented
+            v-model:value="activeMainTab"
+            block
+            :options="mainSegmentOptions"
+          >
+            <template #label="{ value: val }">
+              <span class="segment-label">
+                <FileTextOutlined v-if="val === 'todo'" />
+                <BellOutlined v-else />
+                {{ val === 'todo' ? '待办中心' : '消息中心' }}
+                <Badge
+                  :count="val === 'todo' ? todoCount : messageCount"
+                  :overflow-count="99"
+                  class="segment-badge"
+                />
               </span>
             </template>
-            <div class="todo-panel">
-              <div class="panel-header">
-                <Tabs v-model:active-key="activeTodoTab" size="small" type="card" class="sub-tabs">
-                  <Tabs.TabPane
-                    v-for="t in todoListTypes"
-                    :key="t.key"
-                    :tab="t.label"
-                  />
-                </Tabs>
-                <a class="more-link" @click="goTodoMore">
-                  更多
-                </a>
-              </div>
-              <Spin :spinning="todoLoading">
-                <Table
-                  :columns="[
-                    { title: '待办标题', dataIndex: 'todoTitle', key: 'todoTitle', ellipsis: true },
-                    { title: '待办来源', dataIndex: 'srcApp', key: 'srcApp', width: 100, ellipsis: true },
-                    { title: '发起人', key: 'initiator', width: 90, ellipsis: true },
-                    { title: '发起时间', dataIndex: 'sendTime', key: 'sendTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
-                    { title: '接收时间', dataIndex: 'createTime', key: 'createTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
-                    { title: '操作', key: 'action', width: 72 },
-                  ]"
-                  :data-source="todoList"
-                  :pagination="false"
-                  :loading="false"
-                  size="small"
-                  :row-key="(r: TodoItem) => r.id ?? ''"
-                >
-                  <template #bodyCell="{ column, record }">
-                    <template v-if="column.key === 'todoTitle'">
-                      <a class="todo-title-link" @click="openTodoDetail(record)">
-                        <span v-if="record.urgeFlag === 1" class="urge-icon">催</span>
-                        {{ record.todoTitle || '-' }}
-                      </a>
-                    </template>
-                    <template v-else-if="column.key === 'action'">
-                      <a @click="openTodoDetail(record)">审批</a>
-                    </template>
-                  </template>
-                </Table>
-              </Spin>
-            </div>
-          </Tabs.TabPane>
-          <Tabs.TabPane key="message">
-            <template #tab>
-              <span class="main-tab-label">
-                <BellOutlined />
-                消息中心
-                <Badge :count="messageCount" :overflow-count="99" class="tab-badge" />
-              </span>
-            </template>
-            <div class="message-panel">
-              <div class="panel-header">
-                <span class="panel-title">消息列表</span>
-                <a class="more-link" @click="goMessageMore">
-                  更多
-                </a>
-              </div>
-              <Spin :spinning="messageLoading">
-                <Table
-                  :columns="[
-                    { title: '消息标题', dataIndex: 'msgTitle', key: 'msgTitle', ellipsis: true },
-                    { title: '消息来源', dataIndex: 'srcApp', key: 'srcApp', width: 100, ellipsis: true },
-                    { title: '接收时间', dataIndex: 'sendTime', key: 'sendTime', width: 140, customRender: ({ text }: any) => formatDateTime(text) },
-                  ]"
-                  :data-source="messageList"
-                  :pagination="false"
-                  size="small"
-                  :row-key="(r: MsgItem) => r.id ?? ''"
-                >
-                  <template #bodyCell="{ column, record }">
-                    <template v-if="column.key === 'msgTitle'">
-                      <a class="msg-title-link" @click="openMessageDetail(record)">
-                        {{ record.msgTitle || '-' }}
-                      </a>
-                    </template>
-                  </template>
-                </Table>
-              </Spin>
-            </div>
-          </Tabs.TabPane>
-        </Tabs>
+          </Segmented>
+        </div>
+        <div v-show="activeMainTab === 'todo'" class="todo-panel">
+          <div class="panel-header">
+            <Tabs v-model:active-key="activeTodoTab" size="small" type="card" class="sub-tabs">
+              <Tabs.TabPane
+                v-for="t in todoListTypes"
+                :key="t.key"
+                :tab="t.label"
+              />
+            </Tabs>
+            <a class="more-link" @click="goTodoMore">
+              更多
+            </a>
+          </div>
+          <Spin :spinning="todoLoading">
+            <Table
+              :columns="[
+                { title: '待办标题', dataIndex: 'todoTitle', key: 'todoTitle', ellipsis: true },
+                { title: '待办来源', dataIndex: 'srcApp', key: 'srcApp', width: 100, ellipsis: true },
+                { title: '发起人', key: 'initiator', width: 90, ellipsis: true },
+                { title: '发起时间', dataIndex: 'sendTime', key: 'sendTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
+                { title: '接收时间', dataIndex: 'createTime', key: 'createTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
+                { title: '操作', key: 'action', width: 72 },
+              ]"
+              :data-source="todoList"
+              :pagination="false"
+              :loading="false"
+              size="small"
+              :row-key="(r: TodoItem) => r.id ?? ''"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.key === 'todoTitle'">
+                  <a class="todo-title-link" @click="openTodoDetail(record)">
+                    <span v-if="record.urgeFlag === 1" class="urge-icon">催</span>
+                    {{ record.todoTitle || '-' }}
+                  </a>
+                </template>
+                <template v-else-if="column.key === 'action'">
+                  <a @click="openTodoDetail(record)">审批</a>
+                </template>
+              </template>
+            </Table>
+          </Spin>
+        </div>
+        <div v-show="activeMainTab === 'message'" class="message-panel">
+          <div class="panel-header">
+            <span class="panel-title">消息列表</span>
+            <a class="more-link" @click="goMessageMore">
+              更多
+            </a>
+          </div>
+          <Spin :spinning="messageLoading">
+            <Table
+              :columns="[
+                { title: '消息标题', dataIndex: 'msgTitle', key: 'msgTitle', ellipsis: true },
+                { title: '消息来源', dataIndex: 'srcApp', key: 'srcApp', width: 100, ellipsis: true },
+                { title: '接收时间', dataIndex: 'sendTime', key: 'sendTime', width: 140, customRender: ({ text }: any) => formatDateTime(text) },
+              ]"
+              :data-source="messageList"
+              :pagination="false"
+              size="small"
+              :row-key="(r: MsgItem) => r.id ?? ''"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.key === 'msgTitle'">
+                  <a class="msg-title-link" @click="openMessageDetail(record)">
+                    {{ record.msgTitle || '-' }}
+                  </a>
+                </template>
+              </template>
+            </Table>
+          </Spin>
+        </div>
       </div>
 
       <!-- 其余占位格 -->
@@ -271,7 +275,8 @@ if (typeof document !== 'undefined') {
 .dashboard-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: repeat(3, 1fr);
+  /* 左上待办/消息区域占两行，高度更充足 */
+  grid-template-rows: 2fr 1fr 1fr;
   gap: 16px;
   height: 100%;
 }
@@ -292,35 +297,26 @@ if (typeof document !== 'undefined') {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
 
-  :deep(.main-tabs) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+.main-segmented-wrap {
+  flex-shrink: 0;
+  padding: 12px 12px 0;
+  margin-bottom: 8px;
 
-    .ant-tabs-content {
-      flex: 1;
-      overflow: hidden;
-    }
-    .ant-tabs-content-holder {
-      height: 100%;
-    }
-    .ant-tabs-tabpane {
-      height: 100%;
-      overflow: auto;
-    }
+  :deep(.ant-segmented) {
+    width: 100%;
   }
+}
 
-  .main-tab-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+.segment-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 
-    .tab-badge {
-      :deep(.ant-badge-count) {
-        font-size: 12px;
-      }
+  .segment-badge {
+    :deep(.ant-badge-count) {
+      font-size: 12px;
     }
   }
 }
