@@ -1,0 +1,158 @@
+/**
+ * 首页待办中心：调用用户待办接口 /api/portal/v1/user/todo
+ */
+import request from './index'
+
+/** 待办列表项（与后端 UserTodoDTO 对应） */
+export interface TodoItem {
+  id?: string
+  srcApp?: string
+  srcAppName?: string
+  todoTitle?: string
+  todoContent?: string
+  sendTime?: string
+  createTime?: string
+  viewState?: number
+  processState?: number
+  todoType?: number
+  relateLink?: string
+  /** 是否催办：0-否，1-是 */
+  urgeFlag?: number
+}
+
+/** 待办来源应用（下拉选项） */
+export interface TodoSourceApp {
+  appId: string
+  appName: string
+}
+
+/** 待办分页结果 */
+export interface TodoListResult {
+  list: TodoItem[]
+  total: number
+  page?: number
+  size?: number
+}
+
+/** 待办处理状态（与后端 TodoProcessStateEnum 一致） */
+export const TODO_PROCESS_STATE = {
+  /** 待办 */
+  TODO: 0,
+  /** 已办 */
+  DONE: 2,
+  /** 办结 */
+  FINISHED: 4,
+  /** 抄送 */
+  CC: 8,
+} as const
+
+/** 待办查询范围（与后端 TodoQueryScopeEnum 一致） */
+export const TODO_QUERY_SCOPE = {
+  /** 按接收人（我）：target_user=当前用户 */
+  TARGET_ME: 'target_me',
+  /** 按发起人（我）：initiator_id=当前用户 */
+  INITIATOR_ME: 'initiator_me',
+} as const
+
+/** 列表 Tab 类型 */
+export type TodoListType = 'myTodo' | 'initiate_by_me' | 'my_done' | 'sendToMe'
+
+/**
+ * 按 Tab 生成待办列表查询参数（与后端 UserTodoQueryByMeVO 一致）：scope + processState + orderBy
+ * orderBy 规则：多列用逗号分隔，以 "-" 开头为倒序（与 PageVO 一致）
+ */
+export function getTodoQueryByTab(tab: TodoListType): {
+  scope: string
+  processState?: number
+  orderBy: string
+} {
+  switch (tab) {
+    case 'myTodo':
+      return {
+        scope: TODO_QUERY_SCOPE.TARGET_ME,
+        processState: TODO_PROCESS_STATE.TODO,
+        orderBy: '-urgeFlag,createTime', // 催办优先，接收时间正序（最新排最后）
+      }
+    case 'my_done':
+    case 'initiate_by_me':
+    case 'sendToMe':
+      return {
+        scope: tab === 'initiate_by_me' ? TODO_QUERY_SCOPE.INITIATOR_ME : TODO_QUERY_SCOPE.TARGET_ME,
+        processState: tab === 'initiate_by_me' ? undefined : (tab === 'my_done' ? TODO_PROCESS_STATE.DONE : TODO_PROCESS_STATE.CC),
+        orderBy: '-sendTime', // 发起时间倒序（最新排最前）
+      }
+    default:
+      return { scope: TODO_QUERY_SCOPE.TARGET_ME, orderBy: '-sendTime' }
+  }
+}
+
+/**
+ * 查询当前用户待办列表（首页待办中心、待办列表页）
+ * 前端传 scope（target_me / initiator_me），后端根据登录用户填充 userId / initiatorId
+ */
+export function getTodoList(params: {
+  page?: number
+  size?: number
+  scope?: string
+  processState?: number
+  orderBy?: string
+  keyword?: string
+  srcApp?: string[]
+  viewState?: number
+  todoType?: number
+  sendTimeStart?: string
+  sendTimeEnd?: string
+}): Promise<{ list: TodoItem[], total: number, page?: number, size?: number }> {
+  const query: Record<string, any> = {
+    page: params.page ?? 1,
+    size: params.size ?? 10,
+  }
+  if (params.scope)
+    query.scope = params.scope
+  if (params.processState !== undefined && params.processState !== null)
+    query.processState = params.processState
+  if (params.orderBy)
+    query.orderBy = params.orderBy
+  if (params.keyword)
+    query.keyword = params.keyword
+  if (params.viewState !== undefined && params.viewState !== null)
+    query.viewState = params.viewState
+  if (params.todoType !== undefined && params.todoType !== null)
+    query.todoType = params.todoType
+  if (params.sendTimeStart)
+    query.sendTimeStart = params.sendTimeStart
+  if (params.sendTimeEnd)
+    query.sendTimeEnd = params.sendTimeEnd
+  if (params.srcApp?.length)
+    query.srcApp = params.srcApp
+  return request({
+    url: '/api/portal/v1/user/todo',
+    method: 'get',
+    params: query,
+  }).then((res: any) => {
+    const data = res?.data ?? res
+    if (data && typeof data.list === 'undefined' && Array.isArray(data))
+      return { list: data, total: data.length, page: 1, size: data.length }
+    return {
+      list: data?.list ?? [],
+      total: Number(data?.total ?? 0),
+      page: data?.page,
+      size: data?.size,
+    }
+  })
+}
+
+/**
+ * 已推送待办的应用列表（待办来源下拉，调用 /api/portal/v1/todo/source-apps）
+ */
+export function getTodoSourceApps(): Promise<{ list?: TodoSourceApp[] } & Record<string, unknown>> {
+  return request({
+    url: '/api/portal/v1/todo/source-apps',
+    method: 'get',
+  }).then((res: any) => {
+    const data = res?.data ?? res
+    if (Array.isArray(data))
+      return { list: data }
+    return { list: data?.list ?? [] }
+  })
+}
