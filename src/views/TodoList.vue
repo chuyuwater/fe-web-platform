@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import type { TableColumnsType, TablePaginationConfig } from 'ant-design-vue'
 import type { TodoItem, TodoListType, TodoSourceApp } from '@/servers/todo'
-import { DownOutlined, SearchOutlined, UpOutlined } from '@ant-design/icons-vue'
+import { SearchOutlined } from '@ant-design/icons-vue'
 import {
   Button,
-  DatePicker,
   Input,
   message,
   Select,
@@ -30,20 +29,8 @@ const activeTodoTab = ref<TodoListType>('myTodo')
 
 const keyword = ref('')
 const srcAppList = ref<string[]>([])
-const sendTimeRange = ref<[string, string] | undefined>(undefined)
-const viewState = ref<number | undefined>(undefined)
-const todoType = ref<number | undefined>(undefined)
-const filterCollapsed = ref(false)
 
 const sourceAppOptions = ref<TodoSourceApp[]>([])
-const viewStateOptions = [
-  { label: '未读', value: 0 },
-  { label: '已读', value: 1 },
-]
-const todoTypeOptions = [
-  { label: '流程待办', value: 0 },
-  { label: '任务待办', value: 1 },
-]
 
 const todoList = ref<TodoItem[]>([])
 const loading = ref(false)
@@ -67,20 +54,13 @@ async function fetchTodoList() {
   loading.value = true
   try {
     const tabQuery = getTodoQueryByTab(activeTodoTab.value)
-    const params: any = {
+    const res = await getTodoList({
       ...tabQuery,
       page: pagination.value.current,
       size: pagination.value.pageSize,
       keyword: keyword.value?.trim() || undefined,
       srcApp: srcAppList.value.length ? srcAppList.value : undefined,
-      viewState: viewState.value,
-      todoType: todoType.value,
-    }
-    if (sendTimeRange.value?.length === 2) {
-      params.sendTimeStart = sendTimeRange.value[0]
-      params.sendTimeEnd = sendTimeRange.value[1]
-    }
-    const res = await getTodoList(params)
+    })
     todoList.value = res.list ?? []
     pagination.value.total = res.total ?? 0
   }
@@ -101,9 +81,6 @@ function handleSearch() {
 function handleReset() {
   keyword.value = ''
   srcAppList.value = []
-  sendTimeRange.value = undefined
-  viewState.value = undefined
-  todoType.value = undefined
   pagination.value.current = 1
   fetchTodoList()
 }
@@ -258,7 +235,7 @@ onMounted(() => {
       </div>
     </div>
     <div class="todo-tabs">
-      <Tabs v-model:active-key="activeTodoTab" type="card" size="small">
+      <Tabs v-model:active-key="activeTodoTab" size="small">
         <Tabs.TabPane
           v-for="t in todoTabOptions"
           :key="t.key"
@@ -267,13 +244,13 @@ onMounted(() => {
       </Tabs>
     </div>
     <div class="filter-area">
-      <div v-show="!filterCollapsed" class="filter-row">
+      <div class="filter-row">
         <Space wrap :size="16">
           <div class="filter-item">
             <span class="filter-label">关键字</span>
             <Input
               v-model:value="keyword"
-              placeholder="请输入关键词"
+              placeholder="请输入"
               allow-clear
               class="filter-input"
               @press-enter="handleSearch"
@@ -288,42 +265,11 @@ onMounted(() => {
             <Select
               v-model:value="srcAppList"
               mode="multiple"
-              placeholder="选择"
+              placeholder="请选择"
               allow-clear
               :options="sourceAppOptions.map(a => ({ label: a.appName, value: a.appId }))"
               class="filter-select filter-select-multi"
               :max-tag-count="2"
-            />
-          </div>
-          <div class="filter-item">
-            <span class="filter-label">接收时间</span>
-            <DatePicker.RangePicker
-              v-model:value="sendTimeRange"
-              show-time
-              format="YYYY-MM-DD HH:mm"
-              value-format="YYYY-MM-DD HH:mm:ss"
-              :placeholder="['开始时间', '结束时间']"
-              class="filter-range-picker"
-            />
-          </div>
-          <div class="filter-item">
-            <span class="filter-label">查看状态</span>
-            <Select
-              v-model:value="viewState"
-              placeholder="请选择"
-              allow-clear
-              :options="viewStateOptions"
-              class="filter-select"
-            />
-          </div>
-          <div class="filter-item">
-            <span class="filter-label">待办类型</span>
-            <Select
-              v-model:value="todoType"
-              placeholder="选择"
-              allow-clear
-              :options="todoTypeOptions"
-              class="filter-select"
             />
           </div>
         </Space>
@@ -335,11 +281,6 @@ onMounted(() => {
           </Button>
           <Button @click="handleReset">
             重置
-          </Button>
-          <Button type="text" size="small" @click="filterCollapsed = !filterCollapsed">
-            <UpOutlined v-if="!filterCollapsed" />
-            <DownOutlined v-else />
-            {{ filterCollapsed ? '展开' : '收起' }}
           </Button>
         </Space>
       </div>
@@ -477,9 +418,6 @@ onMounted(() => {
       min-width: 160px;
     }
 
-    .filter-range-picker {
-      width: 320px;
-    }
   }
 
   .filter-actions {
@@ -492,8 +430,14 @@ onMounted(() => {
 }
 
 .todo-tabs {
-  :deep(.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab) {
-    padding: 6px 16px;
+  :deep(.ant-tabs-tab) {
+    padding: 8px 16px;
+  }
+  :deep(.ant-tabs-ink-bar) {
+    background: #1677ff;
+  }
+  :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+    color: #1677ff;
   }
 }
 
