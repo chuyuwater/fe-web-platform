@@ -39,10 +39,10 @@ function goBack() {
   router.push('/message-list')
 }
 
-async function openRelateLink(relateLink: string | undefined) {
+async function openRelateLink(relateLink: string | undefined, msgId: string | undefined) {
   if (!relateLink)
     return
-  const url = await resolveMessageRelateLink(relateLink)
+  const url = await resolveMessageRelateLink(relateLink, msgId)
   if (url)
     window.open(url, '_blank', 'noopener,noreferrer')
 }
@@ -80,13 +80,11 @@ onMounted(() => {
           <dt>接收时间</dt>
           <dd>{{ formatDateTime(detail.sendTime) }}</dd>
           <dt>消息内容</dt>
-          <dd class="content-block">
-            {{ detail.msgContent || '-' }}
-          </dd>
+          <dd class="content-block" v-html="detail.msgContent || '-'" />
           <template v-if="detail.relateLink">
             <dt>链接</dt>
             <dd>
-              <a href="#" class="link-like" @click.prevent="openRelateLink(detail.relateLink)">
+              <a href="#" class="link-like" @click.prevent="openRelateLink(detail.relateLink, detail.id)">
                 {{ detail.relateLink }}
               </a>
             </dd>

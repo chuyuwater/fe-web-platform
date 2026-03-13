@@ -14,7 +14,7 @@ import {
 } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getTodoList, getTodoQueryByTab, getTodoSourceApps } from '@/servers/todo'
+import { getTodoList, getTodoQueryByTab, getTodoSourceApps, resolveTodoRelateLink } from '@/servers/todo'
 
 const router = useRouter()
 const route = useRoute()
@@ -109,10 +109,13 @@ function formatDateTime(val: string | undefined) {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-function goToDetail(record: TodoItem) {
+async function goToDetail(record: TodoItem) {
   if (record.relateLink) {
-    window.open(record.relateLink, '_blank')
-    return
+    const url = await resolveTodoRelateLink(record.relateLink, record.id)
+    if (url) {
+      window.open(url, '_blank')
+      return
+    }
   }
   window.open(`/todo-list/detail/${record.id}`, '_blank')
 }
