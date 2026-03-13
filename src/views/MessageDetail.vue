@@ -3,7 +3,7 @@ import type { MsgDetailItem } from '@/servers/message'
 import { Button } from 'ant-design-vue'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getMessageDetail, markMessageAsRead } from '@/servers/message'
+import { getMessageDetail, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
 
 const route = useRoute()
 const router = useRouter()
@@ -37,6 +37,14 @@ function formatDateTime(val: string | undefined) {
 
 function goBack() {
   router.push('/message-list')
+}
+
+async function openRelateLink(relateLink: string | undefined) {
+  if (!relateLink)
+    return
+  const url = await resolveMessageRelateLink(relateLink)
+  if (url)
+    window.open(url, '_blank', 'noopener,noreferrer')
 }
 
 onMounted(() => {
@@ -78,7 +86,7 @@ onMounted(() => {
           <template v-if="detail.relateLink">
             <dt>链接</dt>
             <dd>
-              <a :href="detail.relateLink" target="_blank" rel="noopener noreferrer">
+              <a href="#" class="link-like" @click.prevent="openRelateLink(detail.relateLink)">
                 {{ detail.relateLink }}
               </a>
             </dd>
@@ -162,6 +170,13 @@ onMounted(() => {
 
     a {
       color: #1677ff;
+    }
+
+    .link-like {
+      cursor: pointer;
+    }
+    .link-like:hover {
+      text-decoration: underline;
     }
   }
 }

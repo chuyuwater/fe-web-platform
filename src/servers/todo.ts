@@ -46,12 +46,12 @@ export const TODO_PROCESS_STATE = {
   CC: 8,
 } as const
 
-/** 待办查询范围（与后端 TodoQueryScopeEnum 一致） */
+/** 待办查询范围（与后端 TodoQueryScopeEnum 一致，传枚举名供 Enum.valueOf 转换） */
 export const TODO_QUERY_SCOPE = {
   /** 按接收人（我）：target_user=当前用户 */
-  TARGET_ME: 'target_me',
+  TARGET_ME: 'TARGET_ME',
   /** 按发起人（我）：initiator_id=当前用户 */
-  INITIATOR_ME: 'initiator_me',
+  INITIATOR_ME: 'INITIATOR_ME',
 } as const
 
 /** 列表 Tab 类型 */
@@ -88,7 +88,7 @@ export function getTodoQueryByTab(tab: TodoListType): {
 
 /**
  * 查询当前用户待办列表（首页待办中心、待办列表页）
- * 前端传 scope（target_me / initiator_me），后端根据登录用户填充 userId / initiatorId
+ * 前端传 scope（TARGET_ME / INITIATOR_ME），后端根据登录用户填充 userId / initiatorId
  */
 export function getTodoList(params: {
   page?: number

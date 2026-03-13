@@ -5,7 +5,7 @@ import { BellOutlined, FileTextOutlined } from '@ant-design/icons-vue'
 import { Badge, Segmented, Spin, Table, Tabs } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getMessageList } from '@/servers/message'
+import { getMessageList, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab } from '@/servers/todo'
 
 /** 待办中心 / 消息中心 顶层（Segmented 分段） */
@@ -106,10 +106,13 @@ function openTodoDetail(item: TodoItem) {
   window.open(`/todo-list/detail/${item.id}`, '_blank')
 }
 
-function openMessageDetail(item: MsgItem) {
+async function openMessageDetail(item: MsgItem) {
   if (item.relateLink) {
-    window.open(item.relateLink, '_blank')
-    return
+    const url = await resolveMessageRelateLink(item.relateLink)
+    if (url) {
+      window.open(url, '_blank')
+      return
+    }
   }
   router.push(`/message-list/details/${item.id}`)
 }
