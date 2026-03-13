@@ -6,7 +6,7 @@ import { Badge, Segmented, Spin, Table, Tabs } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getMessageList, resolveMessageRelateLink } from '@/servers/message'
-import { getTodoList, getTodoQueryByTab } from '@/servers/todo'
+import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink } from '@/servers/todo'
 
 /** 待办中心 / 消息中心 顶层（Segmented 分段） */
 const activeMainTab = ref<'todo' | 'message'>('todo')
@@ -98,17 +98,20 @@ function goMessageMore() {
   router.push('/message-list')
 }
 
-function openTodoDetail(item: TodoItem) {
+async function openTodoDetail(item: TodoItem) {
   if (item.relateLink) {
-    window.open(item.relateLink, '_blank')
-    return
+    const url = await resolveTodoRelateLink(item.relateLink, item.id)
+    if (url) {
+      window.open(url, '_blank')
+      return
+    }
   }
   window.open(`/todo-list/detail/${item.id}`, '_blank')
 }
 
 async function openMessageDetail(item: MsgItem) {
   if (item.relateLink) {
-    const url = await resolveMessageRelateLink(item.relateLink)
+    const url = await resolveMessageRelateLink(item.relateLink, item.id)
     if (url) {
       window.open(url, '_blank')
       return

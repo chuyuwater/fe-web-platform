@@ -150,10 +150,10 @@ function formatDateTime(val: string | undefined) {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
-async function openRelateLink(relateLink: string | undefined) {
+async function openRelateLink(relateLink: string | undefined, msgId: string | undefined) {
   if (!relateLink)
     return
-  const url = await resolveMessageRelateLink(relateLink)
+  const url = await resolveMessageRelateLink(relateLink, msgId)
   if (url)
     window.open(url, '_blank', 'noopener,noreferrer')
 }
@@ -377,7 +377,7 @@ onMounted(() => {
             </div>
             <div v-if="detail.relateLink">
               <span class="meta-label">链接：</span>
-              <a href="#" class="link-like" @click.prevent="openRelateLink(detail.relateLink)">{{ detail.relateLink }}</a>
+              <a href="#" class="link-like" @click.prevent="openRelateLink(detail.relateLink, detail.id)">{{ detail.relateLink }}</a>
             </div>
           </div>
         </div>

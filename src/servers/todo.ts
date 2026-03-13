@@ -143,6 +143,34 @@ export function getTodoList(params: {
 }
 
 /**
+ * 调用 bridge 接口将待办 id 转为 OA 审批跳转链接（用于 relateLink 为 oa:// 开头的待办）
+ * @param todoId 待办 id（即 TodoItem.id）
+ * @returns 带 ssoToken 的可直接打开的链接，失败返回 null
+ */
+export function getOaTodoLink(todoId: string): Promise<string | null> {
+  return request({
+    url: `/api/bridge/v1/oa/todo/${encodeURIComponent(todoId)}`,
+    method: 'get',
+  }).then((res: any) => {
+    const url = typeof res === 'string' ? res : (res?.data ?? res)
+    return url && typeof url === 'string' ? url : null
+  }).catch(() => null)
+}
+
+/**
+ * 解析待办关联链接：若为 oa:// 开头则用待办 id 请求 bridge 获取真实链接，否则返回原链接
+ */
+export async function resolveTodoRelateLink(relateLink: string | undefined, todoId: string | undefined): Promise<string | null> {
+  if (!relateLink)
+    return null
+  if (relateLink.startsWith('oa://') && todoId) {
+    const url = await getOaTodoLink(todoId)
+    return url ?? null
+  }
+  return relateLink
+}
+
+/**
  * 已推送待办的应用列表（待办来源下拉，调用 /api/portal/v1/todo/source-apps）
  */
 export function getTodoSourceApps(): Promise<{ list?: TodoSourceApp[] } & Record<string, unknown>> {
