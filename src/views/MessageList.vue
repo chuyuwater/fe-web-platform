@@ -150,6 +150,14 @@ function formatDateTime(val: string | undefined) {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
+async function openRelateLink(relateLink: string | undefined) {
+  if (!relateLink)
+    return
+  const url = await resolveMessageRelateLink(relateLink)
+  if (url)
+    window.open(url, '_blank', 'noopener,noreferrer')
+}
+
 const columns: TableColumnsType = [
   {
     title: '序号',
