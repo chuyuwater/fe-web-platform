@@ -11,6 +11,7 @@ import {
   getMsgSourceApps,
   markAllMessagesAsRead,
   markMessageAsRead,
+  resolveMessageRelateLink,
 } from '@/servers/message'
 
 const router = useRouter()
@@ -368,7 +369,7 @@ onMounted(() => {
             </div>
             <div v-if="detail.relateLink">
               <span class="meta-label">链接：</span>
-              <a :href="detail.relateLink" target="_blank" rel="noopener noreferrer">{{ detail.relateLink }}</a>
+              <a href="#" class="link-like" @click.prevent="openRelateLink(detail.relateLink)">{{ detail.relateLink }}</a>
             </div>
           </div>
         </div>
@@ -562,6 +563,13 @@ onMounted(() => {
 
   a {
     color: #1890ff;
+  }
+
+  .link-like {
+    cursor: pointer;
+  }
+  .link-like:hover {
+    text-decoration: underline;
   }
 }
 

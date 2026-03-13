@@ -128,3 +128,40 @@ export function getMsgSourceApps(): Promise<MsgSourceAppItem[]> {
     return Array.isArray(data) ? data : []
   })
 }
+
+/** 从 relateLink 中解析 oa 协议 id，如 "oa://81104" -> "81104" */
+export function getOaIdFromRelateLink(relateLink: string | undefined): string | null {
+  if (!relateLink || !relateLink.startsWith('oa://'))
+    return null
+  const oaId = relateLink.slice(5).trim() // "oa://".length === 5
+  return oaId || null
+}
+
+/**
+ * 调用 bridge 接口获取 OA 消息真实跳转链接
+ * @param oaId 来自 relateLink 的 id，如 "oa://81104" 中的 "81104"
+ * @returns 带 ssoToken 的可直接打开的链接，失败返回 null
+ */
+export function getOaMsgLink(oaId: string): Promise<string | null> {
+  return request({
+    url: `/api/bridge/v1/oa/msg/${encodeURIComponent(oaId)}`,
+    method: 'get',
+  }).then((res: any) => {
+    const url = typeof res === 'string' ? res : (res?.data ?? res)
+    return url && typeof url === 'string' ? url : null
+  }).catch(() => null)
+}
+
+/**
+ * 解析消息关联链接：若为 oa:// 开头则请求 bridge 获取真实链接，否则返回原链接
+ */
+export async function resolveMessageRelateLink(relateLink: string | undefined): Promise<string | null> {
+  if (!relateLink)
+    return null
+  const oaId = getOaIdFromRelateLink(relateLink)
+  if (oaId) {
+    const realUrl = await getOaMsgLink(oaId)
+    return realUrl ?? null
+  }
+  return relateLink
+}
