@@ -136,7 +136,8 @@ function formatDateTime(val: string | undefined) {
   return `${m}-${day} ${h}:${min}:${s}`
 }
 function formatDateFull(val: string | undefined) {
-  if (!val) return '-'
+  if (!val)
+    return '-'
   const d = new Date(val)
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
