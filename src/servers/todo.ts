@@ -18,6 +18,8 @@ export interface TodoItem {
   relateLink?: string
   /** 是否催办：0-否，1-是 */
   urgeFlag?: number
+  /** 发起人姓名（展示用） */
+  initiator?: string
 }
 
 /** 待办来源应用（下拉选项） */
