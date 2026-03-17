@@ -785,7 +785,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 .box-quick { grid-column: 5 / 7; }
 .box-project-status { grid-column: 1 / 4; }
 .box-projects { grid-column: 4 / 7; }
-.box-workorder { grid-column: 1 / 4; }
+.box-workorder { grid-column: 1 / 4; min-height: 340px; }
 .box-workorder-type { grid-column: 4 / 7; }
 .box-sim { grid-column: 1 / 4; }
 .box-device { grid-column: 4 / 7; }
@@ -1028,11 +1028,20 @@ function pieStyle(data: { percent: number, color: string }[]) {
 .stat-label { font-size: 12px; color: #666; }
 
 /* 运维工单 */
+.box-workorder :deep(.ant-spin-nested-loading),
+.box-workorder :deep(.ant-spin-container) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .workorder-stats {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 1fr 1.2fr;
   gap: 12px;
-  margin-bottom: 12px;
+  align-items: stretch;
 }
 .workorder-cards-four {
   display: grid;
@@ -1055,10 +1064,13 @@ function pieStyle(data: { percent: number, color: string }[]) {
   &.green { background: #f6ffed; }
   &.orange { background: #fff7e6; }
   &.pie-wrap {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto 1fr;
+    gap: 8px 12px;
+    align-content: start;
+    align-items: start;
+    padding: 0 12px 12px 12px;
     overflow: visible;
   }
 }
@@ -1096,13 +1108,13 @@ function pieStyle(data: { percent: number, color: string }[]) {
 .card-trend { font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .card-trend .up { color: #ff4d4f; }
 .card-trend .down { color: #52c41a; }
-/* 工单状态分布：标题带左侧蓝条 */
+/* 工单状态分布：标题贴顶 + 左侧蓝条 */
 .pie-section-header {
-  width: 100%;
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 .pie-section-bar {
   width: 4px;
@@ -1112,15 +1124,16 @@ function pieStyle(data: { percent: number, color: string }[]) {
   flex-shrink: 0;
 }
 .pie-section-title { font-size: 14px; font-weight: 600; color: rgba(0, 0, 0, 0.88); }
-/* 饼图加厚环 + 中心文字 + 轻微阴影 */
+/* 饼图加厚环 + 中心文字 + 轻微阴影，宽度 100% 覆盖父容器 */
 .pie-center-wrap {
+  grid-column: 1;
   position: relative;
-  width: 100px;
-  height: 100px;
-  flex-shrink: 0;
+  width: 100%;
+  aspect-ratio: 1;
   display: flex;
   align-items: center;
   justify-content: center;
+  justify-self: stretch;
 }
 .pie-chart-outer {
   position: absolute;
@@ -1173,6 +1186,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 }
 .legend-value { font-weight: 500; }
 .legend-percent { color: rgba(0, 0, 0, 0.88); }
+.pie-legend { grid-column: 2; grid-row: 2; align-self: start; }
 .table-wrap { flex: 1; min-height: 0; overflow: auto; }
 
 /* SIM 卡 */
