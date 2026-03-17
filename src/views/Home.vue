@@ -555,30 +555,49 @@ function pieStyle(data: { percent: number, color: string }[]) {
         </div>
         <Spin :spinning="itsmLoading">
           <div class="workorder-stats">
-            <!-- 本月工单总数 -->
-            <div v-if="workOrderSummaries[0]" class="workorder-card blue">
-              <FolderOutlined class="card-icon" />
-              <div class="card-content">
-                <span class="card-value">{{ workOrderSummaries[0].value }}</span>
-                <span class="card-desc">{{ workOrderSummaries[0].subText ?? `工单总数: ${workOrderSummaries[0].value}` }}</span>
-                <span v-if="workOrderSummaries[0].vsLastMonth || workOrderSummaries[0].vsLastYear" class="card-trend">
-                  <span v-if="workOrderSummaries[0].vsLastMonth" :class="String(workOrderSummaries[0].vsLastMonth).includes('▲') ? 'up' : 'down'">比上个月 {{ workOrderSummaries[0].vsLastMonth }}</span>
-                  <span v-if="workOrderSummaries[0].vsLastYear" :class="String(workOrderSummaries[0].vsLastYear).includes('▲') ? 'up' : 'down'">较去年同期 {{ workOrderSummaries[0].vsLastYear }}</span>
-                </span>
+            <!-- 左侧四块：2x2 等大 -->
+            <div class="workorder-cards-four">
+              <!-- 本月工单总数 -->
+              <div v-if="workOrderSummaries[0]" class="workorder-card blue">
+                <FolderOutlined class="card-icon" />
+                <div class="card-content">
+                  <span class="card-value">{{ workOrderSummaries[0].value }}</span>
+                  <span class="card-desc">{{ workOrderSummaries[0].subText ?? `工单总数: ${workOrderSummaries[0].value}` }}</span>
+                  <span v-if="workOrderSummaries[0].vsLastMonth || workOrderSummaries[0].vsLastYear" class="card-trend">
+                    <span v-if="workOrderSummaries[0].vsLastMonth" :class="String(workOrderSummaries[0].vsLastMonth).includes('▲') ? 'up' : 'down'">比上个月 {{ workOrderSummaries[0].vsLastMonth }}</span>
+                    <span v-if="workOrderSummaries[0].vsLastYear" :class="String(workOrderSummaries[0].vsLastYear).includes('▲') ? 'up' : 'down'">较去年同期 {{ workOrderSummaries[0].vsLastYear }}</span>
+                  </span>
+                </div>
+              </div>
+              <!-- 本月工单完成数量 -->
+              <div v-if="workOrderSummaries[1]" class="workorder-card green">
+                <CheckCircleOutlined class="card-icon" />
+                <div class="card-content">
+                  <span class="card-value">{{ workOrderSummaries[1].value }}</span>
+                  <span class="card-desc">{{ workOrderSummaries[1].subText ?? '完成工单总数' }}</span>
+                  <span v-if="workOrderSummaries[1].vsLastMonth" class="card-trend">
+                    <span :class="String(workOrderSummaries[1].vsLastMonth).includes('▲') ? 'up' : 'down'">{{ workOrderSummaries[1].vsLastMonth }}</span>
+                  </span>
+                </div>
+              </div>
+              <!-- 本月工单按时完成率 -->
+              <div v-if="workOrderSummaries[2]" class="workorder-card blue">
+                <ClockCircleOutlined class="card-icon" />
+                <div class="card-content">
+                  <span class="card-value">{{ workOrderSummaries[2].value }}</span>
+                  <span class="card-desc">{{ workOrderSummaries[2].vsLastMonth ? `较上月 ${workOrderSummaries[2].vsLastMonth}` : '本月工单按时完成率' }}</span>
+                </div>
+              </div>
+              <!-- 本月告警转工单数 -->
+              <div v-if="workOrderSummaries[3]" class="workorder-card orange">
+                <WarningOutlined class="card-icon" />
+                <div class="card-content">
+                  <span class="card-value">{{ workOrderSummaries[3].value }}</span>
+                  <span class="card-desc">{{ workOrderSummaries[3].subText ?? '转工单告警占比' }}</span>
+                </div>
               </div>
             </div>
-            <!-- 本月工单完成数量 -->
-            <div v-if="workOrderSummaries[1]" class="workorder-card green">
-              <CheckCircleOutlined class="card-icon" />
-              <div class="card-content">
-                <span class="card-value">{{ workOrderSummaries[1].value }}</span>
-                <span class="card-desc">{{ workOrderSummaries[1].subText ?? '完成工单总数' }}</span>
-                <span v-if="workOrderSummaries[1].vsLastMonth" class="card-trend">
-                  <span :class="String(workOrderSummaries[1].vsLastMonth).includes('▲') ? 'up' : 'down'">{{ workOrderSummaries[1].vsLastMonth }}</span>
-                </span>
-              </div>
-            </div>
-            <!-- 工单状态分布饼图 -->
+            <!-- 右侧：工单状态分布饼图 -->
             <div class="workorder-card pie-wrap">
               <div class="pie-title">
                 {{ workOrderPieTotal }} 工单总数
@@ -591,24 +610,6 @@ function pieStyle(data: { percent: number, color: string }[]) {
                   <span class="dot" :style="{ background: p.color }" />
                   <span>{{ p.label }} {{ p.value }} {{ p.percent }}%</span>
                 </div>
-              </div>
-            </div>
-          </div>
-          <div class="workorder-bottom">
-            <!-- 本月工单按时完成率 -->
-            <div v-if="workOrderSummaries[2]" class="workorder-mini blue">
-              <ClockCircleOutlined class="mini-icon" />
-              <div>
-                <span class="mini-value">{{ workOrderSummaries[2].value }}</span>
-                <span class="mini-desc">{{ workOrderSummaries[2].vsLastMonth ? `较上月 ${workOrderSummaries[2].vsLastMonth}` : '本月工单按时完成率' }}</span>
-              </div>
-            </div>
-            <!-- 本月告警转工单数 -->
-            <div v-if="workOrderSummaries[3]" class="workorder-mini orange">
-              <WarningOutlined class="mini-icon" />
-              <div>
-                <span class="mini-value">{{ workOrderSummaries[3].value }}</span>
-                <span class="mini-desc">{{ workOrderSummaries[3].subText ?? '转工单告警占比' }}</span>
               </div>
             </div>
           </div>
@@ -998,9 +999,17 @@ function pieStyle(data: { percent: number, color: string }[]) {
 /* 运维工单 */
 .workorder-stats {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.2fr;
+  grid-template-columns: 1fr 1.2fr;
   gap: 12px;
   margin-bottom: 12px;
+}
+.workorder-cards-four {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 12px;
+  min-height: 0;
+  .workorder-card { min-height: 88px; }
 }
 .workorder-card {
   display: flex;
@@ -1008,8 +1017,10 @@ function pieStyle(data: { percent: number, color: string }[]) {
   gap: 12px;
   padding: 12px;
   border-radius: 8px;
+  min-height: 0;
   &.blue { background: #e6f4ff; }
   &.green { background: #f6ffed; }
+  &.orange { background: #fff7e6; }
   &.pie-wrap {
     display: flex;
     flex-wrap: wrap;
@@ -1017,9 +1028,10 @@ function pieStyle(data: { percent: number, color: string }[]) {
     gap: 8px;
   }
 }
-.card-icon { font-size: 28px; margin-top: 4px; }
+.card-icon { font-size: 28px; margin-top: 4px; flex-shrink: 0; }
 .workorder-card.blue .card-icon { color: #1677ff; }
 .workorder-card.green .card-icon { color: #52c41a; }
+.workorder-card.orange .card-icon { color: #fa8c16; }
 .card-content { display: flex; flex-direction: column; gap: 4px; }
 .card-value { font-size: 24px; font-weight: 700; }
 .card-desc { font-size: 12px; color: #666; }
@@ -1040,22 +1052,6 @@ function pieStyle(data: { percent: number, color: string }[]) {
 }
 .legend-item { display: flex; align-items: center; gap: 6px; }
 .legend-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.workorder-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.workorder-mini {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  &.blue { background: #e6f4ff; }
-  &.orange { background: #fff7e6; }
-}
-.mini-icon { font-size: 22px; }
-.workorder-mini.blue .mini-icon { color: #1677ff; }
-.workorder-mini.orange .mini-icon { color: #fa8c16; }
-.mini-value { font-size: 18px; font-weight: 600; display: block; }
-.mini-desc { font-size: 12px; color: #666; }
-
 .table-wrap { flex: 1; min-height: 0; overflow: auto; }
 
 /* SIM 卡 */
