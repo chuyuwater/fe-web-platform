@@ -359,9 +359,7 @@ onMounted(() => {
           <div class="detail-title">
             {{ detail.msgTitle || '-' }}
           </div>
-          <div class="detail-content">
-            {{ detail.msgContent || '-' }}
-          </div>
+          <div class="detail-content" v-html="detail.msgContent || '-'" />
           <div class="detail-meta">
             <div>
               <span class="meta-label">消息来源：</span>
@@ -552,8 +550,15 @@ onMounted(() => {
   padding: 12px;
   background: #fff;
   border-radius: 4px;
-  white-space: pre-wrap;
   word-break: break-word;
+
+  :deep(a) {
+    color: #1890ff;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }
 
 .detail-meta {
