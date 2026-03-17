@@ -48,6 +48,6 @@ export interface ItsmMasterData {
 export function getItsmMasterData() {
   return request<ItsmMasterData>({
     url: '/api/iotops-itsm/master/data',
-    method: 'get',
+    method: 'post',
   })
 }
