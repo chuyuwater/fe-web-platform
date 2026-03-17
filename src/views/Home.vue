@@ -555,11 +555,16 @@ function pieStyle(data: { percent: number, color: string }[]) {
         </div>
         <Spin :spinning="itsmLoading">
           <div class="workorder-stats">
-            <!-- 左侧四块：2x2 等大 -->
+            <!-- 左侧四块：2x2 等大，带水印与圆角图标块 -->
             <div class="workorder-cards-four">
               <!-- 本月工单总数 -->
               <div v-if="workOrderSummaries[0]" class="workorder-card blue">
-                <FolderOutlined class="card-icon" />
+                <div class="card-watermark" aria-hidden="true">
+                  <FolderOutlined />
+                </div>
+                <div class="card-icon-box">
+                  <FolderOutlined class="card-icon" />
+                </div>
                 <div class="card-content">
                   <span class="card-value">{{ workOrderSummaries[0].value }}</span>
                   <span class="card-desc">{{ workOrderSummaries[0].subText ?? `工单总数: ${workOrderSummaries[0].value}` }}</span>
@@ -571,7 +576,12 @@ function pieStyle(data: { percent: number, color: string }[]) {
               </div>
               <!-- 本月工单完成数量 -->
               <div v-if="workOrderSummaries[1]" class="workorder-card green">
-                <CheckCircleOutlined class="card-icon" />
+                <div class="card-watermark" aria-hidden="true">
+                  <CheckCircleOutlined />
+                </div>
+                <div class="card-icon-box">
+                  <CheckCircleOutlined class="card-icon" />
+                </div>
                 <div class="card-content">
                   <span class="card-value">{{ workOrderSummaries[1].value }}</span>
                   <span class="card-desc">{{ workOrderSummaries[1].subText ?? '完成工单总数' }}</span>
@@ -582,7 +592,12 @@ function pieStyle(data: { percent: number, color: string }[]) {
               </div>
               <!-- 本月工单按时完成率 -->
               <div v-if="workOrderSummaries[2]" class="workorder-card blue">
-                <ClockCircleOutlined class="card-icon" />
+                <div class="card-watermark" aria-hidden="true">
+                  <ClockCircleOutlined />
+                </div>
+                <div class="card-icon-box">
+                  <ClockCircleOutlined class="card-icon" />
+                </div>
                 <div class="card-content">
                   <span class="card-value">{{ workOrderSummaries[2].value }}</span>
                   <span class="card-desc">{{ workOrderSummaries[2].vsLastMonth ? `较上月 ${workOrderSummaries[2].vsLastMonth}` : '本月工单按时完成率' }}</span>
@@ -590,7 +605,12 @@ function pieStyle(data: { percent: number, color: string }[]) {
               </div>
               <!-- 本月告警转工单数 -->
               <div v-if="workOrderSummaries[3]" class="workorder-card orange">
-                <WarningOutlined class="card-icon" />
+                <div class="card-watermark" aria-hidden="true">
+                  <WarningOutlined />
+                </div>
+                <div class="card-icon-box">
+                  <WarningOutlined class="card-icon" />
+                </div>
                 <div class="card-content">
                   <span class="card-value">{{ workOrderSummaries[3].value }}</span>
                   <span class="card-desc">{{ workOrderSummaries[3].subText ?? '转工单告警占比' }}</span>
@@ -599,16 +619,27 @@ function pieStyle(data: { percent: number, color: string }[]) {
             </div>
             <!-- 右侧：工单状态分布饼图 -->
             <div class="workorder-card pie-wrap">
-              <div class="pie-title">
-                {{ workOrderPieTotal }} 工单总数
+              <div class="pie-section-header">
+                <span class="pie-section-bar" />
+                <span class="pie-section-title">工单状态分布</span>
               </div>
-              <div class="pie-chart" :style="pieStyle(workOrderPieData)">
-                <!-- 饼图用 conic-gradient 模拟 -->
+              <div class="pie-center-wrap">
+                <div class="pie-chart-outer" :style="pieStyle(workOrderPieData)">
+                  <div class="pie-chart-hole" />
+                </div>
+                <div class="pie-center-text">
+                  <span class="pie-center-value">{{ workOrderPieTotal }}</span>
+                  <span class="pie-center-label">工单总数</span>
+                </div>
               </div>
               <div class="pie-legend">
                 <div v-for="(p, i) in workOrderPieData" :key="i" class="legend-item">
                   <span class="dot" :style="{ background: p.color }" />
-                  <span>{{ p.label }} {{ p.value }} {{ p.percent }}%</span>
+                  <span class="legend-label">{{ p.label }}</span>
+                  <span class="legend-nums">
+                    <span class="legend-value" :style="{ color: p.color }">{{ p.value }}</span>
+                    <span class="legend-percent">{{ p.percent }}%</span>
+                  </span>
                 </div>
               </div>
             </div>
@@ -1012,12 +1043,14 @@ function pieStyle(data: { percent: number, color: string }[]) {
   .workorder-card { min-height: 88px; }
 }
 .workorder-card {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
   padding: 12px;
   border-radius: 8px;
   min-height: 0;
+  overflow: hidden;
   &.blue { background: #e6f4ff; }
   &.green { background: #f6ffed; }
   &.orange { background: #fff7e6; }
@@ -1025,33 +1058,121 @@ function pieStyle(data: { percent: number, color: string }[]) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
+    overflow: visible;
   }
 }
-.card-icon { font-size: 28px; margin-top: 4px; flex-shrink: 0; }
-.workorder-card.blue .card-icon { color: #1677ff; }
-.workorder-card.green .card-icon { color: #52c41a; }
-.workorder-card.orange .card-icon { color: #fa8c16; }
-.card-content { display: flex; flex-direction: column; gap: 4px; }
-.card-value { font-size: 24px; font-weight: 700; }
-.card-desc { font-size: 12px; color: #666; }
-.card-trend { font-size: 12px; }
-.card-trend .up { color: #1677ff; margin-right: 8px; }
-.card-trend .down { color: #ff4d4f; }
-.pie-title { width: 100%; font-size: 13px; font-weight: 500; }
-.pie-chart {
-  width: 80px;
-  height: 80px;
+/* 卡片背景水印 */
+.card-watermark {
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  font-size: 64px;
+  line-height: 1;
+  opacity: 0.12;
+  pointer-events: none;
+  color: inherit;
+}
+.workorder-card.blue .card-watermark { color: #1677ff; }
+.workorder-card.green .card-watermark { color: #52c41a; }
+.workorder-card.orange .card-watermark { color: #fa8c16; }
+/* 图标圆角色块 */
+.card-icon-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
   flex-shrink: 0;
 }
+.workorder-card.blue .card-icon-box { background: #1677ff; }
+.workorder-card.green .card-icon-box { background: #52c41a; }
+.workorder-card.orange .card-icon-box { background: #fa8c16; }
+.card-icon-box .card-icon { font-size: 22px; margin-top: 0; color: #fff !important; }
+.card-content { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.card-value { font-size: 22px; font-weight: 700; color: rgba(0, 0, 0, 0.88); }
+.card-desc { font-size: 12px; color: rgba(0, 0, 0, 0.45); }
+.card-trend { font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.card-trend .up { color: #ff4d4f; }
+.card-trend .down { color: #52c41a; }
+/* 工单状态分布：标题带左侧蓝条 */
+.pie-section-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.pie-section-bar {
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: #1677ff;
+  flex-shrink: 0;
+}
+.pie-section-title { font-size: 14px; font-weight: 600; color: rgba(0, 0, 0, 0.88); }
+/* 饼图加厚环 + 中心文字 + 轻微阴影 */
+.pie-center-wrap {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pie-chart-outer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+.pie-chart-hole {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52%;
+  height: 52%;
+  margin: -26% 0 0 -26%;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+}
+.pie-center-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.pie-center-value { font-size: 16px; font-weight: 700; color: rgba(0, 0, 0, 0.88); line-height: 1.2; }
+.pie-center-label { font-size: 12px; color: rgba(0, 0, 0, 0.45); }
 .pie-legend, .sim-pie-legend, .device-pie-legend {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   font-size: 12px;
 }
-.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .legend-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.legend-label { flex: 1; min-width: 0; color: rgba(0, 0, 0, 0.65); }
+.legend-nums {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.legend-value { font-weight: 500; }
+.legend-percent { color: rgba(0, 0, 0, 0.88); }
 .table-wrap { flex: 1; min-height: 0; overflow: auto; }
 
 /* SIM 卡 */
