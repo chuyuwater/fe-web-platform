@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ItsmMasterData, WorkOrderTypeRow } from '@/servers/itsm'
 import type { MsgItem } from '@/servers/message'
 import type { TodoItem, TodoListType } from '@/servers/todo'
 import {
@@ -14,6 +15,7 @@ import {
 import { Badge, Progress, Spin, Table } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageList, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink } from '@/servers/todo'
 
@@ -180,6 +182,7 @@ async function refreshTodoCounts() {
 onMounted(() => {
   refreshTodoCounts()
   fetchTodoList()
+  fetchItsmData()
 })
 
 if (typeof document !== 'undefined') {
@@ -192,6 +195,7 @@ if (typeof document !== 'undefined') {
       else if (activeMainTab.value === 'message') {
         fetchMessageList()
       }
+      fetchItsmData()
     }
   })
 }
@@ -239,31 +243,64 @@ const projectList = ref([
   { id: '5', name: '流量计', manager: '赵六', progress: 50, status: '完成' },
 ])
 
-// ---------- 运维工单（假数据） ----------
-const workOrderTotal = 1542
-const workOrderDone = 1542
-const workOrderTotalAll = 384532
-const workOrderTrendUp = 10
-const workOrderTrendDown = 10
-const onTimeRate = '83.9%'
-const onTimeRateTrend = 9
-const alarmToWorkOrder = 1209
-const alarmToWorkOrderPercent = 0
-const workOrderPieData = [
-  { label: '已完成', value: 324234, percent: 40, color: '#52c41a' },
-  { label: '进行中', value: 12343, percent: 8.5, color: '#1677ff' },
-  { label: '待审核', value: 87, percent: 40, color: '#faad14' },
-  { label: '待验收', value: 23, percent: 40, color: '#ff7a45' },
-  { label: '暂挂起', value: 12, percent: 40, color: '#ff4d4f' },
-]
+// ---------- 运维工单（来自 /api/iotops-itsm/master/data） ----------
+const itsmData = ref<ItsmMasterData | null>(null)
+const itsmLoading = ref(false)
 
-// ---------- 工单类型分布（假数据） ----------
-const workOrderTypeList = ref([
-  { type: '全部工单', count: 33425, done: 32413, doneRate: '96.9%', onTimeCount: 32000, onTimeRate: '96.9%', avgOver: '1.5h', overRate: '3.9%', pending: 412, audit: 8, accept: 4 },
-  { type: '维修工单', count: 33425, done: 32413, doneRate: '96.9%', onTimeCount: 32000, onTimeRate: '96.9%', avgOver: '1.5h', overRate: '3.9%', pending: 412, audit: 8, accept: 4 },
-  { type: '保养工单', count: 33425, done: 32413, doneRate: '96.9%', onTimeCount: 32000, onTimeRate: '96.9%', avgOver: '1.5h', overRate: '3.9%', pending: 412, audit: 8, accept: 4 },
-  { type: '巡检工单', count: 33425, done: 32413, doneRate: '96.9%', onTimeCount: 32000, onTimeRate: '96.9%', avgOver: '1.5h', overRate: '3.9%', pending: 412, audit: 8, accept: 4 },
-])
+async function fetchItsmData() {
+  itsmLoading.value = true
+  try {
+    const res = await getItsmMasterData() as any
+    const data = res?.data ?? res
+    itsmData.value = data
+      ? {
+          workOrderSummaries: data.workOrderSummaries ?? [],
+          workOrderStatusData: data.workOrderStatusData ?? [],
+          workOrderTypeRows: data.workOrderTypeRows ?? [],
+        }
+      : null
+  }
+  catch {
+    itsmData.value = null
+  }
+  finally {
+    itsmLoading.value = false
+  }
+}
+
+/** 工单概览 4 项：本月工单总数、本月工单完成数量、本月工单按时完成率、本月告警转工单数 */
+const workOrderSummaries = computed(() => itsmData.value?.workOrderSummaries ?? [])
+
+/** 饼图数据（接口为 name，统一为 label 供 pieStyle/图例使用） */
+const workOrderPieData = computed(() =>
+  (itsmData.value?.workOrderStatusData ?? []).map(d => ({
+    label: d.name,
+    value: d.value,
+    percent: d.percent,
+    color: d.color,
+  })))
+
+/** 饼图中心显示的工单总数（状态分布之和） */
+const workOrderPieTotal = computed(() =>
+  workOrderPieData.value.reduce((s, d) => s + d.value, 0))
+
+/** 工单类型分布表格数据（字段对齐表格列） */
+const workOrderTypeList = computed(() => {
+  const rows = itsmData.value?.workOrderTypeRows ?? []
+  return rows.map((r: WorkOrderTypeRow) => ({
+    type: r.type,
+    count: r.total,
+    done: r.completed,
+    doneRate: r.completionRate,
+    onTimeCount: r.onTimeCompleted,
+    onTimeRate: r.onTimeRate,
+    avgOver: r.avgOvertime,
+    overRate: r.overtimeRate,
+    pending: r.uncompleted,
+    audit: '-',
+    accept: '-',
+  }))
+})
 
 // ---------- SIM 卡 / 流量（假数据） ----------
 const simTab = ref('all')
@@ -516,56 +553,66 @@ function pieStyle(data: { percent: number, color: string }[]) {
         <div class="box-head">
           <span class="box-title">运维工单</span>
         </div>
-        <div class="workorder-stats">
-          <div class="workorder-card blue">
-            <FolderOutlined class="card-icon" />
-            <div class="card-content">
-              <span class="card-value">{{ workOrderTotal }}</span>
-              <span class="card-desc">工单总数: {{ workOrderTotalAll }}</span>
-              <span class="card-trend">
-                <span class="up">比上个月 {{ workOrderTrendUp }}% ↑</span>
-                <span class="down">较去年同期 {{ workOrderTrendDown }}% ↓</span>
-              </span>
+        <Spin :spinning="itsmLoading">
+          <div class="workorder-stats">
+            <!-- 本月工单总数 -->
+            <div v-if="workOrderSummaries[0]" class="workorder-card blue">
+              <FolderOutlined class="card-icon" />
+              <div class="card-content">
+                <span class="card-value">{{ workOrderSummaries[0].value }}</span>
+                <span class="card-desc">{{ workOrderSummaries[0].subText ?? `工单总数: ${workOrderSummaries[0].value}` }}</span>
+                <span v-if="workOrderSummaries[0].vsLastMonth || workOrderSummaries[0].vsLastYear" class="card-trend">
+                  <span v-if="workOrderSummaries[0].vsLastMonth" :class="String(workOrderSummaries[0].vsLastMonth).includes('▲') ? 'up' : 'down'">比上个月 {{ workOrderSummaries[0].vsLastMonth }}</span>
+                  <span v-if="workOrderSummaries[0].vsLastYear" :class="String(workOrderSummaries[0].vsLastYear).includes('▲') ? 'up' : 'down'">较去年同期 {{ workOrderSummaries[0].vsLastYear }}</span>
+                </span>
+              </div>
             </div>
-          </div>
-          <div class="workorder-card green">
-            <CheckCircleOutlined class="card-icon" />
-            <div class="card-content">
-              <span class="card-value">{{ workOrderDone }}</span>
-              <span class="card-desc">完成工单总数: {{ workOrderTotalAll }}</span>
+            <!-- 本月工单完成数量 -->
+            <div v-if="workOrderSummaries[1]" class="workorder-card green">
+              <CheckCircleOutlined class="card-icon" />
+              <div class="card-content">
+                <span class="card-value">{{ workOrderSummaries[1].value }}</span>
+                <span class="card-desc">{{ workOrderSummaries[1].subText ?? '完成工单总数' }}</span>
+                <span v-if="workOrderSummaries[1].vsLastMonth" class="card-trend">
+                  <span :class="String(workOrderSummaries[1].vsLastMonth).includes('▲') ? 'up' : 'down'">{{ workOrderSummaries[1].vsLastMonth }}</span>
+                </span>
+              </div>
             </div>
-          </div>
-          <div class="workorder-card pie-wrap">
-            <div class="pie-title">
-              {{ workOrderTotalAll }} 工单总数
-            </div>
-            <div class="pie-chart" :style="pieStyle(workOrderPieData)">
-              <!-- 饼图用 conic-gradient 模拟 -->
-            </div>
-            <div class="pie-legend">
-              <div v-for="(p, i) in workOrderPieData" :key="i" class="legend-item">
-                <span class="dot" :style="{ background: p.color }" />
-                <span>{{ p.label }} {{ p.value }} {{ p.percent }}%</span>
+            <!-- 工单状态分布饼图 -->
+            <div class="workorder-card pie-wrap">
+              <div class="pie-title">
+                {{ workOrderPieTotal }} 工单总数
+              </div>
+              <div class="pie-chart" :style="pieStyle(workOrderPieData)">
+                <!-- 饼图用 conic-gradient 模拟 -->
+              </div>
+              <div class="pie-legend">
+                <div v-for="(p, i) in workOrderPieData" :key="i" class="legend-item">
+                  <span class="dot" :style="{ background: p.color }" />
+                  <span>{{ p.label }} {{ p.value }} {{ p.percent }}%</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-        <div class="workorder-bottom">
-          <div class="workorder-mini blue">
-            <ClockCircleOutlined class="mini-icon" />
-            <div>
-              <span class="mini-value">{{ onTimeRate }}</span>
-              <span class="mini-desc">较上月上升 {{ onTimeRateTrend }}% ↑</span>
+          <div class="workorder-bottom">
+            <!-- 本月工单按时完成率 -->
+            <div v-if="workOrderSummaries[2]" class="workorder-mini blue">
+              <ClockCircleOutlined class="mini-icon" />
+              <div>
+                <span class="mini-value">{{ workOrderSummaries[2].value }}</span>
+                <span class="mini-desc">{{ workOrderSummaries[2].vsLastMonth ? `较上月 ${workOrderSummaries[2].vsLastMonth}` : '本月工单按时完成率' }}</span>
+              </div>
+            </div>
+            <!-- 本月告警转工单数 -->
+            <div v-if="workOrderSummaries[3]" class="workorder-mini orange">
+              <WarningOutlined class="mini-icon" />
+              <div>
+                <span class="mini-value">{{ workOrderSummaries[3].value }}</span>
+                <span class="mini-desc">{{ workOrderSummaries[3].subText ?? '转工单告警占比' }}</span>
+              </div>
             </div>
           </div>
-          <div class="workorder-mini orange">
-            <WarningOutlined class="mini-icon" />
-            <div>
-              <span class="mini-value">{{ alarmToWorkOrder }}</span>
-              <span class="mini-desc">转工单告警占比: {{ alarmToWorkOrderPercent }}%</span>
-            </div>
-          </div>
-        </div>
+        </Spin>
       </div>
 
       <div class="box box-workorder-type">
