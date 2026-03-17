@@ -49,5 +49,6 @@ export function getItsmMasterData() {
   return request<ItsmMasterData>({
     url: '/api/iotops-itsm/master/data',
     method: 'post',
+    data: {},
   })
 }
