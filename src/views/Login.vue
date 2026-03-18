@@ -202,7 +202,7 @@ async function handleLogin() {
 }
 
 // 显示租户选择弹窗
-function showTenantModal(tenants: { nameCn: string, id: string }[], loginParams: Parameters<typeof login>[0]) {
+function showTenantModal(tenants: { nameCn: string, id: string, forbidden: number }[], loginParams: Parameters<typeof login>[0]) {
   const selectedId = ref(tenants[0]?.id || '')
   Modal.confirm({
     title: '请选择租户',
@@ -215,7 +215,7 @@ function showTenantModal(tenants: { nameCn: string, id: string }[], loginParams:
       onChange: (value: string) => {
         selectedId.value = value
       },
-      options: tenants.map(tenant => ({ label: tenant.nameCn, value: tenant.id })),
+      options: tenants.map(tenant => ({ label: tenant.nameCn, value: tenant.id, disabled: tenant.forbidden === 1 })),
       style: {
         width: '100%',
         marginTop: '16px',
