@@ -215,7 +215,14 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
       onChange: (value: string) => {
         selectedId.value = value
       },
-      options: tenants.map(tenant => ({ label: tenant.nameCn, value: tenant.id, disabled: (tenant.forbidden ?? 0) === 1 })),
+      options: tenants.map((tenant) => {
+        const disabled = (tenant.forbidden ?? 0) === 1
+        return {
+          label: disabled ? `${tenant.nameCn} (已禁用)` : tenant.nameCn,
+          value: tenant.id,
+          disabled,
+        }
+      }),
       style: {
         width: '100%',
         marginTop: '16px',
