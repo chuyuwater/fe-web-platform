@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance, Rule } from 'ant-design-vue/es/form'
+import type { UploadRequestOption } from 'ant-design-vue/es/vc-upload/interface'
 import type { SelfProfile } from '@/servers/user'
 import { UserOutlined } from '@ant-design/icons-vue'
 import { Button, Form, FormItem, Input, message, Modal, Spin, Upload } from 'ant-design-vue'
@@ -100,23 +101,27 @@ async function handleSave() {
   }
 }
 
-function handleAvatarUpload(options: { file: File, onSuccess: (body: any) => void, onError: (err: Error) => void }) {
-  const { onSuccess, onError } = options
-  uploadFile(options.file)
+function handleAvatarUpload(options: UploadRequestOption<any>) {
+  const { file, onSuccess, onError } = options
+  if (!(file instanceof File)) {
+    onError?.(new Error('无效的文件类型'))
+    return
+  }
+  uploadFile(file)
     .then((res) => {
       const url = res?.externalUrl || res?.url
       if (url) {
         formState.avatar = url
-        onSuccess(url)
+        onSuccess?.(url)
       }
       else {
         message.error('上传失败，未返回图片地址')
-        onError(new Error('上传失败，未返回图片地址'))
+        onError?.(new Error('上传失败，未返回图片地址'))
       }
     })
     .catch((err) => {
       message.error(err?.message || '头像上传失败')
-      onError(err instanceof Error ? err : new Error(String(err)))
+      onError?.(err instanceof Error ? err : new Error(String(err)))
     })
 }
 
