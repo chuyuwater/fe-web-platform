@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { FormInstance, Rule } from 'ant-design-vue/es/form'
 import type { SelfProfile } from '@/servers/user'
-import { Button, Form, FormItem, Input, message, Modal, Spin } from 'ant-design-vue'
+import { UserOutlined } from '@ant-design/icons-vue'
+import { Button, Form, FormItem, Input, message, Modal, Spin, Upload } from 'ant-design-vue'
 import { reactive, ref, watch } from 'vue'
+import { uploadFile } from '@/servers/upload'
 import { getUserInfo, updateProfile } from '@/servers/user'
 
 const visible = ref(false)
@@ -17,6 +19,7 @@ const formState = reactive({
   realName: '',
   phone: '',
   email: '',
+  avatar: '',
 })
 
 const phonePattern = /^1[3-9]\d{9}$/
@@ -58,6 +61,7 @@ function enterEdit() {
   formState.realName = profile.realName || ''
   formState.phone = profile.phone || ''
   formState.email = profile.email || ''
+  formState.avatar = profile.avatar || ''
   editing.value = true
 }
 
@@ -80,6 +84,7 @@ async function handleSave() {
       realName: formState.realName,
       phone: formState.phone,
       email: formState.email || undefined,
+      avatar: formState.avatar || undefined,
     })
     if (res.status === 0) {
       message.success('资料修改成功')
@@ -93,6 +98,26 @@ async function handleSave() {
   finally {
     submitting.value = false
   }
+}
+
+function handleAvatarUpload(options: { file: File, onSuccess: (body: any) => void, onError: (err: Error) => void }) {
+  const { onSuccess, onError } = options
+  uploadFile(options.file)
+    .then((res) => {
+      const url = res?.externalUrl || res?.url
+      if (url) {
+        formState.avatar = url
+        onSuccess(url)
+      }
+      else {
+        message.error('上传失败，未返回图片地址')
+        onError(new Error('上传失败，未返回图片地址'))
+      }
+    })
+    .catch((err) => {
+      message.error(err?.message || '头像上传失败')
+      onError(err instanceof Error ? err : new Error(String(err)))
+    })
 }
 
 watch(visible, (val) => {
@@ -167,6 +192,32 @@ defineExpose({
           :label-col="{ span: 6 }"
           :wrapper-col="{ span: 16 }"
         >
+          <FormItem label="头像" name="avatar">
+            <div class="avatar-upload-wrap">
+              <div class="avatar-preview">
+                <img
+                  v-if="formState.avatar"
+                  :src="formState.avatar"
+                  alt="头像预览"
+                  class="avatar-preview-img"
+                >
+                <div v-else class="avatar-placeholder">
+                  <UserOutlined />
+                </div>
+              </div>
+              <Upload
+                name="avatar"
+                :show-upload-list="false"
+                accept="image/*"
+                :max-count="1"
+                :custom-request="handleAvatarUpload"
+              >
+                <Button size="small">
+                  更换头像
+                </Button>
+              </Upload>
+            </div>
+          </FormItem>
           <FormItem label="姓名" name="realName">
             <Input v-model:value="formState.realName" placeholder="请输入姓名" />
           </FormItem>
@@ -254,5 +305,36 @@ defineExpose({
   display: flex;
   gap: 12px;
   justify-content: flex-end;
+}
+
+.avatar-upload-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.avatar-preview {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #f5f5f5;
+  flex-shrink: 0;
+}
+
+.avatar-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #bfbfbf;
+  font-size: 28px;
 }
 </style>
