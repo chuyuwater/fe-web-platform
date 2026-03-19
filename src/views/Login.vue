@@ -319,7 +319,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
         </div>
 
         <!-- 表单输入区域 -->
-        <Form ref="formRef" :model="formData" :rules="rules" layout="vertical" class="login-form">
+        <Form ref="formRef" :model="formData" :rules="rules" layout="vertical" class="login-form" @keydown.enter.prevent="handleLogin">
           <div class="form-inputs">
             <!-- 账号输入框 -->
             <FormItem name="username" class="form-item-no-margin">
