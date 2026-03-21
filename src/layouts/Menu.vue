@@ -239,10 +239,11 @@ const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
     .ant-menu-item{
       padding-left: 12px !important;
     }
-    .ant-menu-sub{
-      .ant-menu-item{
-      padding-left: 24px !important;
-    }
+    /* 二级子菜单：在原有缩进基础上再缩进约两个字符宽度，层级更清晰 */
+    .ant-menu-sub {
+      .ant-menu-item {
+        padding-left: calc(24px + 2ch) !important;
+      }
     }
     .ant-menu-submenu-title {
       padding-left: 12px !important;
