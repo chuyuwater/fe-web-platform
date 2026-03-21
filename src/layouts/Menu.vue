@@ -51,16 +51,16 @@ function isIconUrl(icon: string | undefined): boolean {
   return icon.startsWith('http://') || icon.startsWith('https://') || icon.startsWith('/')
 }
 
-/** 默认菜单项图标（无 icon 或未知 icon 时使用） */
-const DEFAULT_MENU_ICON = AppstoreOutlined
-
 /** 根据接口 /api/portal/v1/client/res 返回的 icon 字段渲染图标：支持图标名（映射到组件）或图标 URL */
 function renderMenuIcon(iconValue: string | undefined) {
+  if (!iconValue)
+    return undefined
   if (isIconUrl(iconValue)) {
     return h('img', { src: iconValue, class: 'menu-item-icon-img', alt: '' })
   }
-  const iconName = (iconValue ?? 'app') as string
-  const Component = iconComponents[iconName] || DEFAULT_MENU_ICON
+  const Component = iconComponents[iconValue]
+  if (!Component)
+    return undefined
   return h(Component)
 }
 
