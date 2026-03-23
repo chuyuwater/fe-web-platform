@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { AppCardDTO, ResTreeDTO, TreeNode } from '@/servers/client'
-import { AppstoreOutlined } from '@ant-design/icons-vue'
 import { Menu as AntMenu, Dropdown, MenuItem, Modal } from 'ant-design-vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import defaultAppIcon from '@/assets/app.png'
 import defaultAvatar from '@/assets/default-avatar.png'
 import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
 import OrgSwitcher from '@/components/OrgSwitcher.vue'
@@ -279,6 +279,10 @@ function isAppIconUrl(icon: string | undefined): boolean {
     return false
   return icon.startsWith('http://') || icon.startsWith('https://') || icon.startsWith('/')
 }
+
+function getAppIconSrc(icon: string | undefined): string {
+  return isAppIconUrl(icon) ? icon : defaultAppIcon
+}
 </script>
 
 <template>
@@ -302,8 +306,7 @@ function isAppIconUrl(icon: string | undefined): boolean {
                 :key="app.appId"
                 class="header-right-menu-item header-right-menu-item-nowrap header-right-menu-item-with-icon"
               >
-                <img v-if="isAppIconUrl(app.icon)" :src="app.icon" class="nav-app-icon" alt="">
-                <AppstoreOutlined v-else class="nav-app-icon-default" />
+                <img :src="getAppIconSrc(app.icon)" class="nav-app-icon" alt="">
                 {{ app.nameCn }}
               </div>
             </div>
@@ -320,8 +323,7 @@ function isAppIconUrl(icon: string | undefined): boolean {
                 :class="{ 'header-right-menu-item-active': selectApplication === app.appId }"
                 @click="handleNavApp(app, $event)"
               >
-                <img v-if="isAppIconUrl(app.icon)" :src="app.icon" class="nav-app-icon" alt="">
-                <AppstoreOutlined v-else class="nav-app-icon-default" />
+                <img :src="getAppIconSrc(app.icon)" class="nav-app-icon" alt="">
                 {{ app.nameCn }}
               </div>
             </template>
@@ -345,8 +347,7 @@ function isAppIconUrl(icon: string | undefined): boolean {
                   @click="({ key }) => { const app = overflowApps.find(a => a.appId === key); app && handleNavAppFromMore(app) }"
                 >
                   <MenuItem v-for="app in overflowApps" :key="app.appId" class="nav-dropdown-item-with-icon">
-                    <img v-if="isAppIconUrl(app.icon)" :src="app.icon" class="nav-app-icon nav-app-icon-dropdown" alt="">
-                    <AppstoreOutlined v-else class="nav-app-icon-default nav-app-icon-dropdown" />
+                    <img :src="getAppIconSrc(app.icon)" class="nav-app-icon nav-app-icon-dropdown" alt="">
                     <span>{{ app.nameCn }}</span>
                   </MenuItem>
                 </AntMenu>
