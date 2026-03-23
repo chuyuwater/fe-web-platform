@@ -10,6 +10,10 @@ export interface TodoItem {
   srcAppName?: string
   todoTitle?: string
   todoContent?: string
+  /** 发起人 */
+  initiatorId?: string
+  /** 发起人名称 */
+  initiatorName?: string
   sendTime?: string
   createTime?: string
   viewState?: number
@@ -18,8 +22,6 @@ export interface TodoItem {
   relateLink?: string
   /** 是否催办：0-否，1-是 */
   urgeFlag?: number
-  /** 发起人姓名（展示用） */
-  initiator?: string
 }
 
 /** 待办来源应用（下拉选项） */
@@ -133,10 +135,22 @@ export function getTodoList(params: {
     params: query,
   }).then((res: any) => {
     const data = res?.data ?? res
-    if (data && typeof data.list === 'undefined' && Array.isArray(data))
-      return { list: data, total: data.length, page: 1, size: data.length }
+    if (data && typeof data.list === 'undefined' && Array.isArray(data)) {
+      return {
+        list: data.map((item: TodoItem) => ({
+          ...item,
+          initiatorName: item.initiatorName ?? item.initiatorId,
+        })),
+        total: data.length,
+        page: 1,
+        size: data.length,
+      }
+    }
     return {
-      list: data?.list ?? [],
+      list: (data?.list ?? []).map((item: TodoItem) => ({
+        ...item,
+        initiatorName: item.initiatorName ?? item.initiatorId,
+      })),
       total: Number(data?.total ?? 0),
       page: data?.page,
       size: data?.size,

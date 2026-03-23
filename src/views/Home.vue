@@ -403,7 +403,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
               :columns="[
                 { title: '待办标题', dataIndex: 'todoTitle', key: 'todoTitle', ellipsis: true },
                 { title: '待办来源', dataIndex: 'srcAppName', key: 'srcAppName', width: 100, ellipsis: true },
-                { title: '发起人', dataIndex: 'initiator', key: 'initiator', width: 90, ellipsis: true },
+                { title: '发起人', dataIndex: 'initiatorName', key: 'initiatorName', width: 90, ellipsis: true },
                 { title: '发起时间', dataIndex: 'sendTime', key: 'sendTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
                 { title: '接收时间', dataIndex: 'createTime', key: 'createTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
                 { title: '操作', key: 'action', width: 72 },
@@ -421,8 +421,8 @@ function pieStyle(data: { percent: number, color: string }[]) {
                     {{ record.todoTitle || '-' }}
                   </a>
                 </template>
-                <template v-else-if="column.key === 'initiator'">
-                  {{ record.initiator ?? record.srcAppName ?? '-' }}
+                <template v-else-if="column.key === 'initiatorName'">
+                  {{ record.initiatorName ?? record.initiatorId ?? '-' }}
                 </template>
                 <template v-else-if="column.key === 'action'">
                   <a class="action-link" @click="openTodoDetail(record)">审批</a>

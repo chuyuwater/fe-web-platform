@@ -162,7 +162,8 @@ const columns: TableColumnsType = [
   },
   {
     title: '发起人',
-    key: 'initiator',
+    dataIndex: 'initiatorName',
+    key: 'initiatorName',
     width: 100,
     ellipsis: true,
   },
@@ -313,8 +314,8 @@ onMounted(() => {
           <template v-else-if="column.key === 'createTime'">
             {{ formatDateTime(record.createTime || record.sendTime) }}
           </template>
-          <template v-else-if="column.key === 'initiator'">
-            {{ (record as any).initiatorName ?? '-' }}
+          <template v-else-if="column.key === 'initiatorName'">
+            {{ record.initiatorName ?? record.initiatorId ?? '-' }}
           </template>
           <template v-else-if="column.key === 'srcAppName'">
             {{ record.srcAppName ?? record.srcApp ?? '-' }}
@@ -383,6 +384,7 @@ onMounted(() => {
 }
 
 .back-btn {
+  margin-left: auto;
   padding: 0;
 }
 

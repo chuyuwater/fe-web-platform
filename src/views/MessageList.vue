@@ -415,6 +415,7 @@ onMounted(() => {
 }
 
 .back-btn {
+  margin-left: auto;
   padding: 0;
 }
 
