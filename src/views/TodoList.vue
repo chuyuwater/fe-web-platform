@@ -7,13 +7,13 @@ import {
   Input,
   message,
   Select,
-  Space,
   Table,
   Tabs,
   Tag,
 } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import FilterBar, { FilterItem } from '@/components/FilterBar/index.vue'
 import { getTodoList, getTodoQueryByTab, getTodoSourceApps, resolveTodoRelateLink } from '@/servers/todo'
 
 const router = useRouter()
@@ -247,47 +247,33 @@ onMounted(() => {
         />
       </Tabs>
     </div>
-    <div class="filter-area">
-      <div class="filter-row">
-        <Space wrap :size="16">
-          <div class="filter-item">
-            <span class="filter-label">关键字</span>
-            <Input
-              v-model:value="keyword"
-              placeholder="请输入"
-              allow-clear
-              class="filter-input"
-              @press-enter="handleSearch"
-            >
-              <template #suffix>
-                <SearchOutlined style="color: rgb(0 0 0 / 45%)" />
-              </template>
-            </Input>
-          </div>
-          <div class="filter-item">
-            <span class="filter-label">待办来源</span>
-            <Select
-              v-model:value="srcAppList"
-              mode="multiple"
-              placeholder="请选择"
-              allow-clear
-              :options="sourceAppOptions.map(a => ({ label: a.appName, value: a.appId }))"
-              class="filter-select filter-select-multi"
-              :max-tag-count="2"
-            />
-          </div>
-        </Space>
-      </div>
-      <div class="filter-actions">
-        <Space :size="8">
-          <Button type="primary" @click="handleSearch">
-            查询
-          </Button>
-          <Button @click="handleReset">
-            重置
-          </Button>
-        </Space>
-      </div>
+    <div class="todo-filter-card">
+      <FilterBar @search="handleSearch" @reset="handleReset">
+        <FilterItem label="关键字">
+          <Input
+            v-model:value="keyword"
+            placeholder="请输入"
+            allow-clear
+            class="filter-input"
+            @press-enter="handleSearch"
+          >
+            <template #suffix>
+              <SearchOutlined style="color: rgb(0 0 0 / 45%)" />
+            </template>
+          </Input>
+        </FilterItem>
+        <FilterItem label="待办来源">
+          <Select
+            v-model:value="srcAppList"
+            mode="multiple"
+            placeholder="请选择"
+            allow-clear
+            :options="sourceAppOptions.map(a => ({ label: a.appName, value: a.appId }))"
+            class="filter-input"
+            :max-tag-count="2"
+          />
+        </FilterItem>
+      </FilterBar>
     </div>
     <div class="table-area">
       <Table
@@ -388,49 +374,15 @@ onMounted(() => {
   padding: 0;
 }
 
-.filter-area {
+.todo-filter-card {
   flex-shrink: 0;
   padding: 16px;
   margin-bottom: 16px;
   background: #fff;
   border-radius: 6px;
 
-  .filter-row {
-    margin-bottom: 16px;
-  }
-
-  .filter-item {
-    display: inline-flex;
-    align-items: center;
-
-    .filter-label {
-      flex-shrink: 0;
-      width: 72px;
-      margin-right: 8px;
-      color: #666;
-      white-space: nowrap;
-    }
-
-    .filter-input {
-      width: 200px;
-    }
-
-    .filter-select {
-      min-width: 120px;
-    }
-
-    .filter-select-multi {
-      min-width: 160px;
-    }
-
-  }
-
-  .filter-actions {
-    display: flex;
-    align-items: center;
-    padding-top: 12px;
-    margin-top: 16px;
-    border-top: 1px solid #f0f0f0;
+  :deep(.filter-bar) {
+    margin-bottom: 0;
   }
 }
 

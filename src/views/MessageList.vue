@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { TableColumnsType, TablePaginationConfig } from 'ant-design-vue'
 import type { MsgDetailItem, MsgItem } from '@/servers/message'
-import { CloseOutlined, DownOutlined, SearchOutlined, UpOutlined } from '@ant-design/icons-vue'
+import { CloseOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import { Button, Checkbox, DatePicker, Input, message, Select, Space, Table } from 'ant-design-vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import FilterBar, { FilterItem } from '@/components/FilterBar/index.vue'
 import {
   getMessageDetail,
   getMessageList,
@@ -25,7 +26,6 @@ const searchForm = reactive({
   srcApp: undefined as string | undefined,
   sendTimeRange: undefined as [string, string] | undefined,
 })
-const filterCollapsed = ref(false)
 const sourceAppOptions = ref<{ label: string, value: string }[]>([])
 
 const dataSource = ref<MsgItem[]>([])
@@ -176,8 +176,8 @@ const columns: TableColumnsType = [
   },
   {
     title: '消息来源',
-    dataIndex: 'srcApp',
-    key: 'srcApp',
+    dataIndex: 'srcAppName',
+    key: 'srcAppName',
     width: 140,
     ellipsis: true,
   },
@@ -244,61 +244,41 @@ onMounted(() => {
       </div>
     </div>
 
-    <div class="filter-area">
-      <div v-show="!filterCollapsed" class="filter-row">
-        <Space wrap :size="16">
-          <div class="filter-item">
-            <span class="filter-label">关键字</span>
-            <Input
-              v-model:value="searchForm.keyword"
-              placeholder="请输入"
-              allow-clear
-              class="filter-input"
-              @press-enter="handleSearch"
-            >
-              <template #suffix>
-                <SearchOutlined style="color: rgb(0 0 0 / 45%)" />
-              </template>
-            </Input>
-          </div>
-          <div class="filter-item">
-            <span class="filter-label">消息来源</span>
-            <Select
-              v-model:value="searchForm.srcApp"
-              :options="sourceAppOptions"
-              placeholder="请选择"
-              allow-clear
-              class="filter-select"
-            />
-          </div>
-          <div class="filter-item">
-            <span class="filter-label">接收时间</span>
-            <DatePicker.RangePicker
-              v-model:value="searchForm.sendTimeRange"
-              show-time
-              format="YYYY-MM-DD HH:mm"
-              value-format="YYYY-MM-DDTHH:mm:ss"
-              :placeholder="['开始时间', '结束时间']"
-              class="filter-range-picker"
-            />
-          </div>
-        </Space>
-      </div>
-      <div class="filter-actions">
-        <Space :size="8">
-          <Button type="primary" @click="handleSearch">
-            查询
-          </Button>
-          <Button @click="handleReset">
-            重置
-          </Button>
-          <Button type="text" size="small" @click="filterCollapsed = !filterCollapsed">
-            <UpOutlined v-if="!filterCollapsed" />
-            <DownOutlined v-else />
-            {{ filterCollapsed ? '展开' : '收起' }}
-          </Button>
-        </Space>
-      </div>
+    <div class="message-filter-card">
+      <FilterBar @search="handleSearch" @reset="handleReset">
+        <FilterItem label="关键字">
+          <Input
+            v-model:value="searchForm.keyword"
+            placeholder="请输入"
+            allow-clear
+            class="filter-input"
+            @press-enter="handleSearch"
+          >
+            <template #suffix>
+              <SearchOutlined style="color: rgb(0 0 0 / 45%)" />
+            </template>
+          </Input>
+        </FilterItem>
+        <FilterItem label="消息来源">
+          <Select
+            v-model:value="searchForm.srcApp"
+            :options="sourceAppOptions"
+            placeholder="请选择"
+            allow-clear
+            class="filter-input"
+          />
+        </FilterItem>
+        <FilterItem label="接收时间">
+          <DatePicker.RangePicker
+            v-model:value="searchForm.sendTimeRange"
+            show-time
+            format="YYYY-MM-DD HH:mm"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            :placeholder="['开始时间', '结束时间']"
+            class="filter-input filter-date"
+          />
+        </FilterItem>
+      </FilterBar>
     </div>
 
     <div class="list-toolbar">
@@ -419,48 +399,15 @@ onMounted(() => {
   padding: 0;
 }
 
-.filter-area {
+.message-filter-card {
   flex-shrink: 0;
   padding: 16px;
   margin-bottom: 12px;
   background: #fff;
   border-radius: 6px;
 
-  .filter-row {
-    margin-bottom: 16px;
-  }
-
-  .filter-item {
-    display: inline-flex;
-    align-items: center;
-
-    .filter-label {
-      flex-shrink: 0;
-      width: 72px;
-      margin-right: 8px;
-      color: #666;
-      white-space: nowrap;
-    }
-
-    .filter-input {
-      width: 200px;
-    }
-
-    .filter-select {
-      min-width: 160px;
-    }
-
-    .filter-range-picker {
-      width: 320px;
-    }
-  }
-
-  .filter-actions {
-    display: flex;
-    align-items: center;
-    padding-top: 12px;
-    margin-top: 16px;
-    border-top: 1px solid #f0f0f0;
+  :deep(.filter-bar) {
+    margin-bottom: 0;
   }
 }
 
