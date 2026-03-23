@@ -402,7 +402,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
             <Table
               :columns="[
                 { title: '待办标题', dataIndex: 'todoTitle', key: 'todoTitle', ellipsis: true },
-                { title: '待办来源', dataIndex: 'srcApp', key: 'srcApp', width: 100, ellipsis: true },
+                { title: '待办来源', dataIndex: 'srcAppName', key: 'srcAppName', width: 100, ellipsis: true },
                 { title: '发起人', dataIndex: 'initiator', key: 'initiator', width: 90, ellipsis: true },
                 { title: '发起时间', dataIndex: 'sendTime', key: 'sendTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
                 { title: '接收时间', dataIndex: 'createTime', key: 'createTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
