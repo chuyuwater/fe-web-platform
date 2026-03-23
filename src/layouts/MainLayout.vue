@@ -281,7 +281,10 @@ function isAppIconUrl(icon: string | undefined): boolean {
 }
 
 function getAppIconSrc(icon: string | undefined): string {
-  return isAppIconUrl(icon) ? icon : defaultAppIcon
+  if (icon && isAppIconUrl(icon))
+    return icon
+
+  return defaultAppIcon
 }
 </script>
 
