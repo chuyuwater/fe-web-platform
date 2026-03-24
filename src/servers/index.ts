@@ -85,6 +85,14 @@ interface UnauthorizedResponse {
   msg?: string
 }
 
+interface HandledAxiosError {
+  __messageHandled?: boolean
+  response?: {
+    status?: number
+    data?: UnauthorizedResponse
+  }
+}
+
 /**
  * 处理401未授权，执行退出登录
  */
@@ -105,11 +113,12 @@ request.interceptors.response.use(
     const { data } = response
     return data
   },
-  (error: any) => {
+  (error: HandledAxiosError) => {
     // 处理 401 未授权
     if (error.response?.status === 401) {
       handleUnauthorized(error.response?.data)
-      return Promise.resolve(error.response.data)
+      error.__messageHandled = true
+      return Promise.reject(error)
     }
 
     // 如果有响应数据，返回响应数据而不是直接reject

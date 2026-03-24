@@ -191,8 +191,12 @@ async function handleLogin() {
     }
   }
   catch (error: any) {
+    if (error?.__messageHandled) {
+      refreshCaptcha()
+      return
+    }
+
     // 处理网络错误、超时等真正的异常情况
-    // 注意：400/500 等 HTTP 错误不会进入这里，因为响应拦截器会返回数据
     const errorMsg = error?.response?.data?.msg || error?.message || '网络错误，请检查网络连接后重试'
     message.error(errorMsg)
     console.error('登录异常:', error)
@@ -264,6 +268,11 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
         }
       }
       catch (error: any) {
+        if (error?.__messageHandled) {
+          refreshCaptcha()
+          throw error
+        }
+
         const errorMsg = error?.message || '网络错误，请检查网络连接后重试'
         message.error(errorMsg)
         refreshCaptcha()
