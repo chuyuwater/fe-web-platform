@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumnsType, TablePaginationConfig } from 'ant-design-vue'
 import type { MsgDetailItem, MsgItem } from '@/servers/message'
-import { CloseOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { CloseOutlined, LeftOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import { Button, Checkbox, DatePicker, Input, message, Select, Space, Table } from 'ant-design-vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -238,7 +238,10 @@ onMounted(() => {
         <h1 class="page-title">
           消息中心
         </h1>
-        <Button type="link" class="back-btn" @click="goBack">
+        <Button class="back-btn" @click="goBack">
+          <template #icon>
+            <LeftOutlined />
+          </template>
           返回首页
         </Button>
       </div>
@@ -396,7 +399,7 @@ onMounted(() => {
 
 .back-btn {
   margin-left: auto;
-  padding: 0;
+  border-radius: 10px;
 }
 
 .message-filter-card {

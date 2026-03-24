@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumnsType, TablePaginationConfig } from 'ant-design-vue'
 import type { TodoItem, TodoListType, TodoSourceApp } from '@/servers/todo'
-import { SearchOutlined } from '@ant-design/icons-vue'
+import { LeftOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import {
   Button,
   Input,
@@ -233,7 +233,10 @@ onMounted(() => {
         <h1 class="page-title">
           待办中心
         </h1>
-        <Button type="link" class="back-btn" @click="goBack">
+        <Button class="back-btn" @click="goBack">
+          <template #icon>
+            <LeftOutlined />
+          </template>
           返回首页
         </Button>
       </div>
@@ -371,7 +374,7 @@ onMounted(() => {
 
 .back-btn {
   margin-left: auto;
-  padding: 0;
+  border-radius: 10px;
 }
 
 .todo-filter-card {
