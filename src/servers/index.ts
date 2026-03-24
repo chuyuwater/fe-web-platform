@@ -81,16 +81,20 @@ request.interceptors.request.use(
   },
 )
 
+interface UnauthorizedResponse {
+  msg?: string
+}
+
 /**
  * 处理401未授权，执行退出登录
  */
-function handleUnauthorized() {
+function handleUnauthorized(responseData?: UnauthorizedResponse) {
   console.warn('[请求] 401 未授权，执行退出登录')
   // 清除用户信息和 token
   removeUserInfo()
   removeToken()
   // 提示用户
-  message.warning('登录已过期，请重新登录')
+  message.warning(responseData?.msg || '登录已过期，请重新登录')
   // 跳转到登录页
   router.push('/login')
 }
@@ -104,7 +108,7 @@ request.interceptors.response.use(
   (error: any) => {
     // 处理 401 未授权
     if (error.response?.status === 401) {
-      handleUnauthorized()
+      handleUnauthorized(error.response.data)
       return Promise.reject(error)
     }
 
