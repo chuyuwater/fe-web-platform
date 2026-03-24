@@ -399,7 +399,6 @@ onMounted(() => {
 
 .back-btn {
   margin-left: auto;
-  border-radius: 10px;
 }
 
 .message-filter-card {

@@ -374,7 +374,6 @@ onMounted(() => {
 
 .back-btn {
   margin-left: auto;
-  border-radius: 10px;
 }
 
 .todo-filter-card {
