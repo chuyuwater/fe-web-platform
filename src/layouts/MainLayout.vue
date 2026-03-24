@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AppCardDTO, ResTreeDTO, TreeNode } from '@/servers/client'
-import { Menu as AntMenu, Dropdown, MenuItem, Modal } from 'ant-design-vue'
+import { Menu as AntMenu, Dropdown, MenuItem, message, Modal } from 'ant-design-vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -185,9 +185,27 @@ function handleNavHome(event: MouseEvent) {
   router.push('/')
 }
 
+/** 外部应用：新标签页打开链接，不在壳内路由 */
+const APP_TYPE_EXTERNAL = 2
+
+function openExternalAppUrl(app: AppCardDTO): boolean {
+  if (app.appType !== APP_TYPE_EXTERNAL)
+    return false
+  const url = app.appUrl?.trim()
+  if (!url) {
+    message.warning('该外部应用未配置应用URL')
+    return true
+  }
+  const normalized = /^https?:\/\//i.test(url) ? url : `https://${url}`
+  window.open(normalized, '_blank', 'noopener,noreferrer')
+  return true
+}
+
 async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
-  selectApplication.value = app.appId
   moreDropdownVisible.value = false
+  if (openExternalAppUrl(app))
+    return
+  selectApplication.value = app.appId
   updateIndicator(event.currentTarget as HTMLElement)
   await fetchAppMenu(app.appId)
   const firstPath = getFirstLeafPath(appMenuTree.value)
@@ -197,8 +215,10 @@ async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
 
 /** 从「更多」下拉中点击应用时 */
 async function handleNavAppFromMore(app: AppCardDTO) {
-  selectApplication.value = app.appId
   moreDropdownVisible.value = false
+  if (openExternalAppUrl(app))
+    return
+  selectApplication.value = app.appId
   updateIndicator()
   await fetchAppMenu(app.appId)
   const firstPath = getFirstLeafPath(appMenuTree.value)

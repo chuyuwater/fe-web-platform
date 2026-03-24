@@ -189,6 +189,7 @@ export default defineComponent({
     color: #666;
     text-align: right;
     white-space: nowrap;
+    font-size: 14px;
   }
 
   .filter-item-control {

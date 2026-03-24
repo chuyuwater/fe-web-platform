@@ -15,6 +15,10 @@ export interface AppCardDTO {
   grantId?: string
   /** 是否禁用 0-启用 1-禁用（GrantAppDTO 扩展字段） */
   forbidden?: number
+  /** 1-平台应用，2-外部应用 */
+  appType?: number
+  /** 外部应用链接（用于新窗口打开） */
+  appUrl?: string
   createTime?: string
   createUser?: string
   createUserName?: string
