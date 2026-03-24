@@ -108,7 +108,7 @@ request.interceptors.response.use(
   (error: any) => {
     // 处理 401 未授权
     if (error.response?.status === 401) {
-      handleUnauthorized(error.response.data)
+      handleUnauthorized(error.response?.data)
       return Promise.reject(error)
     }
 
