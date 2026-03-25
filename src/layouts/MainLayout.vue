@@ -13,6 +13,7 @@ import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import { getResFromNode, listAppMenuTree, listApps } from '@/servers/client'
 import { logout } from '@/servers/user'
 import useGlobalStore from '@/store/global'
+import { resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
 import { removeToken, removeUserInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
@@ -188,7 +189,7 @@ function handleNavHome(event: MouseEvent) {
 /** 外部应用：新标签页打开链接，不在壳内路由 */
 const APP_TYPE_EXTERNAL = 2
 
-function openExternalAppUrl(app: AppCardDTO): boolean {
+async function openExternalAppUrl(app: AppCardDTO): Promise<boolean> {
   if (app.appType !== APP_TYPE_EXTERNAL)
     return false
   const url = app.appUrl?.trim()
@@ -196,14 +197,24 @@ function openExternalAppUrl(app: AppCardDTO): boolean {
     message.warning('该外部应用未配置应用URL')
     return true
   }
-  const normalized = /^https?:\/\//i.test(url) ? url : `https://${url}`
-  window.open(normalized, '_blank', 'noopener,noreferrer')
+  const hide = message.loading('正在获取跳转地址…', 0)
+  try {
+    const openUrl = await resolveExternalAppOpenUrl(url)
+    window.open(openUrl, '_blank', 'noopener,noreferrer')
+  }
+  catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : '获取跳转地址失败'
+    message.error(msg)
+  }
+  finally {
+    hide()
+  }
   return true
 }
 
 async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
   moreDropdownVisible.value = false
-  if (openExternalAppUrl(app))
+  if (await openExternalAppUrl(app))
     return
   selectApplication.value = app.appId
   updateIndicator(event.currentTarget as HTMLElement)
@@ -216,7 +227,7 @@ async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
 /** 从「更多」下拉中点击应用时 */
 async function handleNavAppFromMore(app: AppCardDTO) {
   moreDropdownVisible.value = false
-  if (openExternalAppUrl(app))
+  if (await openExternalAppUrl(app))
     return
   selectApplication.value = app.appId
   updateIndicator()
