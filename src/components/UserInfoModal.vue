@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance, Rule } from 'ant-design-vue/es/form'
 import type { UploadRequestOption } from 'ant-design-vue/es/vc-upload/interface'
+import type { UploadResponse, UploadResult } from '@/servers/upload'
 import type { SelfProfile } from '@/servers/user'
 import { UserOutlined } from '@ant-design/icons-vue'
 import { Button, Form, FormItem, Input, message, Modal, Spin, Upload } from 'ant-design-vue'
@@ -37,6 +38,10 @@ const rules: Record<string, Rule[]> = {
   email: [
     { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
   ],
+}
+
+function isUploadResponse(res: UploadResult | UploadResponse): res is UploadResponse {
+  return typeof res === 'object' && res !== null && 'data' in res
 }
 
 async function loadProfile() {
@@ -109,7 +114,7 @@ function handleAvatarUpload(options: UploadRequestOption<any>) {
   }
   uploadFile(file)
     .then((res) => {
-      const uploadResult = res?.data || res
+      const uploadResult = isUploadResponse(res) ? res.data : res
       const url = uploadResult?.externalUrl || uploadResult?.url
       if (url) {
         formState.avatar = url
