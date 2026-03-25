@@ -8,11 +8,14 @@ import { Button, Form, FormItem, Input, message, Modal, Spin, Upload } from 'ant
 import { reactive, ref, watch } from 'vue'
 import { uploadFile } from '@/servers/upload'
 import { getUserInfo, updateProfile } from '@/servers/user'
+import useGlobalStore from '@/store/global'
+import { updateUserInfo as updateLocalUserInfo } from '@/utils/storage'
 
 const visible = ref(false)
 const loading = ref(false)
 const editing = ref(false)
 const submitting = ref(false)
+const globalStore = useGlobalStore()
 
 const profile = reactive<Partial<SelfProfile>>({})
 
@@ -96,6 +99,12 @@ async function handleSave() {
       message.success('资料修改成功')
       editing.value = false
       await loadProfile()
+      const latestUserInfo = {
+        realName: profile.realName || formState.realName,
+        avatar: profile.avatar || formState.avatar,
+      }
+      globalStore.updateUserInfo(latestUserInfo)
+      updateLocalUserInfo(latestUserInfo)
     }
     else {
       message.error(res.msg || '修改失败')
