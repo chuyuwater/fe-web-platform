@@ -6,10 +6,16 @@ export interface UploadResult {
   externalUrl?: string
 }
 
+export interface UploadResponse {
+  status?: number
+  msg?: string
+  data?: UploadResult
+}
+
 /**
  * 上传文件（走 portal 网关鉴权）
  */
-export function uploadFile(file: File): Promise<UploadResult> {
+export function uploadFile(file: File): Promise<UploadResult | UploadResponse> {
   const formData = new FormData()
   formData.append('file', file)
   return request({

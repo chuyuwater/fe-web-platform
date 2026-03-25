@@ -109,7 +109,8 @@ function handleAvatarUpload(options: UploadRequestOption<any>) {
   }
   uploadFile(file)
     .then((res) => {
-      const url = res?.externalUrl || res?.url
+      const uploadResult = res?.data || res
+      const url = uploadResult?.externalUrl || uploadResult?.url
       if (url) {
         formState.avatar = url
         onSuccess?.(url)
