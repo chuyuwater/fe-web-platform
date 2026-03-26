@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { QuickLinkItem } from '@/servers/client'
+import type { AppCardDTO, QuickLinkItem, ResTreeDTO, TreeNode } from '@/servers/client'
 import type { ItsmMasterData, WorkOrderTypeRow } from '@/servers/itsm'
 import type { MsgItem } from '@/servers/message'
 import type { TodoItem, TodoListType } from '@/servers/todo'
@@ -12,17 +12,18 @@ import {
   EditOutlined,
   FileTextOutlined,
   FolderOutlined,
+  HolderOutlined,
   HomeOutlined,
   SettingOutlined,
   TeamOutlined,
   UserOutlined,
   WarningOutlined,
 } from '@ant-design/icons-vue'
-import { Badge, Progress, Spin, Table, Tabs } from 'ant-design-vue'
+import { Badge, Col, Input, message, Modal, Progress, Row, Spin, Table, Tabs, Tree } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
-import { CLIENT_TYPE_PC, listQuickLinks } from '@/servers/client'
+import { CLIENT_TYPE_PC, getResFromNode, listAppMenuTree, listGrantedApps, listQuickLinks, overwriteQuickLinks } from '@/servers/client'
 import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageList, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink } from '@/servers/todo'
@@ -247,6 +248,249 @@ const alarmCount = computed(() => alarmList.value.length)
 // ---------- 快捷入口 ----------
 const quickEntries = ref<QuickLinkItem[]>([])
 const quickLoading = ref(false)
+const quickSettingVisible = ref(false)
+const quickSettingSaving = ref(false)
+const grantedApps = ref<AppCardDTO[]>([])
+const grantedAppsLoading = ref(false)
+const grantedAppKeyword = ref('')
+const quickMenuKeyword = ref('')
+const activeGrantedAppId = ref('')
+const quickMenuLoading = ref(false)
+const quickMenuTreeCache = ref<Record<string, TreeNode<ResTreeDTO>[]>>({})
+
+interface QuickMenuTreeDataNode {
+  key: string
+  title: string
+  appId: string
+  appName: string
+  resId: string
+  customId?: string
+  routeLink?: string
+  icon?: string
+  checkable?: boolean
+  isLeaf?: boolean
+  disableCheckbox?: boolean
+  selectable?: boolean
+  children?: QuickMenuTreeDataNode[]
+}
+
+interface SelectedQuickMenuItem {
+  key: string
+  appId: string
+  appName: string
+  resId: string
+  nameCn: string
+  customId?: string
+  routeLink?: string
+}
+
+const MAX_QUICK_MENU_COUNT = 9
+const selectedQuickMenus = ref<SelectedQuickMenuItem[]>([])
+const draggingQuickMenuKey = ref('')
+const dragOverQuickMenuKey = ref('')
+
+const filteredGrantedApps = computed(() => {
+  const keyword = grantedAppKeyword.value.trim().toLowerCase()
+  if (!keyword)
+    return grantedApps.value
+  return grantedApps.value.filter(app =>
+    [app.nameCn, app.memo, app.appId]
+      .filter(Boolean)
+      .some(text => String(text).toLowerCase().includes(keyword)),
+  )
+})
+
+const activeGrantedApp = computed(() =>
+  grantedApps.value.find(app => app.appId === activeGrantedAppId.value) ?? null,
+)
+
+const currentQuickMenuTree = computed(() =>
+  activeGrantedAppId.value ? (quickMenuTreeCache.value[activeGrantedAppId.value] ?? []) : [],
+)
+
+function getAppDisplayName(appId: string | undefined) {
+  if (!appId)
+    return ''
+  return grantedApps.value.find(app => app.appId === appId)?.nameCn ?? appId
+}
+
+function buildSelectedQuickMenusFromEntries() {
+  return quickEntries.value
+    .filter(entry => entry.appId && entry.resId)
+    .map(entry => ({
+      key: entry.resId,
+      appId: entry.appId!,
+      appName: getAppDisplayName(entry.appId),
+      resId: entry.resId,
+      nameCn: entry.nameCn,
+      customId: entry.customId,
+      routeLink: entry.routeLink,
+    }))
+}
+
+function buildQuickMenuTreeData(nodes: TreeNode<ResTreeDTO>[], appId: string, appName: string): QuickMenuTreeDataNode[] {
+  return (nodes ?? []).map((node, index) => {
+    const res = getResFromNode(node)
+    const children = Array.isArray(node.children) ? node.children : []
+    const childNodes = children.length ? buildQuickMenuTreeData(children, appId, appName) : undefined
+    const hasChildren = !!childNodes?.length
+    const subPath = res?.customId ?? res?.routeLink
+    const resId = res?.id ?? `${appId}-${index}-${subPath ?? 'node'}`
+    const selectableLeaf = !hasChildren && !!subPath
+    return {
+      key: resId,
+      title: res?.nameCn ?? '未命名菜单',
+      appId,
+      appName,
+      resId,
+      customId: res?.customId,
+      routeLink: res?.routeLink,
+      icon: res?.icon,
+      checkable: selectableLeaf,
+      isLeaf: !hasChildren,
+      disableCheckbox: !selectableLeaf,
+      selectable: false,
+      children: childNodes,
+    }
+  })
+}
+
+const currentQuickMenuTreeData = computed(() => {
+  if (!activeGrantedApp.value)
+    return []
+  return buildQuickMenuTreeData(currentQuickMenuTree.value, activeGrantedApp.value.appId, activeGrantedApp.value.nameCn || activeGrantedApp.value.appId)
+})
+
+function filterQuickMenuTree(nodes: QuickMenuTreeDataNode[], keyword: string): QuickMenuTreeDataNode[] {
+  const normalizedKeyword = keyword.trim().toLowerCase()
+  if (!normalizedKeyword)
+    return nodes
+
+  return nodes.reduce<QuickMenuTreeDataNode[]>((result, node) => {
+    const children = node.children?.length ? filterQuickMenuTree(node.children, normalizedKeyword) : undefined
+    const matched = node.title.toLowerCase().includes(normalizedKeyword)
+    if (matched || (children && children.length > 0)) {
+      result.push({
+        ...node,
+        children,
+      })
+    }
+    return result
+  }, [])
+}
+
+const filteredQuickMenuTreeData = computed(() =>
+  filterQuickMenuTree(currentQuickMenuTreeData.value, quickMenuKeyword.value),
+)
+
+const currentQuickMenuLeafMap = computed(() => {
+  const map = new Map<string, SelectedQuickMenuItem>()
+  function walk(nodes: QuickMenuTreeDataNode[]) {
+    nodes.forEach((node) => {
+      if (node.isLeaf && !node.disableCheckbox) {
+        map.set(node.key, {
+          key: node.key,
+          appId: node.appId,
+          appName: node.appName,
+          resId: node.resId,
+          nameCn: node.title,
+          customId: node.customId,
+          routeLink: node.routeLink,
+        })
+      }
+      if (node.children?.length)
+        walk(node.children)
+    })
+  }
+  walk(currentQuickMenuTreeData.value)
+  return map
+})
+
+const currentCheckedQuickMenuKeys = computed(() =>
+  selectedQuickMenus.value
+    .filter(item => item.appId === activeGrantedAppId.value)
+    .map(item => item.key),
+)
+
+async function fetchGrantedAppMenuTree(appId: string) {
+  if (!appId)
+    return
+  if (quickMenuTreeCache.value[appId])
+    return
+  quickMenuLoading.value = true
+  try {
+    const tree = await listAppMenuTree(appId)
+    quickMenuTreeCache.value = {
+      ...quickMenuTreeCache.value,
+      [appId]: tree ?? [],
+    }
+  }
+  finally {
+    quickMenuLoading.value = false
+  }
+}
+
+async function handleGrantedAppClick(app: AppCardDTO) {
+  activeGrantedAppId.value = app.appId
+  quickMenuKeyword.value = ''
+  await fetchGrantedAppMenuTree(app.appId)
+}
+
+function handleQuickMenuCheck(checkedKeys: string[] | { checked?: string[] }) {
+  const keys = Array.isArray(checkedKeys) ? checkedKeys : (checkedKeys?.checked ?? [])
+  const nextMenus = keys
+    .map(key => currentQuickMenuLeafMap.value.get(String(key)))
+    .filter(Boolean) as SelectedQuickMenuItem[]
+  const otherAppMenus = selectedQuickMenus.value.filter(item => item.appId !== activeGrantedAppId.value)
+  const remainCount = Math.max(MAX_QUICK_MENU_COUNT - otherAppMenus.length, 0)
+
+  if (nextMenus.length > remainCount) {
+    message.warning(`快捷入口最多配置${MAX_QUICK_MENU_COUNT}个菜单`)
+  }
+
+  selectedQuickMenus.value = [
+    ...otherAppMenus,
+    ...nextMenus.slice(0, remainCount),
+  ]
+}
+
+function removeSelectedQuickMenu(item: SelectedQuickMenuItem) {
+  selectedQuickMenus.value = selectedQuickMenus.value.filter(menu => menu.key !== item.key)
+}
+
+function handleSelectedQuickMenuDragStart(item: SelectedQuickMenuItem) {
+  draggingQuickMenuKey.value = item.key
+}
+
+function handleSelectedQuickMenuDragOver(item: SelectedQuickMenuItem, event: DragEvent) {
+  event.preventDefault()
+  if (!draggingQuickMenuKey.value || draggingQuickMenuKey.value === item.key)
+    return
+  dragOverQuickMenuKey.value = item.key
+}
+
+function handleSelectedQuickMenuDrop(item: SelectedQuickMenuItem) {
+  const sourceKey = draggingQuickMenuKey.value
+  const targetKey = item.key
+  dragOverQuickMenuKey.value = ''
+  if (!sourceKey || sourceKey === targetKey)
+    return
+
+  const sourceIndex = selectedQuickMenus.value.findIndex(menu => menu.key === sourceKey)
+  const targetIndex = selectedQuickMenus.value.findIndex(menu => menu.key === targetKey)
+  if (sourceIndex < 0 || targetIndex < 0)
+    return
+
+  const next = [...selectedQuickMenus.value]
+  const [moved] = next.splice(sourceIndex, 1)
+  next.splice(targetIndex, 0, moved)
+  selectedQuickMenus.value = next
+}
+
+function handleSelectedQuickMenuDragEnd() {
+  draggingQuickMenuKey.value = ''
+  dragOverQuickMenuKey.value = ''
+}
 
 async function fetchQuickEntries() {
   quickLoading.value = true
@@ -255,6 +499,52 @@ async function fetchQuickEntries() {
   }
   finally {
     quickLoading.value = false
+  }
+}
+
+async function openQuickSettingModal() {
+  quickSettingVisible.value = true
+  grantedAppsLoading.value = true
+  grantedAppKeyword.value = ''
+  quickMenuKeyword.value = ''
+  activeGrantedAppId.value = ''
+  quickMenuTreeCache.value = {}
+  try {
+    const apps = (await listGrantedApps()).filter(app => app.forbidden !== 1)
+    grantedApps.value = apps
+    selectedQuickMenus.value = buildSelectedQuickMenusFromEntries()
+    if (apps.length)
+      await handleGrantedAppClick(apps[0])
+  }
+  finally {
+    grantedAppsLoading.value = false
+  }
+}
+
+function closeQuickSettingModal() {
+  if (quickSettingSaving.value)
+    return
+  quickSettingVisible.value = false
+}
+
+async function saveQuickSetting() {
+  if (quickSettingSaving.value)
+    return
+  quickSettingSaving.value = true
+  try {
+    await overwriteQuickLinks(
+      selectedQuickMenus.value.map(item => item.resId),
+      CLIENT_TYPE_PC,
+    )
+    message.success('快捷入口保存成功')
+    quickSettingVisible.value = false
+    await fetchQuickEntries()
+  }
+  catch (err: any) {
+    message.error(err?.message || err?.msg || '快捷入口保存失败')
+  }
+  finally {
+    quickSettingSaving.value = false
   }
 }
 
@@ -392,369 +682,527 @@ function pieStyle(data: { percent: number, color: string }[]) {
 
 <template>
   <div class="home">
-    <div class="dashboard-grid">
-      <!-- 第一行：待办/消息 | 告警中心 | 快捷入口 -->
-      <div class="box box-todo-msg">
-        <div class="main-segmented-wrap">
-          <Tabs v-model:active-key="activeMainTab" class="main-tabs">
-            <Tabs.TabPane v-for="opt in mainSegmentOptions" :key="opt.value">
-              <template #tab>
-                <span class="main-tab-label">
-                  <FileTextOutlined v-if="opt.value === 'todo'" />
-                  <BellOutlined v-else />
-                  <span>{{ opt.value === 'todo' ? '待办中心' : '消息中心' }}</span>
-                  <span v-if="(opt.value === 'todo' ? todoCount : messageCount) > 0" class="main-tab-count">
-                    {{ opt.value === 'todo' ? todoCount : messageCount }}
-                  </span>
+    <div class="dashboard-rows">
+      <Row :gutter="[16, 16]" class="dashboard-row">
+        <!-- 第一行：待办/消息 | 告警中心 | 快捷入口 -->
+        <Col :xs="24" :md="24" :xl="12" class="grid-col row-height-340">
+          <div class="box box-todo-msg">
+            <div class="main-segmented-wrap">
+              <Tabs v-model:active-key="activeMainTab" class="main-tabs">
+                <Tabs.TabPane v-for="opt in mainSegmentOptions" :key="opt.value">
+                  <template #tab>
+                    <span class="main-tab-label">
+                      <FileTextOutlined v-if="opt.value === 'todo'" />
+                      <BellOutlined v-else />
+                      <span>{{ opt.value === 'todo' ? '待办中心' : '消息中心' }}</span>
+                      <span v-if="(opt.value === 'todo' ? todoCount : messageCount) > 0" class="main-tab-count">
+                        {{ opt.value === 'todo' ? todoCount : messageCount }}
+                      </span>
+                    </span>
+                  </template>
+                </Tabs.TabPane>
+              </Tabs>
+              <a class="more-link" @click="activeMainTab === 'todo' ? goTodoMore() : goMessageMore()">更多 &gt;</a>
+            </div>
+            <div v-show="activeMainTab === 'todo'" class="todo-panel">
+              <div class="panel-header">
+                <div class="sub-tabs-wrap">
+                  <button
+                    v-for="t in todoListTypes"
+                    :key="t.key"
+                    type="button"
+                    class="sub-tab"
+                    :class="{ active: activeTodoTab === t.key }"
+                    @click="activeTodoTab = t.key"
+                  >
+                    {{ t.label }}
+                    <Badge
+                      v-if="todoCountByTab[t.key] > 0"
+                      :count="todoCountByTab[t.key]"
+                      :overflow-count="99"
+                      class="sub-tab-badge"
+                    />
+                  </button>
+                </div>
+              </div>
+              <Spin :spinning="todoLoading">
+                <Table
+                  :columns="[
+                    { title: '待办标题', dataIndex: 'todoTitle', key: 'todoTitle', ellipsis: true },
+                    { title: '待办来源', dataIndex: 'srcAppName', key: 'srcAppName', width: 100, ellipsis: true },
+                    { title: '发起人', dataIndex: 'initiatorName', key: 'initiatorName', width: 90, ellipsis: true },
+                    { title: '发起时间', dataIndex: 'sendTime', key: 'sendTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
+                    { title: '接收时间', dataIndex: 'createTime', key: 'createTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
+                    { title: '操作', key: 'action', width: 72 },
+                  ]"
+                  :data-source="todoList"
+                  :pagination="false"
+                  :loading="false"
+                  size="small"
+                  :row-key="(r: TodoItem) => r.id ?? ''"
+                >
+                  <template #bodyCell="{ column, record }">
+                    <template v-if="column.key === 'todoTitle'">
+                      <a class="todo-title-link" @click="openTodoDetail(record)">
+                        <span v-if="record.urgeFlag === 1" class="urge-icon">催</span>
+                        {{ record.todoTitle || '-' }}
+                      </a>
+                    </template>
+                    <template v-else-if="column.key === 'initiatorName'">
+                      {{ record.initiatorName ?? record.initiatorId ?? '-' }}
+                    </template>
+                    <template v-else-if="column.key === 'action'">
+                      <a class="action-link" @click="openTodoDetail(record)">审批</a>
+                    </template>
+                  </template>
+                </Table>
+              </Spin>
+            </div>
+            <div v-show="activeMainTab === 'message'" class="message-panel">
+              <Spin :spinning="messageLoading">
+                <div class="message-list">
+                  <div
+                    v-for="item in messageList"
+                    :key="item.id"
+                    class="message-item"
+                    @click="openMessageDetail(item)"
+                  >
+                    <span class="message-bar" :class="item.viewStatus === 0 ? 'unread' : 'read'" />
+                    <div class="message-body">
+                      <span class="message-text">{{ item.msgTitle || item.msgContent || '-' }}</span>
+                      <span class="message-time">{{ formatDateFull(item.sendTime) }}</span>
+                    </div>
+                    <span class="message-tag" :class="item.viewStatus === 0 ? 'unread' : 'read'">
+                      {{ item.viewStatus === 0 ? '未读' : '已读' }}
+                    </span>
+                  </div>
+                  <div v-if="!messageLoading && messageList.length === 0" class="message-empty">
+                    暂无消息
+                  </div>
+                </div>
+              </Spin>
+            </div>
+          </div>
+        </Col>
+
+        <Col :xs="24" :md="12" :xl="6" class="grid-col row-height-340">
+          <div class="box box-alarm">
+            <div class="box-head">
+              <span class="box-title">告警中心 {{ alarmCount }}</span>
+              <a class="more-link">更多 &gt;</a>
+            </div>
+            <div class="alarm-list">
+              <div v-for="a in alarmList" :key="a.id" class="alarm-item">
+                <span class="alarm-bar" :class="a.level" />
+                <div class="alarm-body">
+                  <span class="alarm-text">{{ a.text }}</span>
+                  <span class="alarm-time">{{ a.time }}</span>
+                </div>
+                <span class="alarm-tag" :class="a.read ? 'read' : 'unread'">{{ a.read ? '已读' : '未读' }}</span>
+              </div>
+            </div>
+          </div>
+        </Col>
+
+        <Col :xs="24" :md="12" :xl="6" class="grid-col row-height-340">
+          <div class="box box-quick">
+            <div class="box-head">
+              <span class="box-title">快捷入口</span>
+              <a class="more-link" @click="openQuickSettingModal">设置</a>
+            </div>
+            <Spin :spinning="quickLoading">
+              <div v-if="quickEntries.length" class="quick-grid">
+                <div
+                  v-for="entry in quickEntries"
+                  :key="entry.id || entry.resId"
+                  class="quick-item"
+                  @click="openQuickEntry(entry)"
+                >
+                  <img v-if="isQuickIconUrl(entry.icon)" :src="entry.icon" class="quick-icon quick-icon-img" alt="">
+                  <component :is="getQuickIconComponent(entry.icon)" v-else class="quick-icon" />
+                  <span>{{ entry.nameCn }}</span>
+                </div>
+              </div>
+              <div v-else class="quick-empty">
+                暂无快捷入口
+              </div>
+            </Spin>
+          </div>
+        </Col>
+      </Row>
+
+      <Row :gutter="[16, 16]" class="dashboard-row">
+        <!-- 第二行：项目状态 | 全部项目 -->
+        <Col :xs="24" :xl="12" class="grid-col row-height-280">
+          <div class="box box-project-status">
+            <div class="box-head">
+              <span class="box-title">项目状态</span>
+            </div>
+            <div class="project-stats-grid">
+              <div v-for="(s, i) in projectStats" :key="i" class="project-stat-card">
+                <span class="stat-icon" :style="{ color: s.color }">
+                  <component :is="s.icon" />
                 </span>
-              </template>
-            </Tabs.TabPane>
-          </Tabs>
-          <a class="more-link" @click="activeMainTab === 'todo' ? goTodoMore() : goMessageMore()">更多 &gt;</a>
-        </div>
-        <div v-show="activeMainTab === 'todo'" class="todo-panel">
-          <div class="panel-header">
-            <div class="sub-tabs-wrap">
-              <button
-                v-for="t in todoListTypes"
-                :key="t.key"
-                type="button"
-                class="sub-tab"
-                :class="{ active: activeTodoTab === t.key }"
-                @click="activeTodoTab = t.key"
+                <div class="stat-content">
+                  <span class="stat-value">{{ s.value }}</span>
+                  <span class="stat-label">{{ s.label }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Col>
+
+        <Col :xs="24" :xl="12" class="grid-col row-height-280">
+          <div class="box box-projects">
+            <div class="box-head">
+              <div class="segment-tabs small">
+                <button
+                  type="button"
+                  class="segment-tab"
+                  :class="{ active: activeProjectTab === 'all' }"
+                  @click="activeProjectTab = 'all'"
+                >
+                  全部项目
+                </button>
+                <button
+                  type="button"
+                  class="segment-tab"
+                  :class="{ active: activeProjectTab === 'key' }"
+                  @click="activeProjectTab = 'key'"
+                >
+                  重点项目
+                </button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <Table
+                :columns="[
+                  { title: '项目名称', dataIndex: 'name', key: 'name', ellipsis: true },
+                  { title: '项目经理', dataIndex: 'manager', key: 'manager', width: 100 },
+                  { title: '项目进度', dataIndex: 'progress', key: 'progress', width: 140 },
+                  { title: '项目状态', dataIndex: 'status', key: 'status', width: 80 },
+                ]"
+                :data-source="projectList"
+                :pagination="false"
+                size="small"
+                :row-key="(r: any) => r.id"
               >
-                {{ t.label }}
-                <Badge
-                  v-if="todoCountByTab[t.key] > 0"
-                  :count="todoCountByTab[t.key]"
-                  :overflow-count="99"
-                  class="sub-tab-badge"
-                />
-              </button>
-            </div>
-          </div>
-          <Spin :spinning="todoLoading">
-            <Table
-              :columns="[
-                { title: '待办标题', dataIndex: 'todoTitle', key: 'todoTitle', ellipsis: true },
-                { title: '待办来源', dataIndex: 'srcAppName', key: 'srcAppName', width: 100, ellipsis: true },
-                { title: '发起人', dataIndex: 'initiatorName', key: 'initiatorName', width: 90, ellipsis: true },
-                { title: '发起时间', dataIndex: 'sendTime', key: 'sendTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
-                { title: '接收时间', dataIndex: 'createTime', key: 'createTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
-                { title: '操作', key: 'action', width: 72 },
-              ]"
-              :data-source="todoList"
-              :pagination="false"
-              :loading="false"
-              size="small"
-              :row-key="(r: TodoItem) => r.id ?? ''"
-            >
-              <template #bodyCell="{ column, record }">
-                <template v-if="column.key === 'todoTitle'">
-                  <a class="todo-title-link" @click="openTodoDetail(record)">
-                    <span v-if="record.urgeFlag === 1" class="urge-icon">催</span>
-                    {{ record.todoTitle || '-' }}
-                  </a>
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'progress'">
+                    <Progress :percent="record.progress" size="small" :show-info="true" />
+                  </template>
                 </template>
-                <template v-else-if="column.key === 'initiatorName'">
-                  {{ record.initiatorName ?? record.initiatorId ?? '-' }}
-                </template>
-                <template v-else-if="column.key === 'action'">
-                  <a class="action-link" @click="openTodoDetail(record)">审批</a>
-                </template>
-              </template>
-            </Table>
-          </Spin>
-        </div>
-        <div v-show="activeMainTab === 'message'" class="message-panel">
-          <Spin :spinning="messageLoading">
-            <div class="message-list">
-              <div
-                v-for="item in messageList"
-                :key="item.id"
-                class="message-item"
-                @click="openMessageDetail(item)"
-              >
-                <span class="message-bar" :class="item.viewStatus === 0 ? 'unread' : 'read'" />
-                <div class="message-body">
-                  <span class="message-text">{{ item.msgTitle || item.msgContent || '-' }}</span>
-                  <span class="message-time">{{ formatDateFull(item.sendTime) }}</span>
-                </div>
-                <span class="message-tag" :class="item.viewStatus === 0 ? 'unread' : 'read'">
-                  {{ item.viewStatus === 0 ? '未读' : '已读' }}
-                </span>
-              </div>
-              <div v-if="!messageLoading && messageList.length === 0" class="message-empty">
-                暂无消息
-              </div>
-            </div>
-          </Spin>
-        </div>
-      </div>
-
-      <div class="box box-alarm">
-        <div class="box-head">
-          <span class="box-title">告警中心 {{ alarmCount }}</span>
-          <a class="more-link">更多 &gt;</a>
-        </div>
-        <div class="alarm-list">
-          <div v-for="a in alarmList" :key="a.id" class="alarm-item">
-            <span class="alarm-bar" :class="a.level" />
-            <div class="alarm-body">
-              <span class="alarm-text">{{ a.text }}</span>
-              <span class="alarm-time">{{ a.time }}</span>
-            </div>
-            <span class="alarm-tag" :class="a.read ? 'read' : 'unread'">{{ a.read ? '已读' : '未读' }}</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="box box-quick">
-        <div class="box-head">
-          <span class="box-title">快捷入口</span>
-          <a class="more-link">设置</a>
-        </div>
-        <Spin :spinning="quickLoading">
-          <div v-if="quickEntries.length" class="quick-grid">
-            <div
-              v-for="entry in quickEntries"
-              :key="entry.id || entry.resId"
-              class="quick-item"
-              @click="openQuickEntry(entry)"
-            >
-              <img v-if="isQuickIconUrl(entry.icon)" :src="entry.icon" class="quick-icon quick-icon-img" alt="">
-              <component :is="getQuickIconComponent(entry.icon)" v-else class="quick-icon" />
-              <span>{{ entry.nameCn }}</span>
+              </Table>
             </div>
           </div>
-          <div v-else class="quick-empty">
-            暂无快捷入口
-          </div>
-        </Spin>
-      </div>
+        </Col>
+      </Row>
 
-      <!-- 第二行：项目状态 | 全部项目 -->
-      <div class="box box-project-status">
-        <div class="box-head">
-          <span class="box-title">项目状态</span>
-        </div>
-        <div class="project-stats-grid">
-          <div v-for="(s, i) in projectStats" :key="i" class="project-stat-card">
-            <span class="stat-icon" :style="{ color: s.color }">
-              <component :is="s.icon" />
-            </span>
-            <div class="stat-content">
-              <span class="stat-value">{{ s.value }}</span>
-              <span class="stat-label">{{ s.label }}</span>
+      <Row :gutter="[16, 16]" class="dashboard-row">
+        <!-- 第三行：运维工单 | 工单类型分布 -->
+        <Col :xs="24" :xl="12" class="grid-col row-height-300">
+          <div class="box box-workorder">
+            <div class="box-head">
+              <span class="box-title">运维工单</span>
+            </div>
+            <Spin :spinning="itsmLoading">
+              <div class="workorder-stats">
+                <!-- 左侧四块：2x2 等大 -->
+                <div class="workorder-cards-four">
+                  <!-- 本月工单总数 -->
+                  <div v-if="workOrderSummaries[0]" class="workorder-card blue">
+                    <FolderOutlined class="card-icon" />
+                    <div class="card-content">
+                      <span class="card-value">{{ workOrderSummaries[0].value }}</span>
+                      <span class="card-desc">{{ workOrderSummaries[0].subText ?? `工单总数: ${workOrderSummaries[0].value}` }}</span>
+                      <span v-if="workOrderSummaries[0].vsLastMonth || workOrderSummaries[0].vsLastYear" class="card-trend">
+                        <span v-if="workOrderSummaries[0].vsLastMonth" :class="String(workOrderSummaries[0].vsLastMonth).includes('▲') ? 'up' : 'down'">比上个月 {{ workOrderSummaries[0].vsLastMonth }}</span>
+                        <span v-if="workOrderSummaries[0].vsLastYear" :class="String(workOrderSummaries[0].vsLastYear).includes('▲') ? 'up' : 'down'">较去年同期 {{ workOrderSummaries[0].vsLastYear }}</span>
+                      </span>
+                    </div>
+                  </div>
+                  <!-- 本月工单完成数量 -->
+                  <div v-if="workOrderSummaries[1]" class="workorder-card green">
+                    <CheckCircleOutlined class="card-icon" />
+                    <div class="card-content">
+                      <span class="card-value">{{ workOrderSummaries[1].value }}</span>
+                      <span class="card-desc">{{ workOrderSummaries[1].subText ?? '完成工单总数' }}</span>
+                      <span v-if="workOrderSummaries[1].vsLastMonth" class="card-trend">
+                        <span :class="String(workOrderSummaries[1].vsLastMonth).includes('▲') ? 'up' : 'down'">{{ workOrderSummaries[1].vsLastMonth }}</span>
+                      </span>
+                    </div>
+                  </div>
+                  <!-- 本月工单按时完成率 -->
+                  <div v-if="workOrderSummaries[2]" class="workorder-card blue">
+                    <ClockCircleOutlined class="card-icon" />
+                    <div class="card-content">
+                      <span class="card-value">{{ workOrderSummaries[2].value }}</span>
+                      <span class="card-desc">{{ workOrderSummaries[2].vsLastMonth ? `较上月 ${workOrderSummaries[2].vsLastMonth}` : '本月工单按时完成率' }}</span>
+                    </div>
+                  </div>
+                  <!-- 本月告警转工单数 -->
+                  <div v-if="workOrderSummaries[3]" class="workorder-card orange">
+                    <WarningOutlined class="card-icon" />
+                    <div class="card-content">
+                      <span class="card-value">{{ workOrderSummaries[3].value }}</span>
+                      <span class="card-desc">{{ workOrderSummaries[3].subText ?? '转工单告警占比' }}</span>
+                    </div>
+                  </div>
+                </div>
+                <!-- 右侧：工单状态分布饼图 -->
+                <div class="workorder-card pie-wrap">
+                  <div class="pie-title">
+                    {{ workOrderPieTotal }} 工单总数
+                  </div>
+                  <div class="pie-chart" :style="pieStyle(workOrderPieData)">
+                    <!-- 饼图用 conic-gradient 模拟 -->
+                  </div>
+                  <div class="pie-legend">
+                    <div v-for="(p, i) in workOrderPieData" :key="i" class="legend-item">
+                      <span class="dot" :style="{ background: p.color }" />
+                      <span>{{ p.label }} {{ p.value }} {{ p.percent }}%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </Spin>
+          </div>
+        </Col>
+
+        <Col :xs="24" :xl="12" class="grid-col row-height-300">
+          <div class="box box-workorder-type">
+            <div class="box-head">
+              <span class="box-title">工单类型分布</span>
+            </div>
+            <div class="table-wrap">
+              <Table
+                :columns="[
+                  { title: '工单类型', dataIndex: 'type', key: 'type', width: 100 },
+                  { title: '工单数量', dataIndex: 'count', key: 'count', width: 90 },
+                  { title: '完成数量', dataIndex: 'done', key: 'done', width: 90 },
+                  { title: '完成率', dataIndex: 'doneRate', key: 'doneRate', width: 80 },
+                  { title: '按时完成数', dataIndex: 'onTimeCount', key: 'onTimeCount', width: 100 },
+                  { title: '按时完成率', dataIndex: 'onTimeRate', key: 'onTimeRate', width: 95 },
+                  { title: '平均超时时长', dataIndex: 'avgOver', key: 'avgOver', width: 110 },
+                  { title: '超时率', dataIndex: 'overRate', key: 'overRate', width: 75 },
+                  { title: '未完成数', dataIndex: 'pending', key: 'pending', width: 85 },
+                  { title: '待审核', dataIndex: 'audit', key: 'audit', width: 75 },
+                  { title: '待验收', dataIndex: 'accept', key: 'accept', width: 75 },
+                ]"
+                :data-source="workOrderTypeList"
+                :pagination="false"
+                size="small"
+                :scroll="{ x: 900 }"
+              />
             </div>
           </div>
-        </div>
-      </div>
+        </Col>
+      </Row>
 
-      <div class="box box-projects">
-        <div class="box-head">
-          <div class="segment-tabs small">
-            <button
-              type="button"
-              class="segment-tab"
-              :class="{ active: activeProjectTab === 'all' }"
-              @click="activeProjectTab = 'all'"
-            >
-              全部项目
-            </button>
-            <button
-              type="button"
-              class="segment-tab"
-              :class="{ active: activeProjectTab === 'key' }"
-              @click="activeProjectTab = 'key'"
-            >
-              重点项目
-            </button>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <Table
-            :columns="[
-              { title: '项目名称', dataIndex: 'name', key: 'name', ellipsis: true },
-              { title: '项目经理', dataIndex: 'manager', key: 'manager', width: 100 },
-              { title: '项目进度', dataIndex: 'progress', key: 'progress', width: 140 },
-              { title: '项目状态', dataIndex: 'status', key: 'status', width: 80 },
-            ]"
-            :data-source="projectList"
-            :pagination="false"
-            size="small"
-            :row-key="(r: any) => r.id"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'progress'">
-                <Progress :percent="record.progress" size="small" :show-info="true" />
-              </template>
-            </template>
-          </Table>
-        </div>
-      </div>
-
-      <!-- 第三行：运维工单 | 工单类型分布 -->
-      <div class="box box-workorder">
-        <div class="box-head">
-          <span class="box-title">运维工单</span>
-        </div>
-        <Spin :spinning="itsmLoading">
-          <div class="workorder-stats">
-            <!-- 左侧四块：2x2 等大 -->
-            <div class="workorder-cards-four">
-              <!-- 本月工单总数 -->
-              <div v-if="workOrderSummaries[0]" class="workorder-card blue">
-                <FolderOutlined class="card-icon" />
-                <div class="card-content">
-                  <span class="card-value">{{ workOrderSummaries[0].value }}</span>
-                  <span class="card-desc">{{ workOrderSummaries[0].subText ?? `工单总数: ${workOrderSummaries[0].value}` }}</span>
-                  <span v-if="workOrderSummaries[0].vsLastMonth || workOrderSummaries[0].vsLastYear" class="card-trend">
-                    <span v-if="workOrderSummaries[0].vsLastMonth" :class="String(workOrderSummaries[0].vsLastMonth).includes('▲') ? 'up' : 'down'">比上个月 {{ workOrderSummaries[0].vsLastMonth }}</span>
-                    <span v-if="workOrderSummaries[0].vsLastYear" :class="String(workOrderSummaries[0].vsLastYear).includes('▲') ? 'up' : 'down'">较去年同期 {{ workOrderSummaries[0].vsLastYear }}</span>
-                  </span>
-                </div>
-              </div>
-              <!-- 本月工单完成数量 -->
-              <div v-if="workOrderSummaries[1]" class="workorder-card green">
-                <CheckCircleOutlined class="card-icon" />
-                <div class="card-content">
-                  <span class="card-value">{{ workOrderSummaries[1].value }}</span>
-                  <span class="card-desc">{{ workOrderSummaries[1].subText ?? '完成工单总数' }}</span>
-                  <span v-if="workOrderSummaries[1].vsLastMonth" class="card-trend">
-                    <span :class="String(workOrderSummaries[1].vsLastMonth).includes('▲') ? 'up' : 'down'">{{ workOrderSummaries[1].vsLastMonth }}</span>
-                  </span>
-                </div>
-              </div>
-              <!-- 本月工单按时完成率 -->
-              <div v-if="workOrderSummaries[2]" class="workorder-card blue">
-                <ClockCircleOutlined class="card-icon" />
-                <div class="card-content">
-                  <span class="card-value">{{ workOrderSummaries[2].value }}</span>
-                  <span class="card-desc">{{ workOrderSummaries[2].vsLastMonth ? `较上月 ${workOrderSummaries[2].vsLastMonth}` : '本月工单按时完成率' }}</span>
-                </div>
-              </div>
-              <!-- 本月告警转工单数 -->
-              <div v-if="workOrderSummaries[3]" class="workorder-card orange">
-                <WarningOutlined class="card-icon" />
-                <div class="card-content">
-                  <span class="card-value">{{ workOrderSummaries[3].value }}</span>
-                  <span class="card-desc">{{ workOrderSummaries[3].subText ?? '转工单告警占比' }}</span>
-                </div>
+      <Row :gutter="[16, 16]" class="dashboard-row">
+        <!-- 第四行：SIM 卡/流量 | 设备状态 -->
+        <Col :xs="24" :xl="12" class="grid-col row-height-280">
+          <div class="box box-sim">
+            <div class="box-head">
+              <div class="segment-tabs small">
+                <button v-for="t in ['全部', '移动', '联通', '电信']" :key="t" type="button" class="segment-tab" :class="{ active: simTab === (t === '全部' ? 'all' : t) }" @click="simTab = t === '全部' ? 'all' : t">
+                  {{ t }}
+                </button>
               </div>
             </div>
-            <!-- 右侧：工单状态分布饼图 -->
-            <div class="workorder-card pie-wrap">
-              <div class="pie-title">
-                {{ workOrderPieTotal }} 工单总数
+            <div class="sim-cards">
+              <div v-for="(s, i) in simStats" :key="i" class="sim-card">
+                <span class="sim-card-value">{{ s.value }}</span>
+                <span class="sim-card-label">{{ s.label }}</span>
               </div>
-              <div class="pie-chart" :style="pieStyle(workOrderPieData)">
-                <!-- 饼图用 conic-gradient 模拟 -->
+            </div>
+            <div class="sim-summary">
+              <span>SIM卡总数 {{ simTotal }}</span>
+              <span>SIM卡本月新增 {{ simNew }}处</span>
+              <span>本月数据用量 {{ simDataUsage }}</span>
+              <span>SIM卡月活度 {{ simActiveRate }}</span>
+            </div>
+            <div class="sim-pie-wrap">
+              <div class="sim-pie-title">
+                {{ simPieTotal }} {{ simPieCarrier }}
               </div>
-              <div class="pie-legend">
-                <div v-for="(p, i) in workOrderPieData" :key="i" class="legend-item">
+              <div class="pie-chart sim-pie" :style="pieStyle(simPieData)" />
+              <div class="sim-pie-legend">
+                <div v-for="(p, i) in simPieData" :key="i" class="legend-item">
                   <span class="dot" :style="{ background: p.color }" />
-                  <span>{{ p.label }} {{ p.value }} {{ p.percent }}%</span>
+                  <span>{{ p.label }} {{ p.percent }}%</span>
                 </div>
               </div>
             </div>
           </div>
-        </Spin>
-      </div>
+        </Col>
 
-      <div class="box box-workorder-type">
-        <div class="box-head">
-          <span class="box-title">工单类型分布</span>
-        </div>
-        <div class="table-wrap">
-          <Table
-            :columns="[
-              { title: '工单类型', dataIndex: 'type', key: 'type', width: 100 },
-              { title: '工单数量', dataIndex: 'count', key: 'count', width: 90 },
-              { title: '完成数量', dataIndex: 'done', key: 'done', width: 90 },
-              { title: '完成率', dataIndex: 'doneRate', key: 'doneRate', width: 80 },
-              { title: '按时完成数', dataIndex: 'onTimeCount', key: 'onTimeCount', width: 100 },
-              { title: '按时完成率', dataIndex: 'onTimeRate', key: 'onTimeRate', width: 95 },
-              { title: '平均超时时长', dataIndex: 'avgOver', key: 'avgOver', width: 110 },
-              { title: '超时率', dataIndex: 'overRate', key: 'overRate', width: 75 },
-              { title: '未完成数', dataIndex: 'pending', key: 'pending', width: 85 },
-              { title: '待审核', dataIndex: 'audit', key: 'audit', width: 75 },
-              { title: '待验收', dataIndex: 'accept', key: 'accept', width: 75 },
-            ]"
-            :data-source="workOrderTypeList"
-            :pagination="false"
-            size="small"
-            :scroll="{ x: 900 }"
-          />
-        </div>
-      </div>
-
-      <!-- 第四行：SIM 卡/流量 | 设备状态 -->
-      <div class="box box-sim">
-        <div class="box-head">
-          <div class="segment-tabs small">
-            <button v-for="t in ['全部', '移动', '联通', '电信']" :key="t" type="button" class="segment-tab" :class="{ active: simTab === (t === '全部' ? 'all' : t) }" @click="simTab = t === '全部' ? 'all' : t">
-              {{ t }}
-            </button>
-          </div>
-        </div>
-        <div class="sim-cards">
-          <div v-for="(s, i) in simStats" :key="i" class="sim-card">
-            <span class="sim-card-value">{{ s.value }}</span>
-            <span class="sim-card-label">{{ s.label }}</span>
-          </div>
-        </div>
-        <div class="sim-summary">
-          <span>SIM卡总数 {{ simTotal }}</span>
-          <span>SIM卡本月新增 {{ simNew }}处</span>
-          <span>本月数据用量 {{ simDataUsage }}</span>
-          <span>SIM卡月活度 {{ simActiveRate }}</span>
-        </div>
-        <div class="sim-pie-wrap">
-          <div class="sim-pie-title">
-            {{ simPieTotal }} {{ simPieCarrier }}
-          </div>
-          <div class="pie-chart sim-pie" :style="pieStyle(simPieData)" />
-          <div class="sim-pie-legend">
-            <div v-for="(p, i) in simPieData" :key="i" class="legend-item">
-              <span class="dot" :style="{ background: p.color }" />
-              <span>{{ p.label }} {{ p.percent }}%</span>
+        <Col :xs="24" :xl="12" class="grid-col row-height-280">
+          <div class="box box-device">
+            <div class="box-head">
+              <span class="box-title">设备状态</span>
+            </div>
+            <div class="device-wrap">
+              <div class="device-pie-wrap">
+                <div class="device-pie-title">
+                  {{ deviceTotal }} 设备总数
+                </div>
+                <div class="pie-chart device-pie" :style="pieStyle(devicePieData)" />
+                <div class="device-pie-legend">
+                  <div v-for="(p, i) in devicePieData" :key="i" class="legend-item">
+                    <span class="dot" :style="{ background: p.color }" />
+                    <span>{{ p.label }} {{ p.value }} {{ p.percent }}%</span>
+                  </div>
+                </div>
+              </div>
+              <Table
+                :columns="[
+                  { title: '排名', dataIndex: 'rank', key: 'rank', width: 60 },
+                  { title: '设备类型', dataIndex: 'type', key: 'type' },
+                  { title: '故障数量', dataIndex: 'fault', key: 'fault', width: 90 },
+                  { title: '离线数量', dataIndex: 'offline', key: 'offline', width: 90 },
+                ]"
+                :data-source="deviceTypeList"
+                :pagination="false"
+                size="small"
+              />
             </div>
           </div>
-        </div>
-      </div>
-
-      <div class="box box-device">
-        <div class="box-head">
-          <span class="box-title">设备状态</span>
-        </div>
-        <div class="device-wrap">
-          <div class="device-pie-wrap">
-            <div class="device-pie-title">
-              {{ deviceTotal }} 设备总数
+        </Col>
+      </Row>
+    </div>
+    <Modal
+      v-model:open="quickSettingVisible"
+      title="创建快捷入口"
+      width="1080px"
+      :destroy-on-close="true"
+      :confirm-loading="quickSettingSaving"
+      :mask-closable="!quickSettingSaving"
+      ok-text="确定"
+      cancel-text="取消"
+      @cancel="closeQuickSettingModal"
+      @ok="saveQuickSetting"
+    >
+      <Spin :spinning="grantedAppsLoading">
+        <div class="quick-setting-modal">
+          <div class="quick-setting-panel quick-setting-app-panel">
+            <div class="quick-setting-panel-head">
+              <span>{{ grantedApps.length }} 个已授权应用</span>
             </div>
-            <div class="pie-chart device-pie" :style="pieStyle(devicePieData)" />
-            <div class="device-pie-legend">
-              <div v-for="(p, i) in devicePieData" :key="i" class="legend-item">
-                <span class="dot" :style="{ background: p.color }" />
-                <span>{{ p.label }} {{ p.value }} {{ p.percent }}%</span>
+            <Input
+              v-model:value="grantedAppKeyword"
+              placeholder="请输入关键字"
+              allow-clear
+            />
+            <div class="quick-setting-list">
+              <button
+                v-for="app in filteredGrantedApps"
+                :key="app.appId"
+                type="button"
+                class="quick-setting-app-item"
+                :class="{ active: activeGrantedAppId === app.appId }"
+                @click="handleGrantedAppClick(app)"
+              >
+                <div class="quick-setting-item-content">
+                  <img
+                    v-if="isQuickIconUrl(app.icon)"
+                    :src="app.icon"
+                    class="quick-setting-item-icon quick-setting-item-icon-img"
+                    alt=""
+                  >
+                  <component :is="getQuickIconComponent(app.icon)" v-else class="quick-setting-item-icon" />
+                  <div class="quick-setting-item-text">
+                    <span class="quick-setting-item-title">{{ app.nameCn || app.appId }}</span>
+                    <span v-if="app.memo" class="quick-setting-item-desc">{{ app.memo }}</span>
+                  </div>
+                </div>
+              </button>
+              <div v-if="!grantedAppsLoading && filteredGrantedApps.length === 0" class="quick-setting-empty">
+                暂无已授权应用
               </div>
             </div>
           </div>
-          <Table
-            :columns="[
-              { title: '排名', dataIndex: 'rank', key: 'rank', width: 60 },
-              { title: '设备类型', dataIndex: 'type', key: 'type' },
-              { title: '故障数量', dataIndex: 'fault', key: 'fault', width: 90 },
-              { title: '离线数量', dataIndex: 'offline', key: 'offline', width: 90 },
-            ]"
-            :data-source="deviceTypeList"
-            :pagination="false"
-            size="small"
-          />
+
+          <div class="quick-setting-panel quick-setting-tree-panel">
+            <div class="quick-setting-panel-head">
+              <span>{{ activeGrantedApp?.nameCn || '请选择应用' }}</span>
+              <span class="quick-setting-panel-tip">仅可勾选末级叶子菜单</span>
+            </div>
+            <Input
+              v-model:value="quickMenuKeyword"
+              placeholder="请输入关键字"
+              allow-clear
+            />
+            <div class="quick-setting-list">
+              <Spin :spinning="quickMenuLoading">
+                <Tree
+                  v-if="filteredQuickMenuTreeData.length"
+                  checkable
+                  block-node
+                  default-expand-all
+                  :tree-data="filteredQuickMenuTreeData"
+                  :checked-keys="currentCheckedQuickMenuKeys"
+                  @check="handleQuickMenuCheck"
+                >
+                  <template #title="nodeData">
+                    <div class="quick-setting-tree-node">
+                      <img
+                        v-if="isQuickIconUrl(nodeData.icon)"
+                        :src="nodeData.icon"
+                        class="quick-setting-item-icon quick-setting-item-icon-img"
+                        alt=""
+                      >
+                      <component :is="getQuickIconComponent(nodeData.icon)" v-else class="quick-setting-item-icon" />
+                      <span class="quick-setting-tree-title">{{ nodeData.title }}</span>
+                    </div>
+                  </template>
+                </Tree>
+                <div v-else class="quick-setting-empty">
+                  {{ activeGrantedAppId ? (quickMenuKeyword ? '未搜索到匹配菜单' : '当前应用暂无可选菜单') : '请先选择应用' }}
+                </div>
+              </Spin>
+            </div>
+          </div>
+
+          <div class="quick-setting-panel selected">
+            <div class="quick-setting-panel-head">
+              <span>已选 {{ selectedQuickMenus.length }}/{{ MAX_QUICK_MENU_COUNT }} 个</span>
+            </div>
+            <div class="quick-setting-list selected-list">
+              <div
+                v-for="item in selectedQuickMenus"
+                :key="item.key"
+                class="quick-setting-selected-item"
+                :class="{
+                  'dragging': draggingQuickMenuKey === item.key,
+                  'drag-over': dragOverQuickMenuKey === item.key,
+                }"
+                @dragover="handleSelectedQuickMenuDragOver(item, $event)"
+                @drop="handleSelectedQuickMenuDrop(item)"
+                @dragend="handleSelectedQuickMenuDragEnd"
+              >
+                <HolderOutlined
+                  class="drag-handle"
+                  draggable="true"
+                  @dragstart="handleSelectedQuickMenuDragStart(item)"
+                  @dragend="handleSelectedQuickMenuDragEnd"
+                />
+                <div class="quick-setting-selected-text">
+                  <span class="quick-setting-selected-name">{{ item.nameCn }}</span>
+                  <span class="quick-setting-selected-app">{{ item.appName }}</span>
+                </div>
+                <div class="quick-setting-selected-actions">
+                  <a class="action-link" @click="removeSelectedQuickMenu(item)">移除</a>
+                </div>
+              </div>
+              <div v-if="selectedQuickMenus.length === 0" class="quick-setting-empty">
+                请先选择叶子菜单
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </Spin>
+    </Modal>
   </div>
 </template>
 
@@ -770,14 +1218,25 @@ function pieStyle(data: { percent: number, color: string }[]) {
   flex-direction: column;
 }
 
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  /* 行高：最小高度保证内容展示，1fr 让宽屏时填满剩余空间，减少底部留白 */
-  grid-template-rows: minmax(340px, 1fr) minmax(280px, 1fr) minmax(300px, 1fr) minmax(280px, 1fr);
+.dashboard-rows {
+  display: flex;
+  flex-direction: column;
   gap: 16px;
   min-height: 1200px;
   flex: 1;
+}
+
+.dashboard-row {
+  width: 100%;
+}
+
+.grid-col {
+  display: flex;
+}
+
+.grid-col > .box {
+  width: 100%;
+  height: 100%;
 }
 
 .box {
@@ -795,15 +1254,11 @@ function pieStyle(data: { percent: number, color: string }[]) {
   }
 }
 
-.box-todo-msg { grid-column: 1 / 3; padding: 0; }
-.box-alarm { grid-column: 3 / 5; }
-.box-quick { grid-column: 5 / 7; }
-.box-project-status { grid-column: 1 / 4; }
-.box-projects { grid-column: 4 / 7; }
-.box-workorder { grid-column: 1 / 4; }
-.box-workorder-type { grid-column: 4 / 7; }
-.box-sim { grid-column: 1 / 4; }
-.box-device { grid-column: 4 / 7; }
+.box-todo-msg { padding: 0; }
+
+.row-height-340 > .box { min-height: 340px; }
+.row-height-300 > .box { min-height: 300px; }
+.row-height-280 > .box { min-height: 280px; }
 
 .box-head {
   display: flex;
@@ -1038,20 +1493,22 @@ function pieStyle(data: { percent: number, color: string }[]) {
   &.read { background: #f0f0f0; color: #666; }
 }
 
-/* 快捷入口：两行四列，高度紧凑 */
+/* 快捷入口：固定三行三列，最多展示 9 个 */
 .quick-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(2, auto);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, 1fr);
   gap: 10px;
-  flex: none;
+  min-height: 230px;
+  align-content: stretch;
+  margin-top: 8px;
 }
 .quick-item {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 10px 8px;
+  padding: 12px 8px;
   border: 1px solid #f0f0f0;
   border-radius: 6px;
   cursor: pointer;
@@ -1059,6 +1516,10 @@ function pieStyle(data: { percent: number, color: string }[]) {
   gap: 6px;
   transition: all 0.2s;
   &:hover { border-color: var(--primary-color); color: var(--primary-color); }
+  span {
+    text-align: center;
+    word-break: break-all;
+  }
 }
 .quick-icon { font-size: 22px; color: var(--primary-color); }
 .quick-icon-img {
@@ -1072,6 +1533,207 @@ function pieStyle(data: { percent: number, color: string }[]) {
   justify-content: center;
   min-height: 112px;
   color: #999;
+}
+
+.quick-setting-modal {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 300px;
+  gap: 12px;
+}
+
+.quick-setting-panel {
+  height: 420px;
+  min-height: 420px;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #fff;
+  overflow: hidden;
+
+  &.selected {
+    background: #fafafa;
+  }
+}
+
+.quick-setting-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #333;
+}
+
+.quick-setting-panel-tip {
+  font-size: 12px;
+  color: #999;
+}
+
+.quick-setting-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.quick-setting-app-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 10px 8px;
+  border-bottom: 1px solid #f5f5f5;
+  cursor: pointer;
+  background: transparent;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  text-align: left;
+
+  &.active {
+    background: rgba(24, 144, 255, 0.08);
+  }
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.quick-setting-item-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.quick-setting-item-icon {
+  font-size: 20px;
+  color: var(--primary-color);
+  flex-shrink: 0;
+}
+
+.quick-setting-item-icon-img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.quick-setting-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.quick-setting-item-title {
+  font-size: 14px;
+  color: #333;
+  line-height: 20px;
+}
+
+.quick-setting-item-desc {
+  font-size: 12px;
+  color: #999;
+  line-height: 18px;
+}
+
+.selected-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.quick-setting-selected-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f0f0;
+  transition: background-color 0.2s, border-color 0.2s;
+
+  &.dragging {
+    opacity: 0.6;
+  }
+
+  &.drag-over {
+    background: rgba(24, 144, 255, 0.08);
+    border-radius: 6px;
+  }
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.quick-setting-selected-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  text-align: left;
+}
+
+.quick-setting-selected-name {
+  font-size: 14px;
+  color: #333;
+}
+
+.quick-setting-selected-app {
+  font-size: 12px;
+  color: #999;
+}
+
+.quick-setting-selected-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.drag-handle {
+  font-size: 16px;
+  color: #999;
+  cursor: grab;
+  transition: color 0.2s;
+
+  &:hover {
+    color: var(--primary-color);
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.quick-setting-tree-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.quick-setting-tree-title {
+  color: #333;
+}
+
+.quick-setting-empty {
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #999;
+  font-size: 13px;
+}
+
+.quick-setting-tree-panel :deep(.ant-tree) {
+  background: transparent;
+}
+
+.quick-setting-tree-panel :deep(.ant-tree-list-holder-inner) {
+  gap: 2px;
 }
 
 /* 项目状态 */
@@ -1191,13 +1853,14 @@ function pieStyle(data: { percent: number, color: string }[]) {
 :deep(.ant-table-tbody > tr > td) { padding: 8px; }
 
 @media (max-width: 1200px) {
-  .dashboard-grid {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto;
+  .dashboard-rows {
+    min-height: auto;
   }
-  .box-todo-msg, .box-alarm, .box-quick,
-  .box-project-status, .box-projects, .box-workorder, .box-workorder-type, .box-sim, .box-device {
-    grid-column: auto / auto;
+
+  .row-height-340 > .box,
+  .row-height-300 > .box,
+  .row-height-280 > .box {
+    min-height: auto;
   }
 }
 </style>

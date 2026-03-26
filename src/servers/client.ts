@@ -115,6 +115,19 @@ export function listApps(): Promise<AppCardDTO[]> {
     })
 }
 
+/** 获取当前用户已授权的应用列表（用于创建快捷入口） */
+export function listGrantedApps(): Promise<AppCardDTO[]> {
+  return request({
+    url: '/api/portal/v1/granted/app',
+    method: 'get',
+  })
+    .then((res: any) => (Array.isArray(res) ? res : res?.data ?? []))
+    .catch((err: any) => {
+      message.error(err?.message || err?.msg || '获取已授权应用失败')
+      return []
+    })
+}
+
 /** PC 端 clientType */
 export const CLIENT_TYPE_PC = 1
 
@@ -130,6 +143,18 @@ export function listQuickLinks(clientType: number = CLIENT_TYPE_PC): Promise<Qui
       message.error(err?.message || err?.msg || '获取快捷入口失败')
       return []
     })
+}
+
+/** 覆盖保存当前用户快捷入口 */
+export function overwriteQuickLinks(resIds: string[], clientType: number = CLIENT_TYPE_PC): Promise<any> {
+  return request({
+    url: '/api/portal/v1/self/quick-link',
+    method: 'post',
+    data: {
+      resIds,
+      clientType,
+    },
+  })
 }
 
 /** 资源类型：0-页面（菜单），1-按钮 */
