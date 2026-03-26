@@ -416,7 +416,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
     object-fit: cover;
     pointer-events: none;
     z-index: 0;
-    background-color: #0081cc;
+    background-color: #eaebf7;
   }
 
   .company-logo {
