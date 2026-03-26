@@ -922,15 +922,14 @@ function pieStyle(data: { percent: number, color: string }[]) {
       </Row>
 
       <Row :gutter="[16, 16]" class="dashboard-row workorder-layout-row">
-        <!-- 第三行：运维工单 | 工单类型分布 -->
-        <Col :xs="24" :xl="10" class="grid-col row-height-300">
+        <!-- 第三行：运维工单整体一行，内部三列 -->
+        <Col :xs="24" :xl="24" class="grid-col row-height-300">
           <div class="box box-workorder">
             <div class="box-head">
               <span class="box-title">运维工单</span>
             </div>
             <Spin :spinning="itsmLoading">
               <div class="workorder-stats">
-                <!-- 左侧四块：2x2 等大 -->
                 <div class="workorder-cards-four">
                   <!-- 本月工单总数 -->
                   <div v-if="workOrderSummaries[0]" class="workorder-card blue">
@@ -1025,8 +1024,8 @@ function pieStyle(data: { percent: number, color: string }[]) {
                     </div>
                   </div>
                 </div>
-                <!-- 右侧：工单状态分布饼图 -->
-                <div class="workorder-card pie-wrap">
+
+                <div class="workorder-card pie-wrap workorder-pie-panel-card">
                   <div class="pie-title">
                     <span class="pie-title-bar" />
                     <span>工单状态分布</span>
@@ -1054,37 +1053,36 @@ function pieStyle(data: { percent: number, color: string }[]) {
                     </div>
                   </div>
                 </div>
+
+                <div class="workorder-type-panel">
+                  <div class="pie-title">
+                    <span class="pie-title-bar" />
+                    <span>工单类型分布</span>
+                  </div>
+                  <div class="table-wrap">
+                    <Table
+                      :columns="[
+                        { title: '工单类型', dataIndex: 'type', key: 'type', width: 100 },
+                        { title: '工单数量', dataIndex: 'count', key: 'count', width: 90 },
+                        { title: '完成数量', dataIndex: 'done', key: 'done', width: 90 },
+                        { title: '完成率', dataIndex: 'doneRate', key: 'doneRate', width: 80 },
+                        { title: '按时完成数', dataIndex: 'onTimeCount', key: 'onTimeCount', width: 100 },
+                        { title: '按时完成率', dataIndex: 'onTimeRate', key: 'onTimeRate', width: 95 },
+                        { title: '平均超时时长', dataIndex: 'avgOver', key: 'avgOver', width: 110 },
+                        { title: '超时率', dataIndex: 'overRate', key: 'overRate', width: 75 },
+                        { title: '未完成数', dataIndex: 'pending', key: 'pending', width: 85 },
+                        { title: '待审核', dataIndex: 'audit', key: 'audit', width: 75 },
+                        { title: '待验收', dataIndex: 'accept', key: 'accept', width: 75 },
+                      ]"
+                      :data-source="workOrderTypeList"
+                      :pagination="false"
+                      size="small"
+                      :scroll="{ x: 900 }"
+                    />
+                  </div>
+                </div>
               </div>
             </Spin>
-          </div>
-        </Col>
-
-        <Col :xs="24" :xl="14" class="grid-col row-height-300">
-          <div class="box box-workorder-type">
-            <div class="box-head">
-              <span class="box-title">工单类型分布</span>
-            </div>
-            <div class="table-wrap">
-              <Table
-                :columns="[
-                  { title: '工单类型', dataIndex: 'type', key: 'type', width: 100 },
-                  { title: '工单数量', dataIndex: 'count', key: 'count', width: 90 },
-                  { title: '完成数量', dataIndex: 'done', key: 'done', width: 90 },
-                  { title: '完成率', dataIndex: 'doneRate', key: 'doneRate', width: 80 },
-                  { title: '按时完成数', dataIndex: 'onTimeCount', key: 'onTimeCount', width: 100 },
-                  { title: '按时完成率', dataIndex: 'onTimeRate', key: 'onTimeRate', width: 95 },
-                  { title: '平均超时时长', dataIndex: 'avgOver', key: 'avgOver', width: 110 },
-                  { title: '超时率', dataIndex: 'overRate', key: 'overRate', width: 75 },
-                  { title: '未完成数', dataIndex: 'pending', key: 'pending', width: 85 },
-                  { title: '待审核', dataIndex: 'audit', key: 'audit', width: 75 },
-                  { title: '待验收', dataIndex: 'accept', key: 'accept', width: 75 },
-                ]"
-                :data-source="workOrderTypeList"
-                :pagination="false"
-                size="small"
-                :scroll="{ x: 900 }"
-              />
-            </div>
           </div>
         </Col>
       </Row>
@@ -1382,8 +1380,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 .row-height-280 > .box { min-height: 280px; }
 
 .workorder-layout-row {
-  .box-workorder,
-  .box-workorder-type {
+  .box-workorder {
     padding: 16px 18px 18px;
   }
 }
@@ -1904,7 +1901,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 
 .workorder-stats {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(240px, 0.95fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(260px, 0.9fr) minmax(0, 1.45fr);
   align-items: stretch;
   gap: 14px;
   flex: 1;
@@ -1916,6 +1913,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
   gap: 10px;
+  flex: 1;
   min-height: 0;
   .workorder-card { min-height: 118px; }
 }
@@ -1942,6 +1940,20 @@ function pieStyle(data: { percent: number, color: string }[]) {
     border: 1px solid #eef2f8;
     box-shadow: 0 8px 24px rgba(31, 76, 164, 0.05);
   }
+}
+.workorder-pie-panel-card {
+  width: 100%;
+  min-height: 0;
+}
+.workorder-type-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid #eef2f8;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(31, 76, 164, 0.05);
 }
 .card-watermark {
   position: absolute;
@@ -2115,7 +2127,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
   font-weight: 600;
   color: #1f2533;
 }
-.box-workorder-type .table-wrap {
+.workorder-type-panel .table-wrap {
   flex: 1;
   min-height: 0;
   overflow: auto;

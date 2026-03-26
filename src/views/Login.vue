@@ -281,7 +281,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 <template>
   <div class="login-page">
     <!-- 背景图片 -->
-    <img src="https://portal.chuyuwater.cn:32001/digital/login-bg.png" class="login-bg">
+    <img src="/login-bg.png" class="login-bg">
 
     <!-- 左上角公司Logo -->
     <div class="company-logo">
