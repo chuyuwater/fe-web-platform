@@ -325,7 +325,7 @@ function getAppIconSrc(icon: string | undefined): string {
     <header class="header">
       <div class="header-content">
         <div class="logo">
-          <img src="/logo.png" alt="logo" class="logo-image">
+          <img src="/logo-badge.png" alt="logo" class="logo-image">
           <span class="logo-text">楚禹数字平台</span>
         </div>
         <div class="header-right">
@@ -481,13 +481,12 @@ function getAppIconSrc(icon: string | undefined): string {
     padding-right: 16px;
     flex-shrink: 0;
     .logo-image{
-      height: 36px;
-      width:36px;
+      height: 30px;
     }
     .logo-text {
       font-size: 24px;
       font-weight: 600;
-      color: #212529;
+      color: var(--primary-color);
     }
   }
 
