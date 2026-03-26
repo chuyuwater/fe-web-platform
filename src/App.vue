@@ -11,7 +11,7 @@ const route = useRoute()
 const globalStore = useGlobalStore()
 const antdTheme = {
   token: {
-    colorPrimary: 'var(--primary-color)',
+    colorPrimary: '#1F4C9C',
   },
 }
 

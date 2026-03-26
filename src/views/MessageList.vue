@@ -503,7 +503,7 @@ onMounted(() => {
   word-break: break-word;
 
   :deep(a) {
-    color: #1890ff;
+    color: var(--primary-color);
 
     &:hover {
       text-decoration: underline;
@@ -525,7 +525,7 @@ onMounted(() => {
   }
 
   a {
-    color: #1890ff;
+    color: var(--primary-color);
   }
 
   .link-like {
@@ -554,7 +554,7 @@ onMounted(() => {
   vertical-align: middle;
 
   &.unread {
-    background: #1890ff;
+    background: var(--primary-color);
   }
   &.read {
     background: #d9d9d9;
