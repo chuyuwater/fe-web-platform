@@ -519,7 +519,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
         .title-underline {
           width: 64px;
           height: 4px;
-          background-color: #0080ff;
+          background-color: var(--primary-color);
         }
       }
 
@@ -702,7 +702,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             transition: border-color 0.3s;
 
             &:hover {
-              border-color: #0080ff;
+              border-color: var(--primary-color);
             }
 
             :deep(.ant-spin-container) {
@@ -758,7 +758,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             font-family: 'Microsoft YaHei', sans-serif;
             font-size: 14px;
             line-height: 22px;
-            color: #0080ff;
+            color: var(--primary-color);
             text-decoration: none;
 
             &:hover {

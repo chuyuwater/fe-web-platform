@@ -1,4 +1,9 @@
 /* 全局重置 */
+:root {
+  --primary-color: #1f4c9c;
+  --primary-color-rgb: 31 76 156;
+}
+
 *,
 *::before,
 *::after {
