@@ -15,6 +15,7 @@ import {
 import { Badge, Col, Input, message, Modal, Progress, Row, Spin, Table, Tabs, Tree } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import defaultMenuIcon from '@/assets/svg/default-menu.svg'
 import jinNianXinKaiGongIcon from '@/assets/svg/中标未开工.svg'
 import totalProjectIcon from '@/assets/svg/作业票总数.svg'
 import baoZhiQiIcon from '@/assets/svg/保质期.svg'
@@ -153,8 +154,8 @@ const router = useRouter()
 function goTodoMore() {
   router.push({ path: '/todo-list', query: activeTodoTab.value ? { tab: activeTodoTab.value } : {} })
 }
-function goMessageMore() {
-  router.push('/message-list')
+function goMessageMore(msgType?: number) {
+  router.push({ path: '/message-list', query: msgType !== undefined ? { msgType } : {} })
 }
 
 async function openTodoDetail(item: TodoItem) {
@@ -972,7 +973,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
               <span class="box-title">告警中心
                 <span v-if="alarmCount > 0" class="main-tab-count">{{ alarmCount }}</span>
               </span>
-              <a class="more-link">更多 &gt;</a>
+              <a class="more-link" @click="goMessageMore(1)">更多 &gt;</a>
             </div>
             <Spin :spinning="alarmLoading">
               <div class="alarm-list">
@@ -1006,8 +1007,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
                   class="quick-item"
                   @click="openQuickEntry(entry)"
                 >
-                  <img v-if="isQuickIconUrl(entry.icon)" :src="entry.icon" class="quick-icon quick-icon-img" alt="">
-                  <component :is="getQuickIconComponent(entry.icon)" v-else class="quick-icon" />
+                  <img :src="isQuickIconUrl(entry.icon) ? entry.icon : defaultMenuIcon" class="quick-icon quick-icon-img" alt="">
                   <span>{{ entry.nameCn }}</span>
                 </div>
               </div>
@@ -1800,25 +1800,37 @@ function pieStyle(data: { percent: number, color: string }[]) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 12px 8px;
-  border: 1px solid #f0f0f0;
-  border-radius: 6px;
+  justify-content: flex-start;
+  padding: 2px;
   cursor: pointer;
-  font-size: 13px;
-  gap: 6px;
+  font-size: 14px;
+  gap: 10px;
   transition: all 0.2s;
-  &:hover { border-color: var(--primary-color); color: var(--primary-color); }
+  &:hover {
+    color: var(--primary-color);
+    transform: translateY(-2px);
+  }
   span {
     text-align: center;
-    word-break: break-all;
+    font-weight: 500;
+    color: #1f1f1f;
+    word-break: break-word;
   }
 }
-.quick-icon { font-size: 22px; color: var(--primary-color); }
+.quick-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
+  box-shadow: 0 4px 12px rgba(24, 90, 188, 0.08);
+  font-size: 40px;
+  color: var(--primary-color);
+}
 .quick-icon-img {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
+  width: 54px;
+  height: 54px;
+  box-sizing: border-box;
 }
 .quick-empty {
   display: flex;
@@ -2329,7 +2341,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
   display: inline-flex;
   align-items: stretch;
   border: 1px solid #d8e0eb;
-  border-radius: 14px;
+  border-radius: 4px;
   background: #fff;
   box-shadow: 0 2px 8px rgba(31, 92, 179, 0.08);
 }
