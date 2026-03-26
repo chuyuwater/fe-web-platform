@@ -969,7 +969,9 @@ function pieStyle(data: { percent: number, color: string }[]) {
         <Col :xs="24" :md="12" :xl="6" class="grid-col row-height-340">
           <div class="box box-alarm">
             <div class="box-head">
-              <span class="box-title">告警中心 {{ alarmCount }}</span>
+              <span class="box-title">告警中心
+                <span v-if="alarmCount > 0" class="main-tab-count">{{ alarmCount }}</span>
+              </span>
               <a class="more-link">更多 &gt;</a>
             </div>
             <Spin :spinning="alarmLoading">
