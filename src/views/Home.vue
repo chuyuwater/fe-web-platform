@@ -284,6 +284,11 @@ interface SelectedQuickMenuItem {
   routeLink?: string
 }
 
+type QuickMenuCheckedKeys = Array<string | number> | {
+  checked?: Array<string | number>
+  halfChecked?: Array<string | number>
+}
+
 const MAX_QUICK_MENU_COUNT = 9
 const selectedQuickMenus = ref<SelectedQuickMenuItem[]>([])
 const draggingQuickMenuKey = ref('')
@@ -436,8 +441,8 @@ async function handleGrantedAppClick(app: AppCardDTO) {
   await fetchGrantedAppMenuTree(app.appId)
 }
 
-function handleQuickMenuCheck(checkedKeys: string[] | { checked?: string[] }) {
-  const keys = Array.isArray(checkedKeys) ? checkedKeys : (checkedKeys?.checked ?? [])
+function handleQuickMenuCheck(checkedKeys: QuickMenuCheckedKeys) {
+  const keys = Array.isArray(checkedKeys) ? checkedKeys : (checkedKeys.checked ?? [])
   const nextMenus = keys
     .map(key => currentQuickMenuLeafMap.value.get(String(key)))
     .filter(Boolean) as SelectedQuickMenuItem[]
@@ -483,6 +488,8 @@ function handleSelectedQuickMenuDrop(item: SelectedQuickMenuItem) {
 
   const next = [...selectedQuickMenus.value]
   const [moved] = next.splice(sourceIndex, 1)
+  if (!moved)
+    return
   next.splice(targetIndex, 0, moved)
   selectedQuickMenus.value = next
 }
@@ -513,8 +520,9 @@ async function openQuickSettingModal() {
     const apps = (await listGrantedApps()).filter(app => app.forbidden !== 1)
     grantedApps.value = apps
     selectedQuickMenus.value = buildSelectedQuickMenusFromEntries()
-    if (apps.length)
-      await handleGrantedAppClick(apps[0])
+    const firstApp = apps[0]
+    if (firstApp)
+      await handleGrantedAppClick(firstApp)
   }
   finally {
     grantedAppsLoading.value = false
