@@ -17,6 +17,7 @@
     "build:test": "vue-tsc -b && vite build --mode test",
     "build:pre": "vue-tsc -b && vite build --mode pre",
     "build:prod": "vue-tsc -b && vite build --mode prod",
+    "build:master": "vue-tsc -b && vite build --mode prod",
     "preview": "vite preview",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
