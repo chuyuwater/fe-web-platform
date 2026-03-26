@@ -784,7 +784,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
   background: #fff;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  padding: 12px;
+  padding: 20px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -809,8 +809,9 @@ function pieStyle(data: { percent: number, color: string }[]) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  padding-bottom: 12px;
   flex-shrink: 0;
+  border-bottom: 2px solid #F3F5FA;
 }
 .box-title {
   font-weight: 600;
@@ -862,7 +863,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 }
 .main-tab-count {
   font-size: 12px;
-  color: inherit;
+  color: #FF802B;
 }
 .segment-tabs {
   display: flex;
