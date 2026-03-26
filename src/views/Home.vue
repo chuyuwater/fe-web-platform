@@ -655,28 +655,154 @@ const workOrderTypeList = computed(() => {
   }))
 })
 
-// ---------- SIM 卡 / 流量（假数据） ----------
-const simTab = ref('all')
-const simStats = ref([
-  { label: '已停机', value: '124处' },
-  { label: '超用量', value: '124' },
-  { label: '快到期', value: '124张' },
-  { label: '预注销', value: '124张' },
-])
-const simTotal = 124
-const simNew = 124
-const simDataUsage = '124 GB'
-const simActiveRate = '0.23%'
-const simPieTotal = 1899
-const simPieCarrier = '中国移动'
-const simPieData = [
-  { label: '未知', percent: 94.73, color: '#d9d9d9' },
-  { label: '已激活', percent: 2, color: '#52c41a' },
-  { label: '待激活', percent: 1.5, color: 'var(--primary-color)' },
-  { label: '已停机', percent: 1, color: '#ff4d4f' },
-  { label: '库存', percent: 0.5, color: '#faad14' },
-  { label: '可测试', percent: 0.27, color: '#13c2c2' },
+// ---------- 物联网卡（假数据） ----------
+type SimCarrierKey = 'all' | '移动' | '联通' | '电信'
+
+interface SimOverviewCard {
+  label: string
+  value: string | number
+  unit: string
+  valueColor: string
+}
+
+interface SimPieItem {
+  label: string
+  value: number
+  percent: number
+  color: string
+}
+
+interface SimPanelData {
+  alertBadge: number
+  pieCarrier: string
+  alertCards: SimOverviewCard[]
+  summaryCards: SimOverviewCard[]
+  pieData: SimPieItem[]
+}
+
+const simTab = ref<SimCarrierKey>('all')
+const simTabOptions: { label: string, value: SimCarrierKey }[] = [
+  { label: '全部', value: 'all' },
+  { label: '移动', value: '移动' },
+  { label: '联通', value: '联通' },
+  { label: '电信', value: '电信' },
 ]
+
+const simPanelMap: Record<SimCarrierKey, SimPanelData> = {
+  all: {
+    alertBadge: 12,
+    pieCarrier: '中国移动',
+    alertCards: [
+      { label: '已停机', value: 124, unit: '处', valueColor: '#ef5350' },
+      { label: '超用量', value: 124, unit: '张', valueColor: '#f59e0b' },
+      { label: '快到期', value: 124, unit: '张', valueColor: '#f6a623' },
+      { label: '预注销', value: 124, unit: '张', valueColor: '#f0b429' },
+    ],
+    summaryCards: [
+      { label: 'SIM卡总数', value: 124, unit: '张', valueColor: '#2f6bff' },
+      { label: 'SIM卡本月新增', value: 124, unit: '处', valueColor: '#2f6bff' },
+      { label: '本月数据用量', value: 124, unit: 'GB', valueColor: '#2f6bff' },
+      { label: 'SIM卡月活度', value: '0.23', unit: '%', valueColor: '#2f6bff' },
+    ],
+    pieData: [
+      { label: '库存', value: 0, percent: 0, color: '#49c3f1' },
+      { label: '可测试', value: 0, percent: 0, color: '#617dff' },
+      { label: '待激活', value: 0, percent: 0, color: '#ffc53d' },
+      { label: '已激活', value: 100, percent: 5.27, color: '#2bc792' },
+      { label: '已停机', value: 0, percent: 0, color: '#ff6b6b' },
+      { label: '预销户', value: 0, percent: 0, color: '#7cc8ff' },
+      { label: '已销户', value: 0, percent: 0, color: '#e9c46a' },
+      { label: '未知', value: 1799, percent: 94.73, color: '#8a8f9c' },
+    ],
+  },
+  移动: {
+    alertBadge: 12,
+    pieCarrier: '中国移动',
+    alertCards: [
+      { label: '已停机', value: 124, unit: '处', valueColor: '#ef5350' },
+      { label: '超用量', value: 124, unit: '张', valueColor: '#f59e0b' },
+      { label: '快到期', value: 124, unit: '张', valueColor: '#f6a623' },
+      { label: '预注销', value: 124, unit: '张', valueColor: '#f0b429' },
+    ],
+    summaryCards: [
+      { label: 'SIM卡总数', value: 124, unit: '张', valueColor: '#2f6bff' },
+      { label: 'SIM卡本月新增', value: 124, unit: '处', valueColor: '#2f6bff' },
+      { label: '本月数据用量', value: 124, unit: 'GB', valueColor: '#2f6bff' },
+      { label: 'SIM卡月活度', value: '0.23', unit: '%', valueColor: '#2f6bff' },
+    ],
+    pieData: [
+      { label: '库存', value: 0, percent: 0, color: '#49c3f1' },
+      { label: '可测试', value: 0, percent: 0, color: '#617dff' },
+      { label: '待激活', value: 0, percent: 0, color: '#ffc53d' },
+      { label: '已激活', value: 100, percent: 5.27, color: '#2bc792' },
+      { label: '已停机', value: 0, percent: 0, color: '#ff6b6b' },
+      { label: '预销户', value: 0, percent: 0, color: '#7cc8ff' },
+      { label: '已销户', value: 0, percent: 0, color: '#e9c46a' },
+      { label: '未知', value: 1799, percent: 94.73, color: '#8a8f9c' },
+    ],
+  },
+  联通: {
+    alertBadge: 4,
+    pieCarrier: '中国联通',
+    alertCards: [
+      { label: '已停机', value: 36, unit: '处', valueColor: '#ef5350' },
+      { label: '超用量', value: 22, unit: '张', valueColor: '#f59e0b' },
+      { label: '快到期', value: 18, unit: '张', valueColor: '#f6a623' },
+      { label: '预注销', value: 9, unit: '张', valueColor: '#f0b429' },
+    ],
+    summaryCards: [
+      { label: 'SIM卡总数', value: 728, unit: '张', valueColor: '#2f6bff' },
+      { label: 'SIM卡本月新增', value: 28, unit: '处', valueColor: '#2f6bff' },
+      { label: '本月数据用量', value: 89, unit: 'GB', valueColor: '#2f6bff' },
+      { label: 'SIM卡月活度', value: '0.41', unit: '%', valueColor: '#2f6bff' },
+    ],
+    pieData: [
+      { label: '库存', value: 12, percent: 1.65, color: '#49c3f1' },
+      { label: '可测试', value: 8, percent: 1.1, color: '#617dff' },
+      { label: '待激活', value: 16, percent: 2.2, color: '#ffc53d' },
+      { label: '已激活', value: 126, percent: 17.31, color: '#2bc792' },
+      { label: '已停机', value: 36, percent: 4.95, color: '#ff6b6b' },
+      { label: '预销户', value: 6, percent: 0.82, color: '#7cc8ff' },
+      { label: '已销户', value: 4, percent: 0.55, color: '#e9c46a' },
+      { label: '未知', value: 520, percent: 71.42, color: '#8a8f9c' },
+    ],
+  },
+  电信: {
+    alertBadge: 3,
+    pieCarrier: '中国电信',
+    alertCards: [
+      { label: '已停机', value: 14, unit: '处', valueColor: '#ef5350' },
+      { label: '超用量', value: 11, unit: '张', valueColor: '#f59e0b' },
+      { label: '快到期', value: 7, unit: '张', valueColor: '#f6a623' },
+      { label: '预注销', value: 5, unit: '张', valueColor: '#f0b429' },
+    ],
+    summaryCards: [
+      { label: 'SIM卡总数', value: 542, unit: '张', valueColor: '#2f6bff' },
+      { label: 'SIM卡本月新增', value: 16, unit: '处', valueColor: '#2f6bff' },
+      { label: '本月数据用量', value: 63, unit: 'GB', valueColor: '#2f6bff' },
+      { label: 'SIM卡月活度', value: '0.31', unit: '%', valueColor: '#2f6bff' },
+    ],
+    pieData: [
+      { label: '库存', value: 10, percent: 1.85, color: '#49c3f1' },
+      { label: '可测试', value: 5, percent: 0.92, color: '#617dff' },
+      { label: '待激活', value: 12, percent: 2.21, color: '#ffc53d' },
+      { label: '已激活', value: 109, percent: 20.11, color: '#2bc792' },
+      { label: '已停机', value: 14, percent: 2.58, color: '#ff6b6b' },
+      { label: '预销户', value: 4, percent: 0.74, color: '#7cc8ff' },
+      { label: '已销户', value: 3, percent: 0.55, color: '#e9c46a' },
+      { label: '未知', value: 385, percent: 71.03, color: '#8a8f9c' },
+    ],
+  },
+}
+
+const currentSimPanel = computed(() => simPanelMap[simTab.value] ?? simPanelMap.all)
+const simAlertBadge = computed(() => currentSimPanel.value.alertBadge)
+const simAlertCards = computed(() => currentSimPanel.value.alertCards)
+const simSummaryCards = computed(() => currentSimPanel.value.summaryCards)
+const simPieCarrier = computed(() => currentSimPanel.value.pieCarrier)
+const simPieData = computed(() => currentSimPanel.value.pieData)
+const simPieTotal = computed(() =>
+  currentSimPanel.value.pieData.reduce((total, item) => total + item.value, 0))
 
 // ---------- 设备状态（假数据） ----------
 const deviceTotal = 3224
@@ -1092,36 +1218,39 @@ function pieStyle(data: { percent: number, color: string }[]) {
         <Col :xs="24" :xl="12" class="grid-col row-height-280">
           <div class="box box-sim">
             <div class="box-head">
+              <span class="box-title">物联网卡</span>
               <div class="segment-tabs small">
-                <button v-for="t in ['全部', '移动', '联通', '电信']" :key="t" type="button" class="segment-tab" :class="{ active: simTab === (t === '全部' ? 'all' : t) }" @click="simTab = t === '全部' ? 'all' : t">
-                  {{ t }}
+                <button
+                  v-for="tab in simTabOptions"
+                  :key="tab.value"
+                  type="button"
+                  class="segment-tab"
+                  :class="{ active: simTab === tab.value }"
+                  @click="simTab = tab.value"
+                >
+                  <span>{{ tab.label }}</span>
+                  <span v-if="tab.value === 'all' && simAlertBadge" class="segment-tab-badge">{{ simAlertBadge }}</span>
                 </button>
               </div>
             </div>
             <div class="sim-layout">
               <div class="sim-main">
-                <div class="sim-cards">
-                  <div v-for="(s, i) in simStats" :key="i" class="sim-card">
-                    <span class="sim-card-value">{{ s.value }}</span>
-                    <span class="sim-card-label">{{ s.label }}</span>
+                <div class="sim-card-row">
+                  <div v-for="(card, i) in simAlertCards" :key="`alert-${i}`" class="sim-card sim-card-alert">
+                    <span class="sim-card-label">{{ card.label }}</span>
+                    <span class="sim-card-value" :style="{ color: card.valueColor }">
+                      <span class="sim-card-number">{{ card.value }}</span>
+                      <span class="sim-card-unit">{{ card.unit }}</span>
+                    </span>
                   </div>
                 </div>
-                <div class="sim-summary">
-                  <div class="sim-summary-item">
-                    <span class="sim-summary-label">SIM卡总数</span>
-                    <span class="sim-summary-value">{{ simTotal }}</span>
-                  </div>
-                  <div class="sim-summary-item">
-                    <span class="sim-summary-label">SIM卡本月新增</span>
-                    <span class="sim-summary-value">{{ simNew }}处</span>
-                  </div>
-                  <div class="sim-summary-item">
-                    <span class="sim-summary-label">本月数据用量</span>
-                    <span class="sim-summary-value">{{ simDataUsage }}</span>
-                  </div>
-                  <div class="sim-summary-item">
-                    <span class="sim-summary-label">SIM卡月活度</span>
-                    <span class="sim-summary-value">{{ simActiveRate }}</span>
+                <div class="sim-card-row">
+                  <div v-for="(card, i) in simSummaryCards" :key="`summary-${i}`" class="sim-card sim-card-summary">
+                    <span class="sim-card-label">{{ card.label }}</span>
+                    <span class="sim-card-value" :style="{ color: card.valueColor }">
+                      <span class="sim-card-number">{{ card.value }}</span>
+                      <span class="sim-card-unit">{{ card.unit }}</span>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1138,7 +1267,8 @@ function pieStyle(data: { percent: number, color: string }[]) {
                     <div v-for="(p, i) in simPieData" :key="i" class="legend-item">
                       <span class="dot" :style="{ background: p.color }" />
                       <span class="legend-name">{{ p.label }}</span>
-                      <span class="legend-percent">{{ p.percent }}%</span>
+                      <span class="legend-value">{{ p.value }}</span>
+                      <span class="legend-percent">{{ p.percent.toFixed(2) }}%</span>
                     </div>
                   </div>
                 </div>
@@ -2144,105 +2274,151 @@ function pieStyle(data: { percent: number, color: string }[]) {
 }
 
 .box-sim .box-head {
-  padding-bottom: 14px;
-  border-bottom-color: #eef3fb;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding-bottom: 10px;
+  border-bottom: 0;
+}
+
+.box-sim .box-head .box-title {
+  flex-shrink: 0;
 }
 
 .box-sim .segment-tabs.small {
-  gap: 8px;
+  gap: 0;
+  margin-left: auto;
+  flex-wrap: wrap;
 }
 
 .box-sim .segment-tabs.small .segment-tab {
-  padding: 5px 14px;
-  color: #7b8798;
-  border-radius: 999px;
-  background: #f5f7fb;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+  padding: 5px 16px;
+  color: #6f7a8c;
+  border: 1px solid #d9e4f2;
+  border-radius: 6px;
+  background: #fff;
+  margin-right: -1px;
 }
 
 .box-sim .segment-tabs.small .segment-tab.active {
-  color: #1677ff;
-  background: rgba(22, 119, 255, 0.12);
-  box-shadow: inset 0 0 0 1px rgba(22, 119, 255, 0.08);
+  z-index: 1;
+  color: #fff;
+  background: linear-gradient(180deg, #3c8dff 0%, #206df8 100%);
+  border-color: #206df8;
+}
+
+.box-sim .segment-tabs.small .segment-tab:first-child {
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+
+.box-sim .segment-tabs.small .segment-tab:last-child {
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+
+.segment-tab-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #ff4d4f;
+  color: #fff;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
 }
 
 .sim-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.9fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(220px, 0.88fr);
+  gap: 12px;
   flex: 1;
   min-height: 0;
-  margin-top: 14px;
+  margin-top: 6px;
 }
 
 .sim-main {
   display: flex;
   flex-direction: column;
+  gap: 10px;
   min-width: 0;
 }
 
-.sim-cards {
+.sim-card-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
 }
+
 .sim-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 12px;
-  background: linear-gradient(180deg, #f7faff 0%, #ffffff 100%);
-  border: 1px solid #eaf1fb;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 72px;
+  padding: 12px 8px;
   border-radius: 12px;
-  box-shadow: 0 6px 18px rgba(53, 92, 151, 0.06);
 }
+
+.sim-card-alert {
+  background: linear-gradient(180deg, #fff7f5 0%, #fffdf9 100%);
+  border: 1px solid #ffe8e1;
+}
+
+.sim-card-summary {
+  background: linear-gradient(180deg, #f5f9ff 0%, #fcfeff 100%);
+  border: 1px solid #e3efff;
+}
+
 .sim-card-value {
-  font-size: 22px;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
   line-height: 1;
   font-weight: 700;
-  color: #1f2533;
-  display: block;
 }
+
+.sim-card-number {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.sim-card-unit {
+  font-size: 14px;
+  line-height: 1.2;
+  margin-bottom: 2px;
+}
+
 .sim-card-label {
   font-size: 13px;
-  color: #6f7a8c;
-}
-.sim-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px 14px;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid #eef3fb;
-}
-.sim-summary-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.sim-summary-label {
-  font-size: 12px;
-  color: #8a96aa;
-}
-.sim-summary-value {
-  font-size: 13px;
-  font-weight: 600;
-  color: #1f2533;
+  color: #5d6780;
+  line-height: 1.2;
 }
 .sim-pie-panel {
   display: flex;
   min-width: 0;
   min-height: 0;
-  padding: 12px 14px;
-  border: 1px solid #eaf1fb;
+  padding: 10px 14px;
+  border: 1px dashed #cfe0f5;
   border-radius: 14px;
-  background: linear-gradient(180deg, #fbfdff 0%, #f4f8ff 100%);
+  background: linear-gradient(180deg, #fcfeff 0%, #f6faff 100%);
 }
 .sim-pie-wrap {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 18px;
+  justify-content: space-between;
+  gap: 12px;
   flex: 1;
   min-height: 0;
 }
@@ -2251,13 +2427,13 @@ function pieStyle(data: { percent: number, color: string }[]) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 126px;
-  height: 126px;
+  width: 112px;
+  height: 112px;
   flex-shrink: 0;
 }
 .sim-pie {
-  width: 126px;
-  height: 126px;
+  width: 112px;
+  height: 112px;
   flex-shrink: 0;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8);
 }
@@ -2267,35 +2443,45 @@ function pieStyle(data: { percent: number, color: string }[]) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 84px;
-  height: 84px;
+  width: 74px;
+  height: 74px;
   border-radius: 50%;
   background: #fff;
   box-shadow: inset 0 0 0 1px rgba(30, 94, 196, 0.08);
 }
 .sim-pie-total {
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1;
   font-weight: 700;
   color: #1f2533;
 }
 .sim-pie-carrier {
-  margin-top: 6px;
-  font-size: 12px;
+  margin-top: 4px;
+  font-size: 11px;
   color: #7f8aa0;
 }
 .sim-pie-legend {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
 }
 .sim-pie-legend .legend-item {
   gap: 8px;
+  font-size: 12px;
 }
 .sim-pie-legend .legend-name {
   flex: 1;
+}
+.sim-pie-legend .legend-value {
+  min-width: 20px;
+  color: #1f2533;
+  text-align: right;
+}
+.sim-pie-legend .legend-percent {
+  min-width: 50px;
+  text-align: right;
 }
 
 /* 设备状态 */
@@ -2446,14 +2632,10 @@ function pieStyle(data: { percent: number, color: string }[]) {
     grid-template-columns: 1fr;
   }
 
-  .sim-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 768px) {
-  .sim-cards,
-  .sim-summary {
+  .sim-card-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
