@@ -167,7 +167,7 @@ onMounted(() => {
     }
 
     a {
-      color: #1677ff;
+      color: var(--primary-color);
     }
 
     .link-like {

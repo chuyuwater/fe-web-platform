@@ -537,7 +537,7 @@ onMounted(() => {
 }
 
 .msg-title-link {
-  color: #1677ff;
+  color: var(--primary-color);
   cursor: pointer;
 }
 .msg-title-link:hover {

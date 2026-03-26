@@ -260,14 +260,14 @@ async function fetchQuickEntries() {
 
 // ---------- 项目状态（假数据） ----------
 const projectStats = ref([
-  { value: '400个', label: '今年新开工', color: '#1677ff', icon: CheckCircleOutlined },
+  { value: '400个', label: '今年新开工', color: 'var(--primary-color)', icon: CheckCircleOutlined },
   { value: '16个', label: '往年未完工', color: '#faad14', icon: ClockCircleOutlined },
   { value: '102个', label: '保质期', color: '#52c41a', icon: FileTextOutlined },
-  { value: '88个', label: '在建项目', color: '#1677ff', icon: EditOutlined },
+  { value: '88个', label: '在建项目', color: 'var(--primary-color)', icon: EditOutlined },
   { value: '256个', label: '已完工', color: '#52c41a', icon: CheckCircleOutlined },
   { value: '12个', label: '预警项目', color: '#ff7a45', icon: WarningOutlined },
   { value: '8个', label: '超期未完工', color: '#ff4d4f', icon: WarningOutlined },
-  { value: '334个', label: '总项目数', color: '#1677ff', icon: FolderOutlined },
+  { value: '334个', label: '总项目数', color: 'var(--primary-color)', icon: FolderOutlined },
   { value: '28个', label: '本月新开工', color: '#52c41a', icon: DollarOutlined },
 ])
 
@@ -357,7 +357,7 @@ const simPieCarrier = '中国移动'
 const simPieData = [
   { label: '未知', percent: 94.73, color: '#d9d9d9' },
   { label: '已激活', percent: 2, color: '#52c41a' },
-  { label: '待激活', percent: 1.5, color: '#1677ff' },
+  { label: '待激活', percent: 1.5, color: 'var(--primary-color)' },
   { label: '已停机', percent: 1, color: '#ff4d4f' },
   { label: '库存', percent: 0.5, color: '#faad14' },
   { label: '可测试', percent: 0.27, color: '#13c2c2' },
@@ -849,7 +849,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
   position: relative;
 
   &.active {
-    color: #1677ff;
+    color: var(--primary-color);
     font-weight: 600;
   }
   .segment-tabs:not(.small) &.active::after {
@@ -859,7 +859,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
     right: 14px;
     bottom: 0;
     height: 2px;
-    background: #1677ff;
+    background: var(--primary-color);
     border-radius: 1px;
   }
   .segment-count {
@@ -869,7 +869,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
   }
 }
 .more-link {
-  color: #1677ff;
+  color: var(--primary-color);
   cursor: pointer;
   font-size: 13px;
   flex-shrink: 0;
@@ -893,7 +893,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
   position: relative;
 
   &.active {
-    background: #1677ff;
+    background: var(--primary-color);
     color: #fff;
   }
   :deep(.sub-tab-badge .ant-badge-count) {
@@ -902,11 +902,11 @@ function pieStyle(data: { percent: number, color: string }[]) {
     min-width: 16px;
     height: 16px;
     background: rgba(255,255,255,0.9);
-    color: #1677ff;
+    color: var(--primary-color);
   }
   &.active :deep(.sub-tab-badge .ant-badge-count) {
     background: rgba(255,255,255,0.95);
-    color: #1677ff;
+    color: var(--primary-color);
   }
 }
 
@@ -923,7 +923,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 
 .todo-title-link,
 .action-link {
-  color: #1677ff;
+  color: var(--primary-color);
   cursor: pointer;
   &:hover { text-decoration: underline; }
 }
@@ -987,7 +987,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
   flex-shrink: 0;
   &.high { background: #ff4d4f; }
   &.medium { background: #ff7a45; }
-  &.low { background: #1677ff; }
+  &.low { background: var(--primary-color); }
 }
 .alarm-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .alarm-text { font-size: 13px; }
@@ -1021,9 +1021,9 @@ function pieStyle(data: { percent: number, color: string }[]) {
   font-size: 13px;
   gap: 6px;
   transition: all 0.2s;
-  &:hover { border-color: #1677ff; color: #1677ff; }
+  &:hover { border-color: var(--primary-color); color: var(--primary-color); }
 }
-.quick-icon { font-size: 22px; color: #1677ff; }
+.quick-icon { font-size: 22px; color: var(--primary-color); }
 .quick-icon-img {
   width: 22px;
   height: 22px;
@@ -1090,14 +1090,14 @@ function pieStyle(data: { percent: number, color: string }[]) {
   }
 }
 .card-icon { font-size: 28px; margin-top: 4px; flex-shrink: 0; }
-.workorder-card.blue .card-icon { color: #1677ff; }
+.workorder-card.blue .card-icon { color: var(--primary-color); }
 .workorder-card.green .card-icon { color: #52c41a; }
 .workorder-card.orange .card-icon { color: #fa8c16; }
 .card-content { display: flex; flex-direction: column; gap: 4px; }
 .card-value { font-size: 24px; font-weight: 700; }
 .card-desc { font-size: 12px; color: #666; }
 .card-trend { font-size: 12px; }
-.card-trend .up { color: #1677ff; margin-right: 8px; }
+.card-trend .up { color: var(--primary-color); margin-right: 8px; }
 .card-trend .down { color: #ff4d4f; }
 .pie-title { width: 100%; font-size: 13px; font-weight: 500; }
 .pie-chart {

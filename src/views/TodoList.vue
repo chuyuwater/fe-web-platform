@@ -393,10 +393,10 @@ onMounted(() => {
     padding: 8px 16px;
   }
   :deep(.ant-tabs-ink-bar) {
-    background: #1677ff;
+    background: var(--primary-color);
   }
   :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
-    color: #1677ff;
+    color: var(--primary-color);
   }
 }
 
@@ -413,7 +413,7 @@ onMounted(() => {
   }
 
   .todo-title-link {
-    color: #1677ff;
+    color: var(--primary-color);
     cursor: pointer;
 
     &:hover {

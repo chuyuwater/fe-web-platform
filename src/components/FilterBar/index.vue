@@ -143,8 +143,8 @@ export default defineComponent({
 
     .filter-bar-btn-primary {
       color: #fff;
-      background-color: #1677ff;
-      border-color: #1677ff;
+      background-color: var(--primary-color);
+      border-color: var(--primary-color);
 
       &:hover {
         background-color: #4096ff;
@@ -158,15 +158,15 @@ export default defineComponent({
       border-color: #d9d9d9;
 
       &:hover {
-        color: #1677ff;
-        border-color: #1677ff;
+        color: var(--primary-color);
+        border-color: var(--primary-color);
       }
     }
 
     .filter-bar-btn-link {
       height: auto;
       padding: 0;
-      color: #1677ff;
+      color: var(--primary-color);
       background: transparent;
       border: none;
 
