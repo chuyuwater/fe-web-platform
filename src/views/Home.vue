@@ -18,7 +18,7 @@ import {
   UserOutlined,
   WarningOutlined,
 } from '@ant-design/icons-vue'
-import { Badge, Progress, Spin, Table } from 'ant-design-vue'
+import { Badge, Progress, Spin, Table, Tabs } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
@@ -27,7 +27,7 @@ import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageList, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink } from '@/servers/todo'
 
-/** 待办中心 / 消息中心 顶层（Segmented 分段） */
+/** 待办中心 / 消息中心 顶层 Tab */
 const activeMainTab = ref<'todo' | 'message'>('todo')
 const mainSegmentOptions = [
   { value: 'todo' as const },
@@ -396,23 +396,20 @@ function pieStyle(data: { percent: number, color: string }[]) {
       <!-- 第一行：待办/消息 | 告警中心 | 快捷入口 -->
       <div class="box box-todo-msg">
         <div class="main-segmented-wrap">
-          <div class="segment-tabs">
-            <button
-              v-for="opt in mainSegmentOptions"
-              :key="opt.value"
-              type="button"
-              class="segment-tab"
-              :class="{ active: activeMainTab === opt.value }"
-              @click="activeMainTab = opt.value"
-            >
-              <FileTextOutlined v-if="opt.value === 'todo'" />
-              <BellOutlined v-else />
-              <span>{{ opt.value === 'todo' ? '待办中心' : '消息中心' }}</span>
-              <span v-if="(opt.value === 'todo' ? todoCount : messageCount) > 0" class="segment-count">
-                {{ opt.value === 'todo' ? todoCount : messageCount }}
-              </span>
-            </button>
-          </div>
+          <Tabs v-model:active-key="activeMainTab" class="main-tabs">
+            <Tabs.TabPane v-for="opt in mainSegmentOptions" :key="opt.value">
+              <template #tab>
+                <span class="main-tab-label">
+                  <FileTextOutlined v-if="opt.value === 'todo'" />
+                  <BellOutlined v-else />
+                  <span>{{ opt.value === 'todo' ? '待办中心' : '消息中心' }}</span>
+                  <span v-if="(opt.value === 'todo' ? todoCount : messageCount) > 0" class="main-tab-count">
+                    {{ opt.value === 'todo' ? todoCount : messageCount }}
+                  </span>
+                </span>
+              </template>
+            </Tabs.TabPane>
+          </Tabs>
           <a class="more-link" @click="activeMainTab === 'todo' ? goTodoMore() : goMessageMore()">更多 &gt;</a>
         </div>
         <div v-show="activeMainTab === 'todo'" class="todo-panel">
@@ -827,6 +824,45 @@ function pieStyle(data: { percent: number, color: string }[]) {
   justify-content: space-between;
   padding: 12px 12px 0;
   flex-shrink: 0;
+}
+.main-tabs {
+  flex: 1;
+  min-width: 0;
+
+  :deep(.ant-tabs-nav) {
+    margin: 0;
+  }
+
+  :deep(.ant-tabs-nav::before) {
+    border-bottom: none;
+  }
+
+  :deep(.ant-tabs-tab) {
+    padding: 6px 0 10px;
+    color: #666;
+  }
+
+  :deep(.ant-tabs-tab + .ant-tabs-tab) {
+    margin-left: 24px;
+  }
+
+  :deep(.ant-tabs-tab-active .main-tab-label) {
+    color: var(--primary-color);
+    font-weight: 600;
+  }
+
+  :deep(.ant-tabs-content-holder) {
+    display: none;
+  }
+}
+.main-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.main-tab-count {
+  font-size: 12px;
+  color: inherit;
 }
 .segment-tabs {
   display: flex;
