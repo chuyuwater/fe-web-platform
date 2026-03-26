@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ConfigProvider } from 'ant-design-vue'
 import { onBeforeMount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getUserInfo } from '@/servers/user'
@@ -8,6 +9,12 @@ import { getUserInfo as getLocalUserInfo, getToken, updateUserInfo } from './uti
 
 const route = useRoute()
 const globalStore = useGlobalStore()
+const antdTheme = {
+  token: {
+    colorPrimary: '#1F4C9C',
+  },
+}
+
 onBeforeMount(() => {
   globalStore.setToken(getToken())
   globalStore.setUserInfo(getLocalUserInfo())
@@ -31,7 +38,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <router-view />
+  <ConfigProvider :theme="antdTheme">
+    <router-view />
+  </ConfigProvider>
 </template>
 
 <style>

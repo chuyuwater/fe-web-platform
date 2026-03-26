@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import type { QuickLinkItem } from '@/servers/client'
 import type { ItsmMasterData, WorkOrderTypeRow } from '@/servers/itsm'
 import type { MsgItem } from '@/servers/message'
 import type { TodoItem, TodoListType } from '@/servers/todo'
 import {
+  AppstoreOutlined,
   BellOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -10,11 +12,17 @@ import {
   EditOutlined,
   FileTextOutlined,
   FolderOutlined,
+  HomeOutlined,
+  SettingOutlined,
+  TeamOutlined,
+  UserOutlined,
   WarningOutlined,
 } from '@ant-design/icons-vue'
 import { Badge, Progress, Spin, Table } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { getMicroRoutePrefix, joinPath } from '@/config/apps'
+import { CLIENT_TYPE_PC, listQuickLinks } from '@/servers/client'
 import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageList, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink } from '@/servers/todo'
@@ -126,6 +134,33 @@ async function openMessageDetail(item: MsgItem) {
   router.push(`/message-list/details/${item.id}`)
 }
 
+const quickIconComponents: Record<string, any> = {
+  home: HomeOutlined,
+  app: AppstoreOutlined,
+  setting: SettingOutlined,
+  team: TeamOutlined,
+  user: UserOutlined,
+}
+
+function isQuickIconUrl(icon: string | undefined): boolean {
+  if (!icon || typeof icon !== 'string')
+    return false
+  return icon.startsWith('http://') || icon.startsWith('https://') || icon.startsWith('/')
+}
+
+function getQuickIconComponent(icon: string | undefined) {
+  if (!icon || isQuickIconUrl(icon))
+    return FolderOutlined
+  return quickIconComponents[icon] ?? FolderOutlined
+}
+
+function openQuickEntry(entry: QuickLinkItem) {
+  const subPath = entry.customId || entry.routeLink
+  if (!entry.appId || !subPath)
+    return
+  router.push(joinPath(getMicroRoutePrefix(entry.appId), subPath))
+}
+
 function formatDateTime(val: string | undefined) {
   if (!val)
     return '-'
@@ -183,6 +218,7 @@ onMounted(() => {
   refreshTodoCounts()
   fetchTodoList()
   fetchItsmData()
+  fetchQuickEntries()
 })
 
 if (typeof document !== 'undefined') {
@@ -208,17 +244,19 @@ const alarmList = ref([
 ])
 const alarmCount = computed(() => alarmList.value.length)
 
-// ---------- 快捷入口（假数据，两行四列共 8 个） ----------
-const quickEntries = ref([
-  { label: '租户管理', icon: FolderOutlined },
-  { label: '用户管理', icon: FolderOutlined },
-  { label: '应用管理', icon: FolderOutlined },
-  { label: '权限配置', icon: FolderOutlined },
-  { label: '系统设置', icon: FolderOutlined },
-  { label: '日志审计', icon: FolderOutlined },
-  { label: '数据统计', icon: FolderOutlined },
-  { label: '消息配置', icon: FolderOutlined },
-])
+// ---------- 快捷入口 ----------
+const quickEntries = ref<QuickLinkItem[]>([])
+const quickLoading = ref(false)
+
+async function fetchQuickEntries() {
+  quickLoading.value = true
+  try {
+    quickEntries.value = await listQuickLinks(CLIENT_TYPE_PC)
+  }
+  finally {
+    quickLoading.value = false
+  }
+}
 
 // ---------- 项目状态（假数据） ----------
 const projectStats = ref([
@@ -479,12 +517,23 @@ function pieStyle(data: { percent: number, color: string }[]) {
           <span class="box-title">快捷入口</span>
           <a class="more-link">设置</a>
         </div>
-        <div class="quick-grid">
-          <div v-for="(entry, idx) in quickEntries" :key="idx" class="quick-item">
-            <component :is="entry.icon" class="quick-icon" />
-            <span>{{ entry.label }}</span>
+        <Spin :spinning="quickLoading">
+          <div v-if="quickEntries.length" class="quick-grid">
+            <div
+              v-for="entry in quickEntries"
+              :key="entry.id || entry.resId"
+              class="quick-item"
+              @click="openQuickEntry(entry)"
+            >
+              <img v-if="isQuickIconUrl(entry.icon)" :src="entry.icon" class="quick-icon quick-icon-img" alt="">
+              <component :is="getQuickIconComponent(entry.icon)" v-else class="quick-icon" />
+              <span>{{ entry.nameCn }}</span>
+            </div>
           </div>
-        </div>
+          <div v-else class="quick-empty">
+            暂无快捷入口
+          </div>
+        </Spin>
       </div>
 
       <!-- 第二行：项目状态 | 全部项目 -->
@@ -975,6 +1024,18 @@ function pieStyle(data: { percent: number, color: string }[]) {
   &:hover { border-color: #1677ff; color: #1677ff; }
 }
 .quick-icon { font-size: 22px; color: #1677ff; }
+.quick-icon-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.quick-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 112px;
+  color: #999;
+}
 
 /* 项目状态 */
 .project-stats-grid {

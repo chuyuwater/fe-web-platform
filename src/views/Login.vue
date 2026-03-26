@@ -10,9 +10,6 @@ import { getRememberAccount, removeRememberAccount, setRememberAccount, setUserI
 
 const router = useRouter()
 const globalStore = useGlobalStore()
-// 登录方式
-const loginType = ref<'account' | 'scan' | 'sms' | 'email'>('account')
-
 // 账号类型（账号/手机号/邮箱）
 const accountType = ref<'account' | 'phone' | 'email'>('account')
 
@@ -113,11 +110,6 @@ onMounted(() => {
     }
   }
 })
-
-// 处理登录方式切换
-function handleLoginTypeChange(type: 'account' | 'scan' | 'sms' | 'email') {
-  loginType.value = type
-}
 
 // 处理登录
 async function handleLogin() {
@@ -289,11 +281,11 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 <template>
   <div class="login-page">
     <!-- 背景图片 -->
-    <img class="login-bg">
+    <img src="https://portal.chuyuwater.cn:32001/digital/login-bg.png" class="login-bg">
 
     <!-- 左上角公司Logo -->
     <div class="company-logo">
-      <img src="/logo.png" alt="logo" class="logo-box">
+      <img src="/logo-badge.png" alt="logo" class="logo-box">
     </div>
 
     <!-- 右侧登录表单 -->
@@ -306,26 +298,24 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
               欢迎登录
             </h3>
             <h2 class="system-title">
-              楚禹数字平台
+              <img src="/login-banner.png" alt="楚禹数字平台" class="logo-box">
             </h2>
           </div>
-          <div class="title-underline" />
         </div>
 
         <!-- 登录方式切换 -->
-        <div class="login-type-tabs">
+        <!-- <div class="login-type-tabs">
           <div class="tab-item" :class="{ active: loginType === 'account' }" @click="handleLoginTypeChange('account')">
             账号登录
           </div>
-          <!-- <div
+          <div
             class="tab-item"
             :class="{ active: loginType === 'scan' }"
             @click="handleLoginTypeChange('scan')"
           >
             扫码登录
           </div>
-          -->
-        </div>
+        </div> -->
 
         <!-- 表单输入区域 -->
         <Form ref="formRef" :model="formData" :rules="rules" layout="vertical" class="login-form" @keydown.enter.prevent="handleLogin">
@@ -431,16 +421,15 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 
   .company-logo {
     position: absolute;
-    left: 48px;
+    right: 48px;
     top: 32px;
     display: flex;
     align-items: center;
     gap: 16px;
-    z-index: 1;
+    z-index: 2;
 
     .logo-box {
-      width: 120px;
-      height: 120px;
+      height: 50px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -470,20 +459,32 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
     width: 480px;
     height: 100vh;
     flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(10px);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 100%);
+    backdrop-filter: blur(12px) saturate(120%);
+    -webkit-backdrop-filter: blur(12px) saturate(120%);
     padding: 120px 48px 48px;
     z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
+    overflow: hidden;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.12) 100%);
+      pointer-events: none;
+    }
 
     .login-form-content {
+      position: relative;
       width: 100%;
       display: flex;
       flex-direction: column;
       gap: 40px;
       flex: 1;
+      z-index: 1;
 
       .title-section {
         display: flex;
@@ -770,19 +771,11 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
       .login-button {
         width: 100%;
         height: 40px;
-        background-color: #0080ff;
-        border-color: #0080ff;
         border-radius: 3px;
         font-family: 'Microsoft YaHei', sans-serif;
         font-size: 16px;
         line-height: 24px;
         font-weight: 400;
-        color: #fff;
-
-        &:hover {
-          background-color: #0066cc;
-          border-color: #0066cc;
-        }
       }
 
       .copyright {

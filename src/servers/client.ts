@@ -77,6 +77,18 @@ export interface UserOrgDTO {
   mainJob: number
 }
 
+/** 用户快捷入口 */
+export interface QuickLinkItem {
+  id: string
+  resId: string
+  appId?: string
+  nameCn: string
+  icon?: string
+  customId?: string
+  routeLink?: string
+  showOrder?: number
+}
+
 /** 获取当前用户的组织树（含主职和兼职） */
 export function getUserOrgTree(): Promise<TreeNode<UserOrgDTO>[]> {
   return request({
@@ -105,6 +117,20 @@ export function listApps(): Promise<AppCardDTO[]> {
 
 /** PC 端 clientType */
 export const CLIENT_TYPE_PC = 1
+
+/** 获取当前用户快捷入口 */
+export function listQuickLinks(clientType: number = CLIENT_TYPE_PC): Promise<QuickLinkItem[]> {
+  return request({
+    url: '/api/portal/v1/self/quick-link',
+    method: 'get',
+    params: { clientType },
+  })
+    .then((res: any) => (Array.isArray(res) ? res : res?.data ?? []))
+    .catch((err: any) => {
+      message.error(err?.message || err?.msg || '获取快捷入口失败')
+      return []
+    })
+}
 
 /** 资源类型：0-页面（菜单），1-按钮 */
 export const RES_TYPE_MENU = 0
