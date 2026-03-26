@@ -5,8 +5,6 @@ import type { MsgItem } from '@/servers/message'
 import type { TodoItem, TodoListType } from '@/servers/todo'
 import {
   AppstoreOutlined,
-  BellOutlined,
-  FileTextOutlined,
   FolderOutlined,
   HolderOutlined,
   HomeOutlined,
@@ -62,11 +60,23 @@ const todoLoading = ref(false)
 const messageList = ref<MsgItem[]>([])
 const messageTotal = ref(0)
 const messageLoading = ref(false)
+interface AlarmDisplayItem {
+  id: string
+  level: 'high' | 'medium' | 'low'
+  text: string
+  time: string
+  read: boolean
+  raw: MsgItem
+}
+const alarmList = ref<AlarmDisplayItem[]>([])
+const alarmTotal = ref(0)
+const alarmLoading = ref(false)
 
 const todoCount = computed(() =>
   (todoCountByTab.value.myTodo + todoCountByTab.value.initiate_by_me
     + todoCountByTab.value.my_done + todoCountByTab.value.sendToMe))
 const messageCount = computed(() => messageTotal.value)
+const alarmCount = computed(() => alarmTotal.value)
 
 async function fetchTodoList() {
   todoLoading.value = true
@@ -108,6 +118,34 @@ async function fetchMessageList() {
   }
   finally {
     messageLoading.value = false
+  }
+}
+
+/** 告警中心：读取收件箱中的告警消息（msgType=1），最多展示 5 条 */
+async function fetchAlarmList() {
+  alarmLoading.value = true
+  try {
+    const res = await getMessageList({
+      page: 1,
+      size: 5,
+      msgType: 1,
+    })
+    alarmList.value = (res.list ?? []).map((item, index) => ({
+      id: item.id ?? `${item.sendTime ?? 'alarm'}-${index}`,
+      level: item.viewStatus === 0 ? 'high' : 'low',
+      text: item.msgTitle || item.msgContent || '-',
+      time: formatDateFull(item.sendTime),
+      read: item.viewStatus === 1,
+      raw: item,
+    }))
+    alarmTotal.value = res.total ?? 0
+  }
+  catch {
+    alarmList.value = []
+    alarmTotal.value = 0
+  }
+  finally {
+    alarmLoading.value = false
   }
 }
 
@@ -224,6 +262,7 @@ async function refreshTodoCounts() {
 onMounted(() => {
   refreshTodoCounts()
   fetchTodoList()
+  fetchAlarmList()
   fetchItsmData()
   fetchQuickEntries()
 })
@@ -238,18 +277,11 @@ if (typeof document !== 'undefined') {
       else if (activeMainTab.value === 'message') {
         fetchMessageList()
       }
+      fetchAlarmList()
       fetchItsmData()
     }
   })
 }
-
-// ---------- 告警中心（假数据） ----------
-const alarmList = ref([
-  { id: '1', level: 'high', text: '这是一个预警消息需要人员去处理', time: '2024-05-07 18:00:01', read: false },
-  { id: '2', level: 'medium', text: '设备离线告警，请及时处理', time: '2024-05-07 17:30:22', read: true },
-  { id: '3', level: 'low', text: '流量即将用尽提醒', time: '2024-05-07 16:00:00', read: false },
-])
-const alarmCount = computed(() => alarmList.value.length)
 
 // ---------- 快捷入口 ----------
 const quickEntries = ref<QuickLinkItem[]>([])
@@ -843,8 +875,6 @@ function pieStyle(data: { percent: number, color: string }[]) {
                 <Tabs.TabPane v-for="opt in mainSegmentOptions" :key="opt.value">
                   <template #tab>
                     <span class="main-tab-label">
-                      <FileTextOutlined v-if="opt.value === 'todo'" />
-                      <BellOutlined v-else />
                       <span>{{ opt.value === 'todo' ? '待办中心' : '消息中心' }}</span>
                       <span v-if="(opt.value === 'todo' ? todoCount : messageCount) > 0" class="main-tab-count">
                         {{ opt.value === 'todo' ? todoCount : messageCount }}
@@ -942,16 +972,21 @@ function pieStyle(data: { percent: number, color: string }[]) {
               <span class="box-title">告警中心 {{ alarmCount }}</span>
               <a class="more-link">更多 &gt;</a>
             </div>
-            <div class="alarm-list">
-              <div v-for="a in alarmList" :key="a.id" class="alarm-item">
-                <span class="alarm-bar" :class="a.level" />
-                <div class="alarm-body">
-                  <span class="alarm-text">{{ a.text }}</span>
-                  <span class="alarm-time">{{ a.time }}</span>
+            <Spin :spinning="alarmLoading">
+              <div class="alarm-list">
+                <div v-for="a in alarmList" :key="a.id" class="alarm-item" @click="openMessageDetail(a.raw)">
+                  <span class="alarm-bar" :class="a.level" />
+                  <div class="alarm-body">
+                    <span class="alarm-text">{{ a.text }}</span>
+                    <span class="alarm-time">{{ a.time }}</span>
+                  </div>
+                  <span class="alarm-tag" :class="a.read ? 'read' : 'unread'">{{ a.read ? '已读' : '未读' }}</span>
                 </div>
-                <span class="alarm-tag" :class="a.read ? 'read' : 'unread'">{{ a.read ? '已读' : '未读' }}</span>
+                <div v-if="!alarmLoading && alarmList.length === 0" class="message-empty">
+                  暂无告警
+                </div>
               </div>
-            </div>
+            </Spin>
           </div>
         </Col>
 
@@ -1725,6 +1760,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
   padding: 8px 0;
   border-bottom: 1px solid #f0f0f0;
   gap: 8px;
+  cursor: pointer;
   &:last-child { border-bottom: none; }
 }
 .alarm-bar {
