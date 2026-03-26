@@ -840,7 +840,7 @@ const simPieTotal = computed(() =>
 // ---------- 设备状态（假数据） ----------
 const deviceTotal = 3224
 const devicePieData = [
-  { label: '在线设备', value: 544, percent: 36, color: '#52c41a' },
+  { label: '在线设备', value: 544, percent: 36, color: '#3bd4a4' },
   { label: '故障设备', value: 44, percent: 20, color: '#ff4d4f' },
   { label: '离线设备', value: 45, percent: 16, color: '#8c8c8c' },
 ]
