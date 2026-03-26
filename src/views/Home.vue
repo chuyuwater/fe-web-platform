@@ -2325,7 +2325,13 @@ function pieStyle(data: { percent: number, color: string }[]) {
 .box-sim .segment-tabs.small {
   gap: 0;
   margin-left: auto;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid #d8e0eb;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(31, 92, 179, 0.08);
 }
 
 .box-sim .segment-tabs.small .segment-tab {
@@ -2333,45 +2339,53 @@ function pieStyle(data: { percent: number, color: string }[]) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 74px;
-  padding: 5px 16px;
-  color: #6f7a8c;
-  border: 1px solid #d9e4f2;
-  border-radius: 6px;
+  min-width: 96px;
+  height: 42px;
+  padding: 0 24px;
+  color: #7f8896;
+  border: 0;
+  border-right: 1px solid #e5ebf3;
   background: #fff;
-  margin-right: -1px;
+  border-radius: 0;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: all 0.2s ease;
 }
 
 .box-sim .segment-tabs.small .segment-tab.active {
   z-index: 1;
   color: #fff;
   background: linear-gradient(180deg, #3c8dff 0%, #206df8 100%);
-  border-color: #206df8;
+  font-weight: 600;
+  border-right-color: transparent;
+  box-shadow: inset 0 0 0 1px #206df8;
 }
 
 .box-sim .segment-tabs.small .segment-tab:first-child {
-  border-top-left-radius: 8px;
-  border-bottom-left-radius: 8px;
+  border-top-left-radius: 13px;
+  border-bottom-left-radius: 13px;
 }
 
 .box-sim .segment-tabs.small .segment-tab:last-child {
-  border-top-right-radius: 8px;
-  border-bottom-right-radius: 8px;
+  border-top-right-radius: 13px;
+  border-bottom-right-radius: 13px;
+  border-right: 0;
 }
 
 .segment-tab-badge {
   position: absolute;
-  top: -7px;
-  right: -7px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
+  top: -8px;
+  right: 12px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
   border: 2px solid #fff;
   border-radius: 999px;
   background: #ff4d4f;
   color: #fff;
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 18px;
   text-align: center;
 }
 
