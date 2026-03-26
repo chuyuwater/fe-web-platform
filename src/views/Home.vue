@@ -6,10 +6,6 @@ import type { TodoItem, TodoListType } from '@/servers/todo'
 import {
   AppstoreOutlined,
   BellOutlined,
-  CheckCircleOutlined,
-  ClockCircleOutlined,
-  DollarOutlined,
-  EditOutlined,
   FileTextOutlined,
   FolderOutlined,
   HolderOutlined,
@@ -17,11 +13,21 @@ import {
   SettingOutlined,
   TeamOutlined,
   UserOutlined,
-  WarningOutlined,
 } from '@ant-design/icons-vue'
 import { Badge, Col, Input, message, Modal, Progress, Row, Spin, Table, Tabs, Tree } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import jinNianXinKaiGongIcon from '@/assets/svg/中标未开工.svg'
+import totalProjectIcon from '@/assets/svg/作业票总数.svg'
+import baoZhiQiIcon from '@/assets/svg/保质期.svg'
+import alertWorkOrderIcon from '@/assets/svg/告警转工单总数.svg'
+import wanGongIcon from '@/assets/svg/完工.svg'
+import completedWorkOrderIcon from '@/assets/svg/完成工单总数.svg'
+import workOrderTotalIcon from '@/assets/svg/工单总数.svg'
+import yanQiIcon from '@/assets/svg/延期.svg'
+import wangNianProjectIcon from '@/assets/svg/往年总数.svg'
+import junGongYanShouIcon from '@/assets/svg/竣工验收.svg'
+import yuQiProjectIcon from '@/assets/svg/逾期项目.svg'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import { CLIENT_TYPE_PC, getResFromNode, listAppMenuTree, listGrantedApps, listQuickLinks, overwriteQuickLinks } from '@/servers/client'
 import { getItsmMasterData } from '@/servers/itsm'
@@ -558,15 +564,15 @@ async function saveQuickSetting() {
 
 // ---------- 项目状态（假数据） ----------
 const projectStats = ref([
-  { value: '400个', label: '今年新开工', color: 'var(--primary-color)', icon: CheckCircleOutlined },
-  { value: '16个', label: '往年未完工', color: '#faad14', icon: ClockCircleOutlined },
-  { value: '102个', label: '保质期', color: '#52c41a', icon: FileTextOutlined },
-  { value: '88个', label: '在建项目', color: 'var(--primary-color)', icon: EditOutlined },
-  { value: '256个', label: '已完工', color: '#52c41a', icon: CheckCircleOutlined },
-  { value: '12个', label: '预警项目', color: '#ff7a45', icon: WarningOutlined },
-  { value: '8个', label: '超期未完工', color: '#ff4d4f', icon: WarningOutlined },
-  { value: '334个', label: '总项目数', color: 'var(--primary-color)', icon: FolderOutlined },
-  { value: '28个', label: '本月新开工', color: '#52c41a', icon: DollarOutlined },
+  { value: '400个', label: '今年新开工', icon: jinNianXinKaiGongIcon },
+  { value: '16个', label: '往年未完工', icon: wangNianProjectIcon },
+  { value: '102个', label: '保质期', icon: baoZhiQiIcon },
+  { value: '88个', label: '在建项目', icon: junGongYanShouIcon },
+  { value: '256个', label: '已完工', icon: wanGongIcon },
+  { value: '12个', label: '预警项目', icon: yanQiIcon },
+  { value: '8个', label: '超期未完工', icon: yuQiProjectIcon },
+  { value: '334个', label: '总项目数', icon: totalProjectIcon },
+  { value: '28个', label: '本月新开工', icon: jinNianXinKaiGongIcon },
 ])
 
 // ---------- 全部项目 / 重点项目（假数据） ----------
@@ -607,6 +613,10 @@ async function fetchItsmData() {
 /** 工单概览 4 项：本月工单总数、本月工单完成数量、本月工单按时完成率、本月告警转工单数 */
 const workOrderSummaries = computed(() => itsmData.value?.workOrderSummaries ?? [])
 
+function isWorkOrderTrendUp(value: string | null | undefined) {
+  return !!value && /▲|上升|↑/.test(value)
+}
+
 /** 饼图数据（接口为 name，统一为 label 供 pieStyle/图例使用） */
 const workOrderPieData = computed(() =>
   (itsmData.value?.workOrderStatusData ?? []).map(d => ({
@@ -619,6 +629,13 @@ const workOrderPieData = computed(() =>
 /** 饼图中心显示的工单总数（状态分布之和） */
 const workOrderPieTotal = computed(() =>
   workOrderPieData.value.reduce((s, d) => s + d.value, 0))
+
+function formatPiePercent(value: number | string | undefined) {
+  const num = Number(value)
+  if (!Number.isFinite(num))
+    return value ?? '0'
+  return Number.isInteger(num) ? String(num) : num.toFixed(1).replace(/\.0$/, '')
+}
 
 /** 工单类型分布表格数据（字段对齐表格列） */
 const workOrderTypeList = computed(() => {
@@ -848,9 +865,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
             </div>
             <div class="project-stats-grid">
               <div v-for="(s, i) in projectStats" :key="i" class="project-stat-card">
-                <span class="stat-icon" :style="{ color: s.color }">
-                  <component :is="s.icon" />
-                </span>
+                <img :src="s.icon" :alt="s.label" class="stat-icon stat-icon-img">
                 <div class="stat-content">
                   <span class="stat-value">{{ s.value }}</span>
                   <span class="stat-label">{{ s.label }}</span>
@@ -906,9 +921,9 @@ function pieStyle(data: { percent: number, color: string }[]) {
         </Col>
       </Row>
 
-      <Row :gutter="[16, 16]" class="dashboard-row">
+      <Row :gutter="[16, 16]" class="dashboard-row workorder-layout-row">
         <!-- 第三行：运维工单 | 工单类型分布 -->
-        <Col :xs="24" :xl="12" class="grid-col row-height-300">
+        <Col :xs="24" :xl="10" class="grid-col row-height-300">
           <div class="box box-workorder">
             <div class="box-head">
               <span class="box-title">运维工单</span>
@@ -919,56 +934,123 @@ function pieStyle(data: { percent: number, color: string }[]) {
                 <div class="workorder-cards-four">
                   <!-- 本月工单总数 -->
                   <div v-if="workOrderSummaries[0]" class="workorder-card blue">
-                    <FolderOutlined class="card-icon" />
-                    <div class="card-content">
-                      <span class="card-value">{{ workOrderSummaries[0].value }}</span>
-                      <span class="card-desc">{{ workOrderSummaries[0].subText ?? `工单总数: ${workOrderSummaries[0].value}` }}</span>
-                      <span v-if="workOrderSummaries[0].vsLastMonth || workOrderSummaries[0].vsLastYear" class="card-trend">
-                        <span v-if="workOrderSummaries[0].vsLastMonth" :class="String(workOrderSummaries[0].vsLastMonth).includes('▲') ? 'up' : 'down'">比上个月 {{ workOrderSummaries[0].vsLastMonth }}</span>
-                        <span v-if="workOrderSummaries[0].vsLastYear" :class="String(workOrderSummaries[0].vsLastYear).includes('▲') ? 'up' : 'down'">较去年同期 {{ workOrderSummaries[0].vsLastYear }}</span>
+                    <img :src="workOrderTotalIcon" alt="" class="card-watermark">
+                    <div class="card-title">
+                      本月工单总数
+                    </div>
+                    <div class="card-main">
+                      <img :src="workOrderTotalIcon" alt="本月工单总数" class="card-icon-img">
+                      <div class="card-content">
+                        <span class="card-value">{{ workOrderSummaries[0].value }}</span>
+                        <span class="card-desc">{{ workOrderSummaries[0].subText ?? `工单总数：${workOrderSummaries[0].value}` }}</span>
+                      </div>
+                    </div>
+                    <div v-if="workOrderSummaries[0].vsLastMonth || workOrderSummaries[0].vsLastYear" class="card-trend">
+                      <span v-if="workOrderSummaries[0].vsLastMonth" class="trend-item">
+                        比上个月
+                        <span class="trend-value" :class="isWorkOrderTrendUp(workOrderSummaries[0].vsLastMonth) ? 'up' : 'down'">
+                          {{ workOrderSummaries[0].vsLastMonth }}
+                        </span>
+                      </span>
+                      <span v-if="workOrderSummaries[0].vsLastYear" class="trend-item">
+                        较去年同期
+                        <span class="trend-value" :class="isWorkOrderTrendUp(workOrderSummaries[0].vsLastYear) ? 'up' : 'down'">
+                          {{ workOrderSummaries[0].vsLastYear }}
+                        </span>
                       </span>
                     </div>
                   </div>
                   <!-- 本月工单完成数量 -->
                   <div v-if="workOrderSummaries[1]" class="workorder-card green">
-                    <CheckCircleOutlined class="card-icon" />
-                    <div class="card-content">
-                      <span class="card-value">{{ workOrderSummaries[1].value }}</span>
-                      <span class="card-desc">{{ workOrderSummaries[1].subText ?? '完成工单总数' }}</span>
-                      <span v-if="workOrderSummaries[1].vsLastMonth" class="card-trend">
-                        <span :class="String(workOrderSummaries[1].vsLastMonth).includes('▲') ? 'up' : 'down'">{{ workOrderSummaries[1].vsLastMonth }}</span>
+                    <img :src="completedWorkOrderIcon" alt="" class="card-watermark">
+                    <div class="card-title">
+                      本月工单完成数量
+                    </div>
+                    <div class="card-main">
+                      <img :src="completedWorkOrderIcon" alt="本月工单完成数量" class="card-icon-img">
+                      <div class="card-content">
+                        <span class="card-value">{{ workOrderSummaries[1].value }}</span>
+                        <span class="card-desc">{{ workOrderSummaries[1].subText ?? `完成工单总数：${workOrderSummaries[1].value}` }}</span>
+                      </div>
+                    </div>
+                    <div v-if="workOrderSummaries[1].vsLastMonth" class="card-trend">
+                      <span class="trend-item">
+                        较上月
+                        <span class="trend-value" :class="isWorkOrderTrendUp(workOrderSummaries[1].vsLastMonth) ? 'up' : 'down'">
+                          {{ workOrderSummaries[1].vsLastMonth }}
+                        </span>
                       </span>
                     </div>
                   </div>
                   <!-- 本月工单按时完成率 -->
                   <div v-if="workOrderSummaries[2]" class="workorder-card blue">
-                    <ClockCircleOutlined class="card-icon" />
-                    <div class="card-content">
-                      <span class="card-value">{{ workOrderSummaries[2].value }}</span>
-                      <span class="card-desc">{{ workOrderSummaries[2].vsLastMonth ? `较上月 ${workOrderSummaries[2].vsLastMonth}` : '本月工单按时完成率' }}</span>
+                    <img :src="wanGongIcon" alt="" class="card-watermark">
+                    <div class="card-title">
+                      本月工单按时完成率
+                    </div>
+                    <div class="card-main">
+                      <img :src="wanGongIcon" alt="本月工单按时完成率" class="card-icon-img">
+                      <div class="card-content">
+                        <span class="card-value">{{ workOrderSummaries[2].value }}</span>
+                        <span v-if="workOrderSummaries[2].subText" class="card-desc">{{ workOrderSummaries[2].subText }}</span>
+                      </div>
+                    </div>
+                    <div v-if="workOrderSummaries[2].vsLastMonth || workOrderSummaries[2].vsLastYear" class="card-trend">
+                      <span v-if="workOrderSummaries[2].vsLastMonth" class="trend-item">
+                        较上月
+                        <span class="trend-value" :class="isWorkOrderTrendUp(workOrderSummaries[2].vsLastMonth) ? 'up' : 'down'">
+                          {{ workOrderSummaries[2].vsLastMonth }}
+                        </span>
+                      </span>
+                      <span v-if="workOrderSummaries[2].vsLastYear" class="trend-item">
+                        较去年同期
+                        <span class="trend-value" :class="isWorkOrderTrendUp(workOrderSummaries[2].vsLastYear) ? 'up' : 'down'">
+                          {{ workOrderSummaries[2].vsLastYear }}
+                        </span>
+                      </span>
                     </div>
                   </div>
                   <!-- 本月告警转工单数 -->
                   <div v-if="workOrderSummaries[3]" class="workorder-card orange">
-                    <WarningOutlined class="card-icon" />
-                    <div class="card-content">
-                      <span class="card-value">{{ workOrderSummaries[3].value }}</span>
-                      <span class="card-desc">{{ workOrderSummaries[3].subText ?? '转工单告警占比' }}</span>
+                    <img :src="alertWorkOrderIcon" alt="" class="card-watermark">
+                    <div class="card-title">
+                      本月告警转工单数
+                    </div>
+                    <div class="card-main">
+                      <img :src="alertWorkOrderIcon" alt="本月告警转工单数" class="card-icon-img">
+                      <div class="card-content">
+                        <span class="card-value">{{ workOrderSummaries[3].value }}</span>
+                        <span class="card-desc">{{ workOrderSummaries[3].subText ?? `转工单告警占比：${workOrderSummaries[3].value}` }}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
                 <!-- 右侧：工单状态分布饼图 -->
                 <div class="workorder-card pie-wrap">
                   <div class="pie-title">
-                    {{ workOrderPieTotal }} 工单总数
+                    <span class="pie-title-bar" />
+                    <span>工单状态分布</span>
                   </div>
-                  <div class="pie-chart" :style="pieStyle(workOrderPieData)">
-                    <!-- 饼图用 conic-gradient 模拟 -->
-                  </div>
-                  <div class="pie-legend">
-                    <div v-for="(p, i) in workOrderPieData" :key="i" class="legend-item">
-                      <span class="dot" :style="{ background: p.color }" />
-                      <span>{{ p.label }} {{ p.value }} {{ p.percent }}%</span>
+                  <div class="pie-content">
+                    <div class="pie-chart workorder-pie-chart" :style="pieStyle(workOrderPieData)">
+                      <div class="pie-center">
+                        <div class="pie-total">
+                          {{ workOrderPieTotal }}
+                        </div>
+                        <div class="pie-total-label">
+                          工单总数
+                        </div>
+                      </div>
+                    </div>
+                    <div class="pie-legend workorder-pie-legend">
+                      <div v-for="(p, i) in workOrderPieData" :key="i" class="legend-item">
+                        <div class="legend-label">
+                          <span class="dot" :style="{ background: p.color }" />
+                          <span class="legend-name">{{ p.label }}</span>
+                        </div>
+                        <span class="legend-value" :style="{ color: p.color }">{{ p.value }}</span>
+                        <span class="legend-percent">{{ formatPiePercent(p.percent) }}%</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -977,7 +1059,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
           </div>
         </Col>
 
-        <Col :xs="24" :xl="12" class="grid-col row-height-300">
+        <Col :xs="24" :xl="14" class="grid-col row-height-300">
           <div class="box box-workorder-type">
             <div class="box-head">
               <span class="box-title">工单类型分布</span>
@@ -1018,27 +1100,49 @@ function pieStyle(data: { percent: number, color: string }[]) {
                 </button>
               </div>
             </div>
-            <div class="sim-cards">
-              <div v-for="(s, i) in simStats" :key="i" class="sim-card">
-                <span class="sim-card-value">{{ s.value }}</span>
-                <span class="sim-card-label">{{ s.label }}</span>
+            <div class="sim-layout">
+              <div class="sim-main">
+                <div class="sim-cards">
+                  <div v-for="(s, i) in simStats" :key="i" class="sim-card">
+                    <span class="sim-card-value">{{ s.value }}</span>
+                    <span class="sim-card-label">{{ s.label }}</span>
+                  </div>
+                </div>
+                <div class="sim-summary">
+                  <div class="sim-summary-item">
+                    <span class="sim-summary-label">SIM卡总数</span>
+                    <span class="sim-summary-value">{{ simTotal }}</span>
+                  </div>
+                  <div class="sim-summary-item">
+                    <span class="sim-summary-label">SIM卡本月新增</span>
+                    <span class="sim-summary-value">{{ simNew }}处</span>
+                  </div>
+                  <div class="sim-summary-item">
+                    <span class="sim-summary-label">本月数据用量</span>
+                    <span class="sim-summary-value">{{ simDataUsage }}</span>
+                  </div>
+                  <div class="sim-summary-item">
+                    <span class="sim-summary-label">SIM卡月活度</span>
+                    <span class="sim-summary-value">{{ simActiveRate }}</span>
+                  </div>
+                </div>
               </div>
-            </div>
-            <div class="sim-summary">
-              <span>SIM卡总数 {{ simTotal }}</span>
-              <span>SIM卡本月新增 {{ simNew }}处</span>
-              <span>本月数据用量 {{ simDataUsage }}</span>
-              <span>SIM卡月活度 {{ simActiveRate }}</span>
-            </div>
-            <div class="sim-pie-wrap">
-              <div class="sim-pie-title">
-                {{ simPieTotal }} {{ simPieCarrier }}
-              </div>
-              <div class="pie-chart sim-pie" :style="pieStyle(simPieData)" />
-              <div class="sim-pie-legend">
-                <div v-for="(p, i) in simPieData" :key="i" class="legend-item">
-                  <span class="dot" :style="{ background: p.color }" />
-                  <span>{{ p.label }} {{ p.percent }}%</span>
+              <div class="sim-pie-panel">
+                <div class="sim-pie-wrap">
+                  <div class="sim-pie-chart">
+                    <div class="pie-chart sim-pie" :style="pieStyle(simPieData)" />
+                    <div class="sim-pie-center">
+                      <span class="sim-pie-total">{{ simPieTotal }}</span>
+                      <span class="sim-pie-carrier">{{ simPieCarrier }}</span>
+                    </div>
+                  </div>
+                  <div class="sim-pie-legend">
+                    <div v-for="(p, i) in simPieData" :key="i" class="legend-item">
+                      <span class="dot" :style="{ background: p.color }" />
+                      <span class="legend-name">{{ p.label }}</span>
+                      <span class="legend-percent">{{ p.percent }}%</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1051,29 +1155,38 @@ function pieStyle(data: { percent: number, color: string }[]) {
               <span class="box-title">设备状态</span>
             </div>
             <div class="device-wrap">
-              <div class="device-pie-wrap">
-                <div class="device-pie-title">
-                  {{ deviceTotal }} 设备总数
-                </div>
-                <div class="pie-chart device-pie" :style="pieStyle(devicePieData)" />
-                <div class="device-pie-legend">
-                  <div v-for="(p, i) in devicePieData" :key="i" class="legend-item">
-                    <span class="dot" :style="{ background: p.color }" />
-                    <span>{{ p.label }} {{ p.value }} {{ p.percent }}%</span>
+              <div class="device-overview">
+                <div class="device-pie-wrap">
+                  <div class="device-pie-chart">
+                    <div class="pie-chart device-pie" :style="pieStyle(devicePieData)" />
+                    <div class="device-pie-center">
+                      <span class="device-pie-total">{{ deviceTotal }}</span>
+                      <span class="device-pie-title">设备总数</span>
+                    </div>
+                  </div>
+                  <div class="device-pie-legend">
+                    <div v-for="(p, i) in devicePieData" :key="i" class="legend-item">
+                      <span class="dot" :style="{ background: p.color }" />
+                      <span class="legend-name">{{ p.label }}</span>
+                      <span class="legend-value">{{ p.value }}</span>
+                      <span class="legend-percent">{{ p.percent }}%</span>
+                    </div>
                   </div>
                 </div>
               </div>
-              <Table
-                :columns="[
-                  { title: '排名', dataIndex: 'rank', key: 'rank', width: 60 },
-                  { title: '设备类型', dataIndex: 'type', key: 'type' },
-                  { title: '故障数量', dataIndex: 'fault', key: 'fault', width: 90 },
-                  { title: '离线数量', dataIndex: 'offline', key: 'offline', width: 90 },
-                ]"
-                :data-source="deviceTypeList"
-                :pagination="false"
-                size="small"
-              />
+              <div class="device-table-wrap">
+                <Table
+                  :columns="[
+                    { title: '排名', dataIndex: 'rank', key: 'rank', width: 60 },
+                    { title: '设备类型', dataIndex: 'type', key: 'type' },
+                    { title: '故障数量', dataIndex: 'fault', key: 'fault', width: 90 },
+                    { title: '离线数量', dataIndex: 'offline', key: 'offline', width: 90 },
+                  ]"
+                  :data-source="deviceTypeList"
+                  :pagination="false"
+                  size="small"
+                />
+              </div>
             </div>
           </div>
         </Col>
@@ -1267,6 +1380,13 @@ function pieStyle(data: { percent: number, color: string }[]) {
 .row-height-340 > .box { min-height: 340px; }
 .row-height-300 > .box { min-height: 300px; }
 .row-height-280 > .box { min-height: 280px; }
+
+.workorder-layout-row {
+  .box-workorder,
+  .box-workorder-type {
+    padding: 16px 18px 18px;
+  }
+}
 
 .box-head {
   display: flex;
@@ -1750,67 +1870,204 @@ function pieStyle(data: { percent: number, color: string }[]) {
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   flex: 1;
+  margin-top: 8px;
 }
 .project-stat-card {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 14px;
+  padding: 14px 16px;
   background: #fafafa;
   border-radius: 6px;
 }
-.stat-icon { font-size: 20px; }
+.stat-icon { font-size: 40px; }
+.stat-icon-img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
 .stat-content { display: flex; flex-direction: column; gap: 2px; }
 .stat-value { font-size: 16px; font-weight: 600; }
 .stat-label { font-size: 12px; color: #666; }
 
 /* 运维工单 */
+.box-workorder {
+  :deep(.ant-spin-nested-loading),
+  :deep(.ant-spin-container) {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+  }
+}
+
 .workorder-stats {
   display: grid;
-  grid-template-columns: 1fr 1.2fr;
-  gap: 12px;
-  margin-bottom: 12px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(240px, 0.95fr);
+  align-items: stretch;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
 }
 .workorder-cards-four {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
-  gap: 12px;
+  gap: 10px;
   min-height: 0;
-  .workorder-card { min-height: 88px; }
+  .workorder-card { min-height: 118px; }
 }
 .workorder-card {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 8px;
+  position: relative;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(224, 232, 244, 0.9);
   min-height: 0;
-  &.blue { background: #e6f4ff; }
-  &.green { background: #f6ffed; }
-  &.orange { background: #fff7e6; }
+  overflow: hidden;
+  &.blue { background: linear-gradient(180deg, #edf5ff 0%, #f7fbff 100%); }
+  &.green { background: linear-gradient(180deg, #eefaf4 0%, #f7fffb 100%); }
+  &.orange { background: linear-gradient(180deg, #fff1ee 0%, #fff8f6 100%); }
   &.pie-wrap {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+    justify-content: flex-start;
+    gap: 16px;
+    padding: 16px 18px;
+    background: #fff;
+    border: 1px solid #eef2f8;
+    box-shadow: 0 8px 24px rgba(31, 76, 164, 0.05);
   }
 }
-.card-icon { font-size: 28px; margin-top: 4px; flex-shrink: 0; }
-.workorder-card.blue .card-icon { color: var(--primary-color); }
-.workorder-card.green .card-icon { color: #52c41a; }
-.workorder-card.orange .card-icon { color: #fa8c16; }
-.card-content { display: flex; flex-direction: column; gap: 4px; }
-.card-value { font-size: 24px; font-weight: 700; }
-.card-desc { font-size: 12px; color: #666; }
-.card-trend { font-size: 12px; }
-.card-trend .up { color: var(--primary-color); margin-right: 8px; }
-.card-trend .down { color: #ff4d4f; }
-.pie-title { width: 100%; font-size: 13px; font-weight: 500; }
+.card-watermark {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  width: 76px;
+  height: 76px;
+  opacity: 0.08;
+  pointer-events: none;
+}
+.card-title {
+  position: relative;
+  z-index: 1;
+  font-size: 15px;
+  font-weight: 600;
+  color: #5e6b82;
+}
+.card-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.card-icon-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.card-value {
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 700;
+  color: #1f2533;
+}
+.card-desc {
+  font-size: 12px;
+  line-height: 1.3;
+  color: #8a96aa;
+}
+.card-trend {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: #8a96aa;
+}
+.trend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.trend-value {
+  font-weight: 600;
+}
+.trend-value.up { color: #ff6a57; }
+.trend-value.down { color: #2ec7a6; }
+.pie-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1f2533;
+}
+.pie-title-bar {
+  width: 4px;
+  height: 22px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2a86ff 0%, #0d5bdd 100%);
+}
+.pie-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+}
 .pie-chart {
   width: 80px;
   height: 80px;
   flex-shrink: 0;
+}
+.workorder-pie-chart {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 168px;
+  height: 168px;
+  padding: 6px;
+}
+.pie-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 106px;
+  height: 106px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(42, 134, 255, 0.08);
+}
+.pie-total {
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 700;
+  color: #1f2533;
+}
+.pie-total-label {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #8a96aa;
 }
 .pie-legend, .sim-pie-legend, .device-pie-legend {
   display: flex;
@@ -1818,47 +2075,335 @@ function pieStyle(data: { percent: number, color: string }[]) {
   gap: 4px;
   font-size: 12px;
 }
+.workorder-pie-legend {
+  flex: 1;
+  gap: 10px;
+  font-size: 13px;
+}
 .legend-item { display: flex; align-items: center; gap: 6px; }
+.workorder-pie-legend .legend-item {
+  gap: 10px;
+}
+.legend-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.legend-name {
+  color: #5e6b82;
+  white-space: nowrap;
+}
 .legend-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.workorder-pie-legend .dot {
+  width: 10px;
+  height: 10px;
+}
+.legend-value {
+  min-width: 56px;
+  text-align: right;
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 700;
+}
+.legend-percent {
+  min-width: 44px;
+  text-align: right;
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 600;
+  color: #1f2533;
+}
+.box-workorder-type .table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin-top: 14px;
+  border: 1px solid #eef2f8;
+  border-radius: 12px;
+}
+
 .table-wrap { flex: 1; min-height: 0; overflow: auto; }
 
 /* SIM 卡 */
+.box-sim {
+  padding: 16px 18px 18px;
+}
+
+.box-sim .box-head {
+  padding-bottom: 14px;
+  border-bottom-color: #eef3fb;
+}
+
+.box-sim .segment-tabs.small {
+  gap: 8px;
+}
+
+.box-sim .segment-tabs.small .segment-tab {
+  padding: 5px 14px;
+  color: #7b8798;
+  border-radius: 999px;
+  background: #f5f7fb;
+}
+
+.box-sim .segment-tabs.small .segment-tab.active {
+  color: #1677ff;
+  background: rgba(22, 119, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(22, 119, 255, 0.08);
+}
+
+.sim-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.9fr);
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+}
+
+.sim-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .sim-cards {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 10px;
 }
 .sim-card {
-  padding: 10px;
-  background: #fafafa;
-  border-radius: 6px;
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px;
+  background: linear-gradient(180deg, #f7faff 0%, #ffffff 100%);
+  border: 1px solid #eaf1fb;
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(53, 92, 151, 0.06);
 }
-.sim-card-value { font-size: 16px; font-weight: 600; display: block; }
-.sim-card-label { font-size: 12px; color: #666; }
-.sim-summary { font-size: 12px; color: #666; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 16px; }
+.sim-card-value {
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 700;
+  color: #1f2533;
+  display: block;
+}
+.sim-card-label {
+  font-size: 13px;
+  color: #6f7a8c;
+}
+.sim-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #eef3fb;
+}
+.sim-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.sim-summary-label {
+  font-size: 12px;
+  color: #8a96aa;
+}
+.sim-summary-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f2533;
+}
+.sim-pie-panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 14px;
+  border: 1px solid #eaf1fb;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fbfdff 0%, #f4f8ff 100%);
+}
 .sim-pie-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  flex: 1;
+  min-height: 0;
+}
+.sim-pie-chart {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 126px;
+  height: 126px;
+  flex-shrink: 0;
+}
+.sim-pie {
+  width: 126px;
+  height: 126px;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+}
+.sim-pie-center {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(30, 94, 196, 0.08);
+}
+.sim-pie-total {
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 700;
+  color: #1f2533;
+}
+.sim-pie-carrier {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #7f8aa0;
+}
+.sim-pie-legend {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.sim-pie-legend .legend-item {
+  gap: 8px;
+}
+.sim-pie-legend .legend-name {
+  flex: 1;
+}
+
+/* 设备状态 */
+.box-device {
+  padding: 16px 18px 18px;
+}
+
+.box-device .box-head {
+  padding-bottom: 14px;
+  border-bottom-color: #eef3fb;
+}
+
+.device-wrap {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.95fr) minmax(0, 1.15fr);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+}
+.device-overview {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 14px;
+  border: 1px solid #eaf1fb;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fbfdff 0%, #f4f8ff 100%);
+}
+.device-pie-wrap {
   display: flex;
   align-items: center;
   gap: 16px;
   flex: 1;
-  min-height: 0;
+  min-width: 0;
 }
-.sim-pie-title { font-weight: 600; font-size: 14px; flex-shrink: 0; }
-.sim-pie { width: 120px; height: 120px; flex-shrink: 0; }
-.sim-pie-legend { flex: 1; }
-
-/* 设备状态 */
-.device-wrap { display: flex; gap: 24px; flex: 1; min-height: 0; }
-.device-pie-wrap { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
-.device-pie-title { font-weight: 600; font-size: 14px; }
-.device-pie { width: 100px; height: 100px; flex-shrink: 0; }
-.device-pie-legend { font-size: 12px; }
+.device-pie-chart {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 128px;
+  height: 128px;
+  flex-shrink: 0;
+}
+.device-pie {
+  width: 128px;
+  height: 128px;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+}
+.device-pie-center {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(30, 94, 196, 0.08);
+}
+.device-pie-total {
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 700;
+  color: #1f2533;
+}
+.device-pie-title {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #7f8aa0;
+}
+.device-pie-legend {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+}
+.device-pie-legend .legend-item {
+  gap: 8px;
+}
+.device-pie-legend .legend-name {
+  min-width: 0;
+  flex: 1;
+}
+.device-table-wrap {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #eaf1fb;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
 
 :deep(.ant-table) { font-size: 13px; }
-:deep(.ant-table-thead > tr > th) { padding: 8px; background: #fafafa; }
-:deep(.ant-table-tbody > tr > td) { padding: 8px; }
+:deep(.device-table-wrap .ant-table) {
+  height: 100%;
+}
+:deep(.device-table-wrap .ant-table-container) {
+  border-inline-start: 0;
+}
+:deep(.ant-table-thead > tr > th) {
+  padding: 10px 8px;
+  background: #f7f9fc;
+  color: #6f7a8c;
+  font-weight: 600;
+  border-bottom: 1px solid #edf2fa;
+}
+:deep(.ant-table-tbody > tr > td) {
+  padding: 10px 8px;
+  border-bottom-color: #f2f5fb;
+}
+:deep(.device-table-wrap .ant-table-tbody > tr:last-child > td) {
+  border-bottom: none;
+}
 
 @media (max-width: 1200px) {
   .dashboard-rows {
@@ -1869,6 +2414,41 @@ function pieStyle(data: { percent: number, color: string }[]) {
   .row-height-300 > .box,
   .row-height-280 > .box {
     min-height: auto;
+  }
+
+  .pie-content {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .workorder-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .workorder-pie-legend {
+    width: 100%;
+  }
+
+  .sim-layout,
+  .device-wrap {
+    grid-template-columns: 1fr;
+  }
+
+  .sim-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .sim-cards,
+  .sim-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sim-pie-wrap,
+  .device-pie-wrap {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 </style>
