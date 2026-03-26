@@ -225,7 +225,7 @@ const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
     }
 
     &:hover {
-      color: #0080FF;
+      color: var(--primary-color);
     }
   }
 

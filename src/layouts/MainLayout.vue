@@ -545,8 +545,8 @@ function getAppIconSrc(icon: string | undefined): string {
         position: relative;
 
         &:hover {
-          color: #0080FF;
-          background: rgba(0, 128, 255, 0.04);
+          color: var(--primary-color);
+          background: rgb(var(--primary-color-rgb) / 4%);
         }
 
         &.header-right-menu-item-with-icon {
@@ -575,8 +575,8 @@ function getAppIconSrc(icon: string | undefined): string {
       }
 
       .header-right-menu-item-active {
-        color: #0080FF;
-        background: rgba(0, 128, 255, 0.08);
+        color: var(--primary-color);
+        background: rgb(var(--primary-color-rgb) / 8%);
         font-weight: 500;
       }
 
@@ -585,7 +585,7 @@ function getAppIconSrc(icon: string | undefined): string {
         position: absolute;
         bottom: 0;
         height: 3px;
-        background: #0080FF;
+        background: var(--primary-color);
         transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
       }
     }

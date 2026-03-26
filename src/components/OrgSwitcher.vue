@@ -125,10 +125,10 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  border: 1px solid #0080FF;
+  border: 1px solid var(--primary-color);
   border-radius: 4px;
   cursor: pointer;
-  color: #0080FF;
+  color: var(--primary-color);
   font-size: 14px;
   font-weight: 600;
   background: #fff;
