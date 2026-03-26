@@ -2340,7 +2340,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
   align-items: center;
   justify-content: center;
   min-width: 96px;
-  height: 42px;
+  height: 24px;
   padding: 0 24px;
   color: #7f8896;
   border: 0;
@@ -2356,20 +2356,20 @@ function pieStyle(data: { percent: number, color: string }[]) {
 .box-sim .segment-tabs.small .segment-tab.active {
   z-index: 1;
   color: #fff;
-  background: linear-gradient(180deg, #3c8dff 0%, #206df8 100%);
+  background: var(--primary-color);
   font-weight: 600;
   border-right-color: transparent;
   box-shadow: inset 0 0 0 1px #206df8;
 }
 
 .box-sim .segment-tabs.small .segment-tab:first-child {
-  border-top-left-radius: 13px;
-  border-bottom-left-radius: 13px;
+  border-top-left-radius: 4px;
+  border-bottom-left-radius: 4px;
 }
 
 .box-sim .segment-tabs.small .segment-tab:last-child {
-  border-top-right-radius: 13px;
-  border-bottom-right-radius: 13px;
+  border-top-right-radius: 4px;
+  border-bottom-right-radius: 4px;
   border-right: 0;
 }
 
