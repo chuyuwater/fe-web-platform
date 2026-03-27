@@ -2272,7 +2272,12 @@ function pieStyle(data: { percent: number, color: string }[]) {
   gap: 10px;
   font-size: 13px;
 }
-.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
 .workorder-pie-legend .legend-item {
   gap: 10px;
 }
@@ -2284,8 +2289,11 @@ function pieStyle(data: { percent: number, color: string }[]) {
   flex: 1;
 }
 .legend-name {
+  min-width: 0;
   color: #5e6b82;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .legend-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .workorder-pie-legend .dot {
@@ -2482,7 +2490,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex: 1;
   min-height: 0;
 }
@@ -2491,13 +2499,13 @@ function pieStyle(data: { percent: number, color: string }[]) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 112px;
-  height: 112px;
+  width: 104px;
+  height: 104px;
   flex-shrink: 0;
 }
 .sim-pie {
-  width: 112px;
-  height: 112px;
+  width: 104px;
+  height: 104px;
   flex-shrink: 0;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8);
 }
@@ -2507,14 +2515,14 @@ function pieStyle(data: { percent: number, color: string }[]) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 74px;
-  height: 74px;
+  width: 68px;
+  height: 68px;
   border-radius: 50%;
   background: #fff;
   box-shadow: inset 0 0 0 1px rgba(30, 94, 196, 0.08);
 }
 .sim-pie-total {
-  font-size: 22px;
+  font-size: 20px;
   line-height: 1;
   font-weight: 700;
   color: #1f2533;
@@ -2529,23 +2537,30 @@ function pieStyle(data: { percent: number, color: string }[]) {
   flex: 1;
   flex-direction: column;
   gap: 4px;
+  width: 100%;
   min-width: 0;
 }
 .sim-pie-legend .legend-item {
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) max-content max-content;
+  align-items: center;
+  width: 100%;
+  column-gap: 6px;
   font-size: 12px;
 }
 .sim-pie-legend .legend-name {
-  flex: 1;
+  width: 100%;
 }
 .sim-pie-legend .legend-value {
-  min-width: 20px;
+  min-width: 0;
   color: #1f2533;
   text-align: right;
+  font-size: 13px;
 }
 .sim-pie-legend .legend-percent {
-  min-width: 50px;
+  min-width: 0;
   text-align: right;
+  font-size: 12px;
 }
 
 /* 设备状态 */
@@ -2560,7 +2575,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 
 .device-wrap {
   display: grid;
-  grid-template-columns: minmax(260px, 0.95fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(220px, 0.95fr) minmax(0, 1.15fr);
   gap: 16px;
   flex: 1;
   min-height: 0;
@@ -2578,7 +2593,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 .device-pie-wrap {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   flex: 1;
   min-width: 0;
 }
@@ -2587,13 +2602,13 @@ function pieStyle(data: { percent: number, color: string }[]) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 128px;
-  height: 128px;
+  width: 116px;
+  height: 116px;
   flex-shrink: 0;
 }
 .device-pie {
-  width: 128px;
-  height: 128px;
+  width: 116px;
+  height: 116px;
   flex-shrink: 0;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8);
 }
@@ -2603,14 +2618,14 @@ function pieStyle(data: { percent: number, color: string }[]) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 86px;
-  height: 86px;
+  width: 78px;
+  height: 78px;
   border-radius: 50%;
   background: #fff;
   box-shadow: inset 0 0 0 1px rgba(30, 94, 196, 0.08);
 }
 .device-pie-total {
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1;
   font-weight: 700;
   color: #1f2533;
@@ -2625,15 +2640,25 @@ function pieStyle(data: { percent: number, color: string }[]) {
   flex: 1;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
   min-width: 0;
   font-size: 12px;
 }
 .device-pie-legend .legend-item {
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) max-content max-content;
+  align-items: center;
+  width: 100%;
+  column-gap: 8px;
 }
 .device-pie-legend .legend-name {
   min-width: 0;
-  flex: 1;
+  width: 100%;
+}
+.device-pie-legend .legend-value,
+.device-pie-legend .legend-percent {
+  min-width: 0;
+  text-align: right;
 }
 .device-table-wrap {
   min-width: 0;
