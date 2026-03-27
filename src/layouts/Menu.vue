@@ -64,6 +64,10 @@ function renderMenuIcon(iconValue: string | undefined) {
   return h(Component)
 }
 
+function isHiddenMenu(hidden: number | undefined): boolean {
+  return hidden === 1
+}
+
 /** 从后端菜单树转换为 ant-design-vue Menu items，并收集 key -> path 映射 */
 function buildMenuItemsAndPathMap(
   nodes: TreeNode<ResTreeDTO>[],
@@ -73,8 +77,11 @@ function buildMenuItemsAndPathMap(
   if (!nodes?.length)
     return []
 
-  return nodes.map((node) => {
+  return nodes.flatMap((node) => {
     const res = getResFromNode(node)
+    if (isHiddenMenu(res?.hidden))
+      return []
+
     const nameCn = res?.nameCn ?? ''
     /** 图标来自接口 /api/portal/v1/client/res 的 res.icon 字段 */
     const icon = renderMenuIcon(res?.icon)
@@ -87,6 +94,8 @@ function buildMenuItemsAndPathMap(
 
     if (hasChildren) {
       const childItems = buildMenuItemsAndPathMap(children, prefix, pathMap)
+      if (!childItems?.length)
+        return []
       return {
         key,
         icon,

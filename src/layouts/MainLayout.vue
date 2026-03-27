@@ -110,6 +110,8 @@ const indicatorStyle = reactive({
 function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
   for (const node of nodes) {
     const res = getResFromNode(node)
+    if (res?.hidden === 1)
+      continue
     const subPath = res?.customId ?? res?.routeLink
     const children = node.children ?? (node as any).children
     if (subPath && !(Array.isArray(children) && children.length > 0))
