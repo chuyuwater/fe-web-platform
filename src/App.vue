@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ConfigProvider } from 'ant-design-vue'
+import zhCN from 'ant-design-vue/es/locale/zh_CN'
 import { onBeforeMount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getUserInfo } from '@/servers/user'
@@ -38,7 +39,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <ConfigProvider :theme="antdTheme">
+  <ConfigProvider :locale="zhCN" :theme="antdTheme">
     <router-view />
   </ConfigProvider>
 </template>
