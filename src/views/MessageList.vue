@@ -4,7 +4,7 @@ import type { MsgDetailItem, MsgItem } from '@/servers/message'
 import { CloseOutlined, LeftOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import { Button, Checkbox, DatePicker, Input, message, Select, Space, Table } from 'ant-design-vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import FilterBar, { FilterItem } from '@/components/FilterBar/index.vue'
 import {
   getMessageDetail,
@@ -16,6 +16,17 @@ import {
 } from '@/servers/message'
 
 const router = useRouter()
+const route = useRoute()
+
+/** 路由携带 msgType=1 时为告警列表，文案中「消息」统一为「告警」 */
+const routeMsgType = computed(() => {
+  const q = route.query.msgType
+  if (q === undefined || q === null || q === '')
+    return undefined
+  const n = Number(Array.isArray(q) ? q[0] : q)
+  return Number.isFinite(n) ? n : undefined
+})
+const isAlertMode = computed(() => routeMsgType.value === 1)
 
 /** 【只看未读】默认勾选；只展示普通消息(msgType=0) */
 const onlyUnread = ref(true)
@@ -62,7 +73,9 @@ async function fetchList() {
       size: pagination.value.pageSize,
       keyword: searchForm.keyword?.trim() || undefined,
       viewStatus: onlyUnread.value ? 0 : undefined,
-      msgType: onlyNormalMsg.value ? 0 : undefined,
+      msgType: routeMsgType.value !== undefined
+        ? routeMsgType.value
+        : (onlyNormalMsg.value ? 0 : undefined),
       srcApp: searchForm.srcApp,
     }
     if (searchForm.sendTimeRange?.length === 2) {
@@ -75,7 +88,7 @@ async function fetchList() {
   }
   catch {
     dataSource.value = []
-    message.error('获取消息列表失败')
+    message.error(isAlertMode.value ? '获取告警列表失败' : '获取消息列表失败')
   }
   finally {
     loading.value = false
@@ -158,7 +171,7 @@ async function openRelateLink(relateLink: string | undefined, msgId: string | un
     window.open(url, '_blank', 'noopener,noreferrer')
 }
 
-const columns: TableColumnsType = [
+const columns = computed<TableColumnsType>(() => [
   {
     title: '序号',
     key: 'index',
@@ -168,14 +181,14 @@ const columns: TableColumnsType = [
       (pagination.value.current - 1) * pagination.value.pageSize + (index ?? 0) + 1,
   },
   {
-    title: '消息标题',
+    title: isAlertMode.value ? '告警标题' : '消息标题',
     dataIndex: 'msgTitle',
     key: 'msgTitle',
     width: 180,
     ellipsis: true,
   },
   {
-    title: '消息来源',
+    title: isAlertMode.value ? '告警来源' : '消息来源',
     dataIndex: 'srcAppName',
     key: 'srcAppName',
     width: 140,
@@ -195,7 +208,7 @@ const columns: TableColumnsType = [
     width: 100,
     align: 'center',
   },
-]
+])
 
 const tablePagination = computed(() => ({
   current: pagination.value.current,
@@ -221,6 +234,11 @@ watch([onlyUnread, onlyNormalMsg], () => {
   fetchList()
 })
 
+watch(() => route.query.msgType, () => {
+  pagination.value.current = 1
+  fetchList()
+})
+
 function goBack() {
   router.push('/')
 }
@@ -236,7 +254,7 @@ onMounted(() => {
     <div class="page-header">
       <div class="page-title-row">
         <h1 class="page-title">
-          消息中心
+          {{ isAlertMode ? '告警中心' : '消息中心' }}
         </h1>
         <Button class="back-btn" @click="goBack">
           <template #icon>
@@ -262,7 +280,7 @@ onMounted(() => {
             </template>
           </Input>
         </FilterItem>
-        <FilterItem label="消息来源">
+        <FilterItem :label="isAlertMode ? '告警来源' : '消息来源'">
           <Select
             v-model:value="searchForm.srcApp"
             :options="sourceAppOptions"
@@ -330,7 +348,7 @@ onMounted(() => {
       </div>
       <div v-if="selectedId" class="detail-panel">
         <div class="detail-header">
-          <span>消息详情</span>
+          <span>{{ isAlertMode ? '告警详情' : '消息详情' }}</span>
           <Button type="text" size="small" @click="closeDetail">
             <CloseOutlined />
           </Button>
@@ -345,7 +363,7 @@ onMounted(() => {
           <div class="detail-content" v-html="detail.msgContent || '-'" />
           <div class="detail-meta">
             <div>
-              <span class="meta-label">消息来源：</span>
+              <span class="meta-label">{{ isAlertMode ? '告警来源：' : '消息来源：' }}</span>
               {{ detail.srcAppName || detail.srcApp || '-' }}
             </div>
             <div>
