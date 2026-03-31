@@ -120,7 +120,7 @@ const { hasMenuAccess: hasOpsMenuAccess, hasPerm: hasOpsPerm } = useMenuPermissi
 })
 
 const canViewOpsDashboardRow = computed(() =>
-  hasOpsMenuAccess('home-ops-dashbaord') && hasOpsPerm('home:ops:dashboard'),
+  hasOpsMenuAccess('home-ops-dashboard') && hasOpsPerm('home:ops:dashboard'),
 )
 
 const { hasMenuAccess: hasIotCardMenuAccess, hasPerm: hasIotCardPerm } = useMenuPermission({
