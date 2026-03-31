@@ -12,6 +12,7 @@ import {
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons-vue'
+import { useMenuPermission } from '@chuyu/component'
 import { Badge, Col, Input, message, Modal, Progress, Row, Spin, Table, Tabs, Tree } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -28,6 +29,7 @@ import wangNianProjectIcon from '@/assets/svg/往年总数.svg'
 import junGongYanShouIcon from '@/assets/svg/竣工验收.svg'
 import yuQiProjectIcon from '@/assets/svg/逾期项目.svg'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
+import request from '@/servers'
 import { CLIENT_TYPE_PC, getResFromNode, listAppMenuTree, listGrantedApps, listQuickLinks, overwriteQuickLinks } from '@/servers/client'
 import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageList, resolveMessageRelateLink } from '@/servers/message'
@@ -78,6 +80,68 @@ const todoCount = computed(() =>
     + todoCountByTab.value.my_done + todoCountByTab.value.sendToMe))
 const messageCount = computed(() => messageTotal.value)
 const alarmCount = computed(() => alarmTotal.value)
+
+async function fetchPmClientResList(params: { parentCustomId: string, appId?: string, withPerm?: boolean, withApi?: boolean, parentLevel?: 1 | 2 }) {
+  const { parentCustomId, appId, withPerm = true, withApi = false, parentLevel = 1 } = params
+  if (!parentCustomId)
+    return []
+
+  return request({
+    url: '/api/portal/v1/client/res',
+    method: 'get',
+    params: {
+      appId: appId ?? undefined,
+      parentCustomId,
+      clientType: 1, // PC
+      withPerm,
+      withApi,
+      parentLevel,
+    },
+  }).then((res: any) => {
+    const data = res?.data ?? res
+    return Array.isArray(data) ? data : []
+  })
+}
+
+const { hasMenuAccess: hasPmMenuAccess, hasPerm: hasPmPerm } = useMenuPermission({
+  parentCustomId: computed(() => 'project-home-dashboard'),
+  appId: computed(() => 'pm'),
+  fetchChildResList: fetchPmClientResList,
+})
+
+const canViewProjectDashboardRow = computed(() =>
+  hasPmMenuAccess('project-home-dashboard') && hasPmPerm('home:dashboard:project'),
+)
+
+const { hasMenuAccess: hasOpsMenuAccess, hasPerm: hasOpsPerm } = useMenuPermission({
+  parentCustomId: computed(() => 'home-ops-dashbaord'),
+  appId: computed(() => 'ops'),
+  fetchChildResList: fetchPmClientResList,
+})
+
+const canViewOpsDashboardRow = computed(() =>
+  hasOpsMenuAccess('home-ops-dashbaord') && hasOpsPerm('home:ops:dashboard'),
+)
+
+const { hasMenuAccess: hasIotCardMenuAccess, hasPerm: hasIotCardPerm } = useMenuPermission({
+  parentCustomId: computed(() => 'home-iotcard-dashboard'),
+  appId: computed(() => 'iot-card'),
+  fetchChildResList: fetchPmClientResList,
+})
+
+const canViewIotCardDashboard = computed(() =>
+  hasIotCardMenuAccess('home-iotcard-dashboard') && hasIotCardPerm('home:iotcard:dashboard'),
+)
+
+const { hasMenuAccess: hasIotMenuAccess, hasPerm: hasIotPerm } = useMenuPermission({
+  parentCustomId: computed(() => 'home-iot-dashboard'),
+  appId: computed(() => 'iot'),
+  fetchChildResList: fetchPmClientResList,
+})
+
+const canViewIotDashboard = computed(() =>
+  hasIotMenuAccess('home-iot-dashboard') && hasIotPerm('home:iot:dashboard'),
+)
 
 async function fetchTodoList() {
   todoLoading.value = true
@@ -829,7 +893,6 @@ const simPanelMap: Record<SimCarrierKey, SimPanelData> = {
 }
 
 const currentSimPanel = computed(() => simPanelMap[simTab.value] ?? simPanelMap.all)
-const simAlertBadge = computed(() => currentSimPanel.value.alertBadge)
 const simAlertCards = computed(() => currentSimPanel.value.alertCards)
 const simSummaryCards = computed(() => currentSimPanel.value.summaryCards)
 const simPieCarrier = computed(() => currentSimPanel.value.pieCarrier)
@@ -1019,7 +1082,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
         </Col>
       </Row>
 
-      <Row :gutter="[16, 16]" class="dashboard-row">
+      <Row v-if="canViewProjectDashboardRow" :gutter="[16, 16]" class="dashboard-row">
         <!-- 第二行：项目状态 | 全部项目 -->
         <Col :xs="24" :xl="12" class="grid-col row-height-280">
           <div class="box box-project-status">
@@ -1084,7 +1147,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
         </Col>
       </Row>
 
-      <Row :gutter="[16, 16]" class="dashboard-row workorder-layout-row">
+      <Row v-if="canViewOpsDashboardRow" :gutter="[16, 16]" class="dashboard-row workorder-layout-row">
         <!-- 第三行：运维工单整体一行，内部三列 -->
         <Col :xs="24" :xl="24" class="grid-col row-height-300">
           <div class="box box-workorder">
@@ -1252,7 +1315,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 
       <Row :gutter="[16, 16]" class="dashboard-row">
         <!-- 第四行：SIM 卡/流量 | 设备状态 -->
-        <Col :xs="24" :xl="12" class="grid-col row-height-280">
+        <Col v-if="canViewIotCardDashboard" :xs="24" :xl="12" class="grid-col row-height-280">
           <div class="box box-sim">
             <div class="box-head">
               <span class="box-title">物联网卡</span>
@@ -1266,7 +1329,6 @@ function pieStyle(data: { percent: number, color: string }[]) {
                   @click="simTab = tab.value"
                 >
                   <span>{{ tab.label }}</span>
-                  <span v-if="tab.value === 'all' && simAlertBadge" class="segment-tab-badge">{{ simAlertBadge }}</span>
                 </button>
               </div>
             </div>
@@ -1314,7 +1376,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
           </div>
         </Col>
 
-        <Col :xs="24" :xl="12" class="grid-col row-height-280">
+        <Col v-if="canViewIotDashboard" :xs="24" :xl="12" class="grid-col row-height-280">
           <div class="box box-device">
             <div class="box-head">
               <span class="box-title">设备状态</span>
