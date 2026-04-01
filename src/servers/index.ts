@@ -69,7 +69,8 @@ request.interceptors.request.use(
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`
         config.headers['X-AUTH-TOKEN'] = token
-        config.headers['X-APP-ID'] = 'portal'
+        if (config.headers['X-APP-ID'] == null && config.headers['x-app-id'] == null)
+          config.headers['X-APP-ID'] = 'portal'
         config.headers['X-ORG-ID'] = userInfo?.orgId
       }
     }

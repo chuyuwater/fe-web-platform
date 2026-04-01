@@ -174,8 +174,8 @@ export function listAppMenuTree(
   return request({
     url: '/api/portal/v1/client/res',
     method: 'get',
+    headers: appId ? { 'X-APP-ID': appId } : undefined,
     params: {
-      appId,
       clientType: CLIENT_TYPE_PC,
       withPerm: false,
       resType,

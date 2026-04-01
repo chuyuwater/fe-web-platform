@@ -89,8 +89,8 @@ async function fetchPmClientResList(params: { parentCustomId: string, appId?: st
   return request({
     url: '/api/portal/v1/client/res',
     method: 'get',
+    headers: appId ? { 'X-APP-ID': appId } : undefined,
     params: {
-      appId: appId ?? undefined,
       parentCustomId,
       clientType: 1, // PC
       withPerm,
