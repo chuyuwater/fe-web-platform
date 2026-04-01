@@ -114,7 +114,7 @@ const canViewProjectDashboardRow = computed(() =>
 )
 
 const { hasMenuAccess: hasOpsMenuAccess, hasPerm: hasOpsPerm } = useMenuPermission({
-  parentCustomId: computed(() => 'home-ops-dashbaord'),
+  parentCustomId: computed(() => 'home-ops-dashboard'),
   appId: computed(() => 'ops'),
   fetchChildResList: fetchPmClientResList,
 })
