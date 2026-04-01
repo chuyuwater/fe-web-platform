@@ -1570,7 +1570,6 @@ function pieStyle(data: { percent: number, color: string }[]) {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  min-height: 1200px;
   flex: 1;
 }
 
