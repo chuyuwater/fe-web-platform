@@ -13,6 +13,7 @@ const globalStore = useGlobalStore()
 const antdTheme = {
   token: {
     colorPrimary: '#1F4C9C',
+    colorLink: '#1F4C9C',
   },
 }
 
