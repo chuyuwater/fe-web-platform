@@ -750,15 +750,107 @@ watch(canViewProjectDashboardRow, (ok) => {
     void fetchProjectStatistics()
 }, { immediate: true })
 
-// ---------- 全部项目 / 重点项目（假数据） ----------
-const activeProjectTab = ref('all')
-const projectList = ref([
-  { id: '1', name: '这是一个项目名称', manager: '网络摄像头', progress: 60, status: '完工' },
-  { id: '2', name: '门禁闸机', manager: '张三', progress: 50, status: '执行' },
-  { id: '3', name: '水位计', manager: '李四', progress: 50, status: '完成' },
-  { id: '4', name: '耳机', manager: '王五', progress: 50, status: '完成' },
-  { id: '5', name: '流量计', manager: '赵六', progress: 50, status: '完成' },
-])
+// ---------- 全部项目 / 重点项目（/api/pm/business/project/queryList） ----------
+/** 与 cypm 项目台账 currentStatus 展示一致 */
+const PROJECT_CURRENT_STATUS_LABEL: Record<string, string> = {
+  1: '报备',
+  2: '预立项',
+  3: '立项',
+  4: '已完成',
+}
+
+interface PmProjectQueryListItem {
+  id: string
+  projectName?: string | null
+  projectShortName?: string | null
+  currentStatus?: string | null
+  projectPrincipal?: string | null
+}
+
+interface ProjectDashboardTableRow {
+  id: string
+  name: string
+  manager: string
+  /** 接口未返回进度时为 null，表格展示为 — */
+  progress: number | null
+  status: string
+}
+
+function parseProjectPrincipal(raw: string | null | undefined): string {
+  if (raw == null || !String(raw).trim())
+    return '-'
+  const s = String(raw).trim()
+  try {
+    const parsed = JSON.parse(s) as unknown
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      const names = parsed
+        .map((p: { realName?: string }) => p?.realName)
+        .filter((n): n is string => !!n && String(n).trim().length > 0)
+      return names.length ? names.join('、') : '-'
+    }
+  }
+  catch {
+    // 非 JSON，按纯文本负责人姓名
+  }
+  return s || '-'
+}
+
+function mapPmProjectQueryToTableRow(item: PmProjectQueryListItem): ProjectDashboardTableRow {
+  const nameRaw = (item.projectShortName || item.projectName || '').trim()
+  const name = nameRaw || '-'
+  const manager = parseProjectPrincipal(item.projectPrincipal ?? undefined)
+  const cs = item.currentStatus != null && String(item.currentStatus).trim() !== ''
+    ? String(item.currentStatus).trim()
+    : ''
+  const status = cs
+    ? (PROJECT_CURRENT_STATUS_LABEL[cs] ?? `状态${cs}`)
+    : '-'
+  return {
+    id: String(item.id),
+    name,
+    manager,
+    progress: null,
+    status,
+  }
+}
+
+const activeProjectTab = ref<'all' | 'key'>('all')
+const projectList = ref<ProjectDashboardTableRow[]>([])
+const projectListLoading = ref(false)
+
+async function fetchProjectList() {
+  if (!canViewProjectDashboardRow.value) {
+    projectList.value = []
+    return
+  }
+  projectListLoading.value = true
+  try {
+    const params: Record<string, number> = {}
+    if (activeProjectTab.value === 'key')
+      params.isKeyProject = 1
+
+    const res = await request({
+      url: '/api/pm/business/project/queryList',
+      method: 'get',
+      headers: { 'X-APP-ID': 'pm' },
+      params: Object.keys(params).length ? params : undefined,
+    }) as { result?: PmProjectQueryListItem[] }
+
+    const list = Array.isArray(res?.result) ? res.result : []
+    projectList.value = list.map(mapPmProjectQueryToTableRow)
+  }
+  catch {
+    projectList.value = []
+  }
+  finally {
+    projectListLoading.value = false
+  }
+}
+
+watch([canViewProjectDashboardRow, activeProjectTab], ([ok]) => {
+  if (ok)
+    void fetchProjectList()
+}, { immediate: true })
 
 // ---------- 运维工单（来自 /api/iotops-itsm/master/data） ----------
 const itsmData = ref<ItsmMasterData | null>(null)
@@ -1310,26 +1402,34 @@ function pieStyle(data: { percent: number, color: string }[]) {
                 </button>
               </div>
             </div>
-            <div class="table-wrap">
-              <Table
-                :columns="[
-                  { title: '项目名称', dataIndex: 'name', key: 'name', ellipsis: true },
-                  { title: '项目经理', dataIndex: 'manager', key: 'manager', width: 100 },
-                  { title: '项目进度', dataIndex: 'progress', key: 'progress', width: 140 },
-                  { title: '项目状态', dataIndex: 'status', key: 'status', width: 80 },
-                ]"
-                :data-source="projectList"
-                :pagination="false"
-                size="small"
-                :row-key="(r: any) => r.id"
-              >
-                <template #bodyCell="{ column, record }">
-                  <template v-if="column.key === 'progress'">
-                    <Progress :percent="record.progress" size="small" :show-info="true" />
+            <Spin :spinning="projectListLoading">
+              <div class="table-wrap">
+                <Table
+                  :columns="[
+                    { title: '项目名称', dataIndex: 'name', key: 'name', ellipsis: true },
+                    { title: '项目经理', dataIndex: 'manager', key: 'manager', width: 100 },
+                    { title: '项目进度', dataIndex: 'progress', key: 'progress', width: 140 },
+                    { title: '项目状态', dataIndex: 'status', key: 'status', width: 80 },
+                  ]"
+                  :data-source="projectList"
+                  :pagination="false"
+                  size="small"
+                  :row-key="(r: ProjectDashboardTableRow) => r.id"
+                >
+                  <template #bodyCell="{ column, record }">
+                    <template v-if="column.key === 'progress'">
+                      <Progress
+                        v-if="record.progress != null && Number.isFinite(record.progress)"
+                        :percent="record.progress"
+                        size="small"
+                        :show-info="true"
+                      />
+                      <span v-else>—</span>
+                    </template>
                   </template>
-                </template>
-              </Table>
-            </div>
+                </Table>
+              </div>
+            </Spin>
           </div>
         </Col>
       </Row>
