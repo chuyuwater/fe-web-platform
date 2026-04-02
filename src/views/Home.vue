@@ -767,6 +767,29 @@ interface PmProjectQueryListItem {
   projectPrincipal?: string | null
 }
 
+/** queryList：新版 result 为分页对象；旧版可能仍为数组 */
+type PmProjectQueryListResultBody
+  = PmProjectQueryListItem[]
+    | {
+      records?: PmProjectQueryListItem[]
+      total?: number
+      size?: number
+      current?: number
+      pages?: number
+    }
+
+function extractPmProjectQueryListRecords(
+  result: PmProjectQueryListResultBody | null | undefined,
+): PmProjectQueryListItem[] {
+  if (result == null)
+    return []
+  if (Array.isArray(result))
+    return result
+  if (Array.isArray(result.records))
+    return result.records
+  return []
+}
+
 interface ProjectDashboardTableRow {
   id: string
   name: string
@@ -837,9 +860,9 @@ async function fetchProjectList() {
       method: 'get',
       headers: { 'X-APP-ID': 'pm' },
       params,
-    }) as { result?: PmProjectQueryListItem[] }
+    }) as { result?: PmProjectQueryListResultBody }
 
-    const list = Array.isArray(res?.result) ? res.result : []
+    const list = extractPmProjectQueryListRecords(res?.result)
     projectList.value = list.map(mapPmProjectQueryToTableRow)
   }
   catch {
