@@ -659,18 +659,96 @@ async function saveQuickSetting() {
   }
 }
 
-// ---------- 项目状态（假数据） ----------
-const projectStats = ref([
-  { value: '400个', label: '今年新开工', icon: jinNianXinKaiGongIcon },
-  { value: '16个', label: '往年未完工', icon: wangNianProjectIcon },
-  { value: '102个', label: '保质期', icon: baoZhiQiIcon },
-  { value: '88个', label: '在建项目', icon: junGongYanShouIcon },
-  { value: '256个', label: '已完工', icon: wanGongIcon },
-  { value: '12个', label: '预警项目', icon: yanQiIcon },
-  { value: '8个', label: '超期未完工', icon: yuQiProjectIcon },
-  { value: '334个', label: '总项目数', icon: totalProjectIcon },
-  { value: '28个', label: '本月新开工', icon: jinNianXinKaiGongIcon },
-])
+// ---------- 项目状态（/api/pm/business/project/statistics） ----------
+interface ProjectStatItem {
+  value: string
+  label: string
+  icon: string
+}
+
+/** 与 /api/pm/business/project/statistics 的 result 对齐；未返回的字段按 0 展示 */
+interface ProjectStatisticsResult {
+  totalCount?: number
+  buildingCount?: number
+  newStartThisYearCount?: number
+  completedCount?: number
+  /** 往年未完工 */
+  previousYearUnfinishedCount?: number
+  /** 保质期 */
+  warrantyCount?: number
+  /** 预警项目 */
+  alertProjectCount?: number
+  /** 超期未完工 */
+  overdueUnfinishedCount?: number
+  /** 本月新开工 */
+  newStartThisMonthCount?: number
+}
+
+/** 展示顺序与历史 UI 一致；每项对应 result 中的同名 camelCase 字段（无则 0） */
+const PROJECT_STAT_DEF: { key: keyof ProjectStatisticsResult, label: string, icon: string }[] = [
+  { key: 'newStartThisYearCount', label: '今年新开工', icon: jinNianXinKaiGongIcon },
+  { key: 'previousYearUnfinishedCount', label: '往年未完工', icon: wangNianProjectIcon },
+  { key: 'warrantyCount', label: '保质期', icon: baoZhiQiIcon },
+  { key: 'buildingCount', label: '在建项目', icon: junGongYanShouIcon },
+  { key: 'completedCount', label: '已完工', icon: wanGongIcon },
+  { key: 'alertProjectCount', label: '预警项目', icon: yanQiIcon },
+  { key: 'overdueUnfinishedCount', label: '超期未完工', icon: yuQiProjectIcon },
+  { key: 'totalCount', label: '总项目数', icon: totalProjectIcon },
+  { key: 'newStartThisMonthCount', label: '本月新开工', icon: jinNianXinKaiGongIcon },
+]
+
+const projectStatsLoading = ref(false)
+const projectStats = ref<ProjectStatItem[]>([])
+
+async function fetchProjectStatistics() {
+  if (!canViewProjectDashboardRow.value)
+    return
+  projectStatsLoading.value = true
+  try {
+    const res = await request({
+      url: '/api/pm/business/project/statistics',
+      method: 'get',
+      headers: { 'X-APP-ID': 'pm' },
+    }) as { result?: ProjectStatisticsResult, code?: string | number }
+    const raw = res?.result
+    const data: ProjectStatisticsResult = raw && typeof raw === 'object' ? raw : {}
+    const n = (v: unknown) => {
+      const x = Number(v)
+      return Number.isFinite(x) ? x : 0
+    }
+    const values: Record<keyof ProjectStatisticsResult, number> = {
+      totalCount: n(data.totalCount),
+      buildingCount: n(data.buildingCount),
+      newStartThisYearCount: n(data.newStartThisYearCount),
+      completedCount: n(data.completedCount),
+      previousYearUnfinishedCount: n(data.previousYearUnfinishedCount),
+      warrantyCount: n(data.warrantyCount),
+      alertProjectCount: n(data.alertProjectCount),
+      overdueUnfinishedCount: n(data.overdueUnfinishedCount),
+      newStartThisMonthCount: n(data.newStartThisMonthCount),
+    }
+    projectStats.value = PROJECT_STAT_DEF.map(({ key, label, icon }) => ({
+      value: `${values[key]}个`,
+      label,
+      icon,
+    }))
+  }
+  catch {
+    projectStats.value = PROJECT_STAT_DEF.map(({ label, icon }) => ({
+      value: '0个',
+      label,
+      icon,
+    }))
+  }
+  finally {
+    projectStatsLoading.value = false
+  }
+}
+
+watch(canViewProjectDashboardRow, (ok) => {
+  if (ok)
+    void fetchProjectStatistics()
+}, { immediate: true })
 
 // ---------- 全部项目 / 重点项目（假数据） ----------
 const activeProjectTab = ref('all')
@@ -752,7 +830,7 @@ const workOrderTypeList = computed(() => {
   }))
 })
 
-// ---------- 物联网卡（假数据） ----------
+// ---------- 物联网卡（/api/iot-card/modules/iotCardInfo/getSimStatusNumber，type=1 移动 2 联通 3 电信） ----------
 type SimCarrierKey = 'all' | '移动' | '联通' | '电信'
 
 interface SimOverviewCard {
@@ -785,114 +863,221 @@ const simTabOptions: { label: string, value: SimCarrierKey }[] = [
   { label: '电信', value: '电信' },
 ]
 
-const simPanelMap: Record<SimCarrierKey, SimPanelData> = {
-  all: {
-    alertBadge: 12,
-    pieCarrier: '中国移动',
-    alertCards: [
-      { label: '已停机', value: 124, unit: '处', valueColor: '#ef5350' },
-      { label: '超用量', value: 124, unit: '张', valueColor: '#f59e0b' },
-      { label: '快到期', value: 124, unit: '张', valueColor: '#f6a623' },
-      { label: '预注销', value: 124, unit: '张', valueColor: '#f0b429' },
-    ],
-    summaryCards: [
-      { label: 'SIM卡总数', value: 124, unit: '张', valueColor: '#2f6bff' },
-      { label: 'SIM卡本月新增', value: 124, unit: '处', valueColor: '#2f6bff' },
-      { label: '本月数据用量', value: 124, unit: 'GB', valueColor: '#2f6bff' },
-      { label: 'SIM卡月活度', value: '0.23', unit: '%', valueColor: '#2f6bff' },
-    ],
-    pieData: [
-      { label: '库存', value: 0, percent: 0, color: '#49c3f1' },
-      { label: '可测试', value: 0, percent: 0, color: '#617dff' },
-      { label: '待激活', value: 0, percent: 0, color: '#ffc53d' },
-      { label: '已激活', value: 100, percent: 5.27, color: '#2bc792' },
-      { label: '已停机', value: 0, percent: 0, color: '#ff6b6b' },
-      { label: '预销户', value: 0, percent: 0, color: '#7cc8ff' },
-      { label: '已销户', value: 0, percent: 0, color: '#e9c46a' },
-      { label: '未知', value: 1799, percent: 94.73, color: '#8a8f9c' },
-    ],
-  },
-  移动: {
-    alertBadge: 12,
-    pieCarrier: '中国移动',
-    alertCards: [
-      { label: '已停机', value: 124, unit: '处', valueColor: '#ef5350' },
-      { label: '超用量', value: 124, unit: '张', valueColor: '#f59e0b' },
-      { label: '快到期', value: 124, unit: '张', valueColor: '#f6a623' },
-      { label: '预注销', value: 124, unit: '张', valueColor: '#f0b429' },
-    ],
-    summaryCards: [
-      { label: 'SIM卡总数', value: 124, unit: '张', valueColor: '#2f6bff' },
-      { label: 'SIM卡本月新增', value: 124, unit: '处', valueColor: '#2f6bff' },
-      { label: '本月数据用量', value: 124, unit: 'GB', valueColor: '#2f6bff' },
-      { label: 'SIM卡月活度', value: '0.23', unit: '%', valueColor: '#2f6bff' },
-    ],
-    pieData: [
-      { label: '库存', value: 0, percent: 0, color: '#49c3f1' },
-      { label: '可测试', value: 0, percent: 0, color: '#617dff' },
-      { label: '待激活', value: 0, percent: 0, color: '#ffc53d' },
-      { label: '已激活', value: 100, percent: 5.27, color: '#2bc792' },
-      { label: '已停机', value: 0, percent: 0, color: '#ff6b6b' },
-      { label: '预销户', value: 0, percent: 0, color: '#7cc8ff' },
-      { label: '已销户', value: 0, percent: 0, color: '#e9c46a' },
-      { label: '未知', value: 1799, percent: 94.73, color: '#8a8f9c' },
-    ],
-  },
-  联通: {
-    alertBadge: 4,
-    pieCarrier: '中国联通',
-    alertCards: [
-      { label: '已停机', value: 36, unit: '处', valueColor: '#ef5350' },
-      { label: '超用量', value: 22, unit: '张', valueColor: '#f59e0b' },
-      { label: '快到期', value: 18, unit: '张', valueColor: '#f6a623' },
-      { label: '预注销', value: 9, unit: '张', valueColor: '#f0b429' },
-    ],
-    summaryCards: [
-      { label: 'SIM卡总数', value: 728, unit: '张', valueColor: '#2f6bff' },
-      { label: 'SIM卡本月新增', value: 28, unit: '处', valueColor: '#2f6bff' },
-      { label: '本月数据用量', value: 89, unit: 'GB', valueColor: '#2f6bff' },
-      { label: 'SIM卡月活度', value: '0.41', unit: '%', valueColor: '#2f6bff' },
-    ],
-    pieData: [
-      { label: '库存', value: 12, percent: 1.65, color: '#49c3f1' },
-      { label: '可测试', value: 8, percent: 1.1, color: '#617dff' },
-      { label: '待激活', value: 16, percent: 2.2, color: '#ffc53d' },
-      { label: '已激活', value: 126, percent: 17.31, color: '#2bc792' },
-      { label: '已停机', value: 36, percent: 4.95, color: '#ff6b6b' },
-      { label: '预销户', value: 6, percent: 0.82, color: '#7cc8ff' },
-      { label: '已销户', value: 4, percent: 0.55, color: '#e9c46a' },
-      { label: '未知', value: 520, percent: 71.42, color: '#8a8f9c' },
-    ],
-  },
-  电信: {
-    alertBadge: 3,
-    pieCarrier: '中国电信',
-    alertCards: [
-      { label: '已停机', value: 14, unit: '处', valueColor: '#ef5350' },
-      { label: '超用量', value: 11, unit: '张', valueColor: '#f59e0b' },
-      { label: '快到期', value: 7, unit: '张', valueColor: '#f6a623' },
-      { label: '预注销', value: 5, unit: '张', valueColor: '#f0b429' },
-    ],
-    summaryCards: [
-      { label: 'SIM卡总数', value: 542, unit: '张', valueColor: '#2f6bff' },
-      { label: 'SIM卡本月新增', value: 16, unit: '处', valueColor: '#2f6bff' },
-      { label: '本月数据用量', value: 63, unit: 'GB', valueColor: '#2f6bff' },
-      { label: 'SIM卡月活度', value: '0.31', unit: '%', valueColor: '#2f6bff' },
-    ],
-    pieData: [
-      { label: '库存', value: 10, percent: 1.85, color: '#49c3f1' },
-      { label: '可测试', value: 5, percent: 0.92, color: '#617dff' },
-      { label: '待激活', value: 12, percent: 2.21, color: '#ffc53d' },
-      { label: '已激活', value: 109, percent: 20.11, color: '#2bc792' },
-      { label: '已停机', value: 14, percent: 2.58, color: '#ff6b6b' },
-      { label: '预销户', value: 4, percent: 0.74, color: '#7cc8ff' },
-      { label: '已销户', value: 3, percent: 0.55, color: '#e9c46a' },
-      { label: '未知', value: 385, percent: 71.03, color: '#8a8f9c' },
-    ],
-  },
+const simDashboardData = ref<SimPanelData | null>(null)
+const simLoading = ref(false)
+
+const EMPTY_SIM_PANEL: SimPanelData = {
+  alertBadge: 0,
+  pieCarrier: '',
+  alertCards: [],
+  summaryCards: [],
+  pieData: [],
 }
 
-const currentSimPanel = computed(() => simPanelMap[simTab.value] ?? simPanelMap.all)
+/** 与接口 `result` 一致（与其它首页接口相同的外层 success/code/result 结构） */
+interface SimStatusResult {
+  thisMonthCardAdd?: number
+  suspendNum?: number
+  testNum?: number
+  totalNum?: number
+  readyNum?: number
+  actNum?: number
+  thisMonthDataUse?: number
+  activeCardPct?: number
+  inactNum?: number
+  preTerNum?: number
+}
+
+const SIM_STATUS_KEYS = [
+  'thisMonthCardAdd',
+  'suspendNum',
+  'testNum',
+  'totalNum',
+  'readyNum',
+  'actNum',
+  'thisMonthDataUse',
+  'activeCardPct',
+  'inactNum',
+  'preTerNum',
+] as const satisfies readonly (keyof SimStatusResult)[]
+
+/** 告警区仅 suspendNum 在 result 中有对应字段，其余三项接口未提供，固定展示 0 */
+const SIM_ALERT_DEF: { label: string, field?: keyof SimStatusResult, unit: string, valueColor: string }[] = [
+  { label: '已停机', field: 'suspendNum', unit: '处', valueColor: '#ef5350' },
+  { label: '超用量', unit: '张', valueColor: '#f59e0b' },
+  { label: '快到期', unit: '张', valueColor: '#f6a623' },
+  { label: '预注销', unit: '张', valueColor: '#f0b429' },
+]
+
+const SIM_SUMMARY_DEF: { label: string, field: keyof SimStatusResult, unit: string, format: 'int' | 'decimal2' | 'gb' }[] = [
+  { label: 'SIM卡总数', field: 'totalNum', unit: '张', format: 'int' },
+  { label: 'SIM卡本月新增', field: 'thisMonthCardAdd', unit: '处', format: 'int' },
+  { label: '本月数据用量', field: 'thisMonthDataUse', unit: 'GB', format: 'gb' },
+  { label: 'SIM卡月活度', field: 'activeCardPct', unit: '%', format: 'decimal2' },
+]
+
+/** 饼图：仅使用 result 内生命周期相关字段（6 项） */
+const SIM_PIE_DEF: { field: keyof SimStatusResult, label: string, color: string }[] = [
+  { field: 'inactNum', label: '库存', color: '#49c3f1' },
+  { field: 'testNum', label: '可测试', color: '#617dff' },
+  { field: 'readyNum', label: '待激活', color: '#ffc53d' },
+  { field: 'actNum', label: '已激活', color: '#2bc792' },
+  { field: 'suspendNum', label: '已停机', color: '#ff6b6b' },
+  { field: 'preTerNum', label: '预销户', color: '#7cc8ff' },
+]
+
+function pickSimNum(obj: Record<string, unknown>, key: keyof SimStatusResult): number {
+  const v = obj[key as string]
+  if (v == null || v === '')
+    return 0
+  const n = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(n) ? n : 0
+}
+
+function formatSimSummaryValue(v: number, mode: 'int' | 'decimal2' | 'gb'): string {
+  if (mode === 'int')
+    return String(Math.round(v))
+  if (mode === 'decimal2')
+    return v.toFixed(2)
+  if (mode === 'gb') {
+    if (Number.isInteger(v))
+      return String(v)
+    return v.toFixed(2).replace(/\.?0+$/, '')
+  }
+  return String(v)
+}
+
+function mergeRecordsSum(parts: Record<string, unknown>[]): Record<string, unknown> {
+  const merged: Record<string, unknown> = {}
+  for (const key of SIM_STATUS_KEYS) {
+    merged[key] = parts.reduce((s, p) => s + pickSimNum(p, key), 0)
+  }
+  return merged
+}
+
+function mergeWeightedPctByTotal(
+  parts: Record<string, unknown>[],
+  totalKey: keyof SimStatusResult,
+  pctKey: keyof SimStatusResult,
+): number {
+  let sumW = 0
+  let sumT = 0
+  for (const p of parts) {
+    const t = pickSimNum(p, totalKey)
+    const pct = pickSimNum(p, pctKey)
+    sumT += t
+    sumW += pct * t
+  }
+  if (sumT <= 0)
+    return 0
+  return sumW / sumT
+}
+
+function carrierPieLabel(tab: SimCarrierKey): string {
+  if (tab === 'all')
+    return '全部运营商'
+  if (tab === '移动')
+    return '中国移动'
+  if (tab === '联通')
+    return '中国联通'
+  if (tab === '电信')
+    return '中国电信'
+  return ''
+}
+
+function buildSimPieData(data: Record<string, unknown>): SimPieItem[] {
+  const slices = SIM_PIE_DEF.map(def => ({
+    label: def.label,
+    value: pickSimNum(data, def.field),
+    color: def.color,
+  }))
+  const sum = slices.reduce((s, x) => s + x.value, 0) || 1
+  return slices.map(s => ({
+    ...s,
+    percent: (s.value / sum) * 100,
+  }))
+}
+
+function buildPanelFromResult(data: Record<string, unknown>, pieCarrier: string): SimPanelData {
+  const alertCards: SimOverviewCard[] = SIM_ALERT_DEF.map((def) => {
+    const v = def.field != null ? pickSimNum(data, def.field) : 0
+    return {
+      label: def.label,
+      value: Math.round(v),
+      unit: def.unit,
+      valueColor: def.valueColor,
+    }
+  })
+  const summaryCards: SimOverviewCard[] = SIM_SUMMARY_DEF.map((def) => {
+    const v = pickSimNum(data, def.field)
+    return {
+      label: def.label,
+      value: formatSimSummaryValue(v, def.format),
+      unit: def.unit,
+      valueColor: '#2f6bff',
+    }
+  })
+  return {
+    alertBadge: 0,
+    pieCarrier,
+    alertCards,
+    summaryCards,
+    pieData: buildSimPieData(data),
+  }
+}
+
+async function requestSimStatusRaw(type: 1 | 2 | 3): Promise<Record<string, unknown>> {
+  const res = await request({
+    url: '/api/iot-card/modules/iotCardInfo/getSimStatusNumber',
+    method: 'get',
+    params: { type },
+    headers: { 'X-APP-ID': 'iot-card' },
+  }) as { result?: Record<string, unknown> }
+  const raw = res?.result
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+}
+
+async function fetchSimDashboard() {
+  if (!canViewIotCardDashboard.value)
+    return
+  simLoading.value = true
+  try {
+    const tab = simTab.value
+    const pieLabel = carrierPieLabel(tab)
+    if (tab === 'all') {
+      const [a, b, c] = await Promise.all([
+        requestSimStatusRaw(1),
+        requestSimStatusRaw(2),
+        requestSimStatusRaw(3),
+      ])
+      const merged = mergeRecordsSum([a, b, c])
+      merged.activeCardPct = mergeWeightedPctByTotal([a, b, c], 'totalNum', 'activeCardPct')
+      simDashboardData.value = buildPanelFromResult(merged, pieLabel)
+    }
+    else {
+      const typeMap: Record<Exclude<SimCarrierKey, 'all'>, 1 | 2 | 3> = {
+        移动: 1,
+        联通: 2,
+        电信: 3,
+      }
+      const raw = await requestSimStatusRaw(typeMap[tab])
+      simDashboardData.value = buildPanelFromResult(raw, pieLabel)
+    }
+  }
+  catch {
+    simDashboardData.value = buildPanelFromResult({}, carrierPieLabel(simTab.value))
+  }
+  finally {
+    simLoading.value = false
+  }
+}
+
+watch([simTab, canViewIotCardDashboard], () => {
+  if (canViewIotCardDashboard.value)
+    void fetchSimDashboard()
+}, { immediate: true })
+
+const currentSimPanel = computed(() => simDashboardData.value ?? EMPTY_SIM_PANEL)
 const simAlertCards = computed(() => currentSimPanel.value.alertCards)
 const simSummaryCards = computed(() => currentSimPanel.value.summaryCards)
 const simPieCarrier = computed(() => currentSimPanel.value.pieCarrier)
@@ -1089,15 +1274,17 @@ function pieStyle(data: { percent: number, color: string }[]) {
             <div class="box-head">
               <span class="box-title">项目状态</span>
             </div>
-            <div class="project-stats-grid">
-              <div v-for="(s, i) in projectStats" :key="i" class="project-stat-card">
-                <img :src="s.icon" :alt="s.label" class="stat-icon stat-icon-img">
-                <div class="stat-content">
-                  <span class="stat-value">{{ s.value }}</span>
-                  <span class="stat-label">{{ s.label }}</span>
+            <Spin :spinning="projectStatsLoading">
+              <div class="project-stats-grid">
+                <div v-for="(s, i) in projectStats" :key="i" class="project-stat-card">
+                  <img :src="s.icon" :alt="s.label" class="stat-icon stat-icon-img">
+                  <div class="stat-content">
+                    <span class="stat-value">{{ s.value }}</span>
+                    <span class="stat-label">{{ s.label }}</span>
+                  </div>
                 </div>
               </div>
-            </div>
+            </Spin>
           </div>
         </Col>
 
@@ -1332,47 +1519,49 @@ function pieStyle(data: { percent: number, color: string }[]) {
                 </button>
               </div>
             </div>
-            <div class="sim-layout">
-              <div class="sim-main">
-                <div class="sim-card-row">
-                  <div v-for="(card, i) in simAlertCards" :key="`alert-${i}`" class="sim-card sim-card-alert">
-                    <span class="sim-card-label">{{ card.label }}</span>
-                    <span class="sim-card-value" :style="{ color: card.valueColor }">
-                      <span class="sim-card-number">{{ card.value }}</span>
-                      <span class="sim-card-unit">{{ card.unit }}</span>
-                    </span>
-                  </div>
-                </div>
-                <div class="sim-card-row">
-                  <div v-for="(card, i) in simSummaryCards" :key="`summary-${i}`" class="sim-card sim-card-summary">
-                    <span class="sim-card-label">{{ card.label }}</span>
-                    <span class="sim-card-value" :style="{ color: card.valueColor }">
-                      <span class="sim-card-number">{{ card.value }}</span>
-                      <span class="sim-card-unit">{{ card.unit }}</span>
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div class="sim-pie-panel">
-                <div class="sim-pie-wrap">
-                  <div class="sim-pie-chart">
-                    <div class="pie-chart sim-pie" :style="pieStyle(simPieData)" />
-                    <div class="sim-pie-center">
-                      <span class="sim-pie-total">{{ simPieTotal }}</span>
-                      <span class="sim-pie-carrier">{{ simPieCarrier }}</span>
+            <Spin :spinning="simLoading">
+              <div class="sim-layout">
+                <div class="sim-main">
+                  <div class="sim-card-row">
+                    <div v-for="(card, i) in simAlertCards" :key="`alert-${i}`" class="sim-card sim-card-alert">
+                      <span class="sim-card-label">{{ card.label }}</span>
+                      <span class="sim-card-value" :style="{ color: card.valueColor }">
+                        <span class="sim-card-number">{{ card.value }}</span>
+                        <span class="sim-card-unit">{{ card.unit }}</span>
+                      </span>
                     </div>
                   </div>
-                  <div class="sim-pie-legend">
-                    <div v-for="(p, i) in simPieData" :key="i" class="legend-item">
-                      <span class="dot" :style="{ background: p.color }" />
-                      <span class="legend-name">{{ p.label }}</span>
-                      <span class="legend-value">{{ p.value }}</span>
-                      <span class="legend-percent">{{ p.percent.toFixed(2) }}%</span>
+                  <div class="sim-card-row">
+                    <div v-for="(card, i) in simSummaryCards" :key="`summary-${i}`" class="sim-card sim-card-summary">
+                      <span class="sim-card-label">{{ card.label }}</span>
+                      <span class="sim-card-value" :style="{ color: card.valueColor }">
+                        <span class="sim-card-number">{{ card.value }}</span>
+                        <span class="sim-card-unit">{{ card.unit }}</span>
+                      </span>
                     </div>
                   </div>
                 </div>
+                <div class="sim-pie-panel">
+                  <div class="sim-pie-wrap">
+                    <div class="sim-pie-chart">
+                      <div class="pie-chart sim-pie" :style="pieStyle(simPieData)" />
+                      <div class="sim-pie-center">
+                        <span class="sim-pie-total">{{ simPieTotal }}</span>
+                        <span class="sim-pie-carrier">{{ simPieCarrier }}</span>
+                      </div>
+                    </div>
+                    <div class="sim-pie-legend">
+                      <div v-for="(p, i) in simPieData" :key="i" class="legend-item">
+                        <span class="dot" :style="{ background: p.color }" />
+                        <span class="legend-name">{{ p.label }}</span>
+                        <span class="legend-value">{{ p.value }}</span>
+                        <span class="legend-percent">{{ Number.isFinite(p.percent) ? p.percent.toFixed(2) : '0.00' }}%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
+            </Spin>
           </div>
         </Col>
 
@@ -2105,7 +2294,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 /* 项目状态 */
 .project-stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   flex: 1;
   margin-top: 8px;
@@ -2488,7 +2677,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 
 .sim-card-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -2498,9 +2687,11 @@ function pieStyle(data: { percent: number, color: string }[]) {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-width: 0;
   min-height: 72px;
   padding: 12px 8px;
   border-radius: 12px;
+  box-sizing: border-box;
 }
 
 .sim-card-alert {
@@ -2518,25 +2709,30 @@ function pieStyle(data: { percent: number, color: string }[]) {
   align-items: flex-end;
   justify-content: center;
   gap: 2px;
+  max-width: 100%;
   line-height: 1;
   font-weight: 700;
 }
 
 .sim-card-number {
-  font-size: 30px;
+  font-size: 26px;
   line-height: 1;
 }
 
 .sim-card-unit {
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.2;
   margin-bottom: 2px;
 }
 
 .sim-card-label {
+  width: 100%;
+  max-width: 100%;
   font-size: 13px;
   color: #5d6780;
   line-height: 1.2;
+  text-align: center;
+  overflow-wrap: break-word;
 }
 .sim-pie-panel {
   display: flex;
