@@ -686,14 +686,14 @@ interface ProjectStatisticsResult {
 
 /** 展示顺序与历史 UI 一致；每项对应 result 中的同名 camelCase 字段（无则 0） */
 const PROJECT_STAT_DEF: { key: keyof ProjectStatisticsResult, label: string, icon: string }[] = [
+  { key: 'totalCount', label: '总项目数', icon: totalProjectIcon },
+  { key: 'completedCount', label: '已完工', icon: wanGongIcon },
+  { key: 'buildingCount', label: '在建项目', icon: junGongYanShouIcon },
   { key: 'newStartThisYearCount', label: '今年新开工', icon: jinNianXinKaiGongIcon },
   { key: 'previousYearUnfinishedCount', label: '往年未完工', icon: wangNianProjectIcon },
   { key: 'warrantyCount', label: '保质期', icon: baoZhiQiIcon },
-  { key: 'buildingCount', label: '在建项目', icon: junGongYanShouIcon },
-  { key: 'completedCount', label: '已完工', icon: wanGongIcon },
   { key: 'alertProjectCount', label: '预警项目', icon: yanQiIcon },
   { key: 'overdueUnfinishedCount', label: '超期未完工', icon: yuQiProjectIcon },
-  { key: 'totalCount', label: '总项目数', icon: totalProjectIcon },
   { key: 'newStartThisMonthCount', label: '本月新开工', icon: jinNianXinKaiGongIcon },
 ]
 
