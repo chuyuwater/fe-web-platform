@@ -825,7 +825,10 @@ async function fetchProjectList() {
   }
   projectListLoading.value = true
   try {
-    const params: Record<string, number> = {}
+    const params: Record<string, number> = {
+      pageSize: 5,
+      pageNo: 1,
+    }
     if (activeProjectTab.value === 'key')
       params.isKeyProject = 1
 
@@ -833,7 +836,7 @@ async function fetchProjectList() {
       url: '/api/pm/business/project/queryList',
       method: 'get',
       headers: { 'X-APP-ID': 'pm' },
-      params: Object.keys(params).length ? params : undefined,
+      params,
     }) as { result?: PmProjectQueryListItem[] }
 
     const list = Array.isArray(res?.result) ? res.result : []
