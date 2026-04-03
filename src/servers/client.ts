@@ -54,6 +54,40 @@ export interface TreeNode<T = unknown> {
   children?: TreeNode<T>[]
 }
 
+/** /client/entry 返回的原始节点：data 为资源扁平字段（与 ResourceTreeRes 一致） */
+export type ClientEntryTreeNodeRaw = TreeNode<Partial<ResourceTreeRes>>
+
+/**
+ * 将 entry 接口返回的树转为与 /client/res 一致的 ResTreeDTO 结构，供 Menu、getResFromNode 使用
+ */
+export function normalizeEntryTreeToResTree(
+  nodes: ClientEntryTreeNodeRaw[] | null | undefined,
+): TreeNode<ResTreeDTO>[] {
+  if (!nodes?.length)
+    return []
+  return nodes.map((node) => {
+    const d = node.data ?? {}
+    const res: ResourceTreeRes = {
+      id: String(d.id ?? ''),
+      nameCn: String(d.nameCn ?? ''),
+      appId: String(d.appId ?? ''),
+      customId: d.customId,
+      parentId: d.parentId,
+      idPath: d.idPath,
+      clientType: d.clientType,
+      icon: d.icon,
+      routeLink: d.routeLink,
+      showOrder: d.showOrder,
+      hidden: d.hidden,
+      showLevel: d.showLevel,
+    }
+    return {
+      data: { res },
+      children: normalizeEntryTreeToResTree(node.children as ClientEntryTreeNodeRaw[] | undefined),
+    }
+  })
+}
+
 /** 从后端菜单树节点中取出 res（兼容 data.res 或直接 res） */
 export function getResFromNode(node: TreeNode<ResTreeDTO>): ResourceTreeRes | undefined {
   const d = (node as TreeNode<ResTreeDTO>).data ?? (node as any).data
@@ -161,29 +195,64 @@ export function overwriteQuickLinks(resIds: string[], clientType: number = CLIEN
 export const RES_TYPE_MENU = 0
 export const RES_TYPE_BUTTON = 1
 
+/** listAppMenuTree 可选参数 */
+export interface ListAppMenuTreeOptions {
+  resType?: number
+  /** 菜单导航模式下按父级资源的 customId 拉取子菜单 */
+  parentCustomId?: string
+}
+
 /**
  * 获取当前用户、当前组织下、指定应用的资源树（菜单）
- * 用于点击导航栏应用后渲染左侧菜单
+ * 用于点击导航栏应用后渲染左侧菜单；菜单模式下可传 parentCustomId 限定父级
  * @param appId 应用 ID
- * @param resType 资源类型，默认 0（菜单/页面）
+ * @param options.resType 资源类型，默认 0（菜单/页面）
+ * @param options.parentCustomId 父级 customId，有值时作为查询参数传给后端
  */
 export function listAppMenuTree(
   appId: string,
-  resType: number = RES_TYPE_MENU,
+  options?: ListAppMenuTreeOptions,
 ): Promise<TreeNode<ResTreeDTO>[]> {
+  const resType = options?.resType ?? RES_TYPE_MENU
+  const params: Record<string, string | number | boolean> = {
+    clientType: CLIENT_TYPE_PC,
+    withPerm: false,
+    resType,
+  }
+  const parentCustomId = options?.parentCustomId?.trim()
+  if (parentCustomId)
+    params.parentCustomId = parentCustomId
   return request({
     url: '/api/portal/v1/client/res',
     method: 'get',
     headers: appId ? { 'X-APP-ID': appId } : undefined,
-    params: {
-      clientType: CLIENT_TYPE_PC,
-      withPerm: false,
-      resType,
-    },
+    params,
   })
     .then((res: any) => (Array.isArray(res) ? res : res?.data ?? []))
     .catch((err: any) => {
       message.error(err?.message || err?.msg || '获取菜单失败')
+      return []
+    })
+}
+
+/**
+ * 获取统一入口菜单树（导航栏展示一级，侧栏展示各入口下的子菜单）
+ * GET /api/portal/v1/client/entry
+ */
+export function listClientEntry(): Promise<TreeNode<ResTreeDTO>[]> {
+  return request({
+    url: '/api/portal/v1/client/entry',
+    method: 'get',
+    params: {
+      clientType: CLIENT_TYPE_PC,
+    },
+  })
+    .then((res: any) => {
+      const raw = Array.isArray(res) ? res : res?.data ?? []
+      return normalizeEntryTreeToResTree(raw)
+    })
+    .catch((err: any) => {
+      message.error(err?.message || err?.msg || '获取入口菜单失败')
       return []
     })
 }
