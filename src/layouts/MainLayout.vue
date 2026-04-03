@@ -613,7 +613,7 @@ function getAppIconSrc(icon: string | undefined): string {
       <div class="header-content">
         <div class="logo">
           <img src="/logo-badge.png" alt="logo" class="logo-image">
-          <span class="logo-text">楚禹数字平台</span>
+          <span class="logo-text">数字平台</span>
         </div>
         <div class="header-right">
           <div ref="menuContainerRef" class="header-right-menu">
@@ -942,7 +942,7 @@ function getAppIconSrc(icon: string | undefined): string {
         align-items: center;
         justify-content: center;
         height: 100%;
-        padding: 12px 20px;
+        padding: 12px;
         cursor: pointer;
         transition: all 0.3s ease;
         color: #212529;
