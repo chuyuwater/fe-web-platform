@@ -235,6 +235,20 @@ function findEntryRootForMicroPath(roots: TreeNode<ResTreeDTO>[], path: string):
   return null
 }
 
+/**
+ * 顶栏当前选中的入口根 id（存在 selectApplication）在 entry 一级列表中查找。
+ * 用于：子页面仅出现在 /client/res 子树、entry 树无对应深层节点时，避免路由同步误判并清空侧栏。
+ */
+function findEntryRootByResourceId(roots: TreeNode<ResTreeDTO>[], rootResId: string): TreeNode<ResTreeDTO> | null {
+  if (!rootResId || rootResId === 'home')
+    return null
+  for (const r of roots) {
+    if (getResFromNode(r)?.id === rootResId)
+      return r
+  }
+  return null
+}
+
 /** 菜单模式下：按入口根节点的 appId + customId（parentCustomId）拉取侧栏 */
 async function fetchEntrySideMenuForRoot(root: TreeNode<ResTreeDTO> | null) {
   if (!root) {
@@ -256,7 +270,10 @@ function syncEntryLayoutFromRoute() {
     appMenuTree.value = []
     return
   }
-  const root = findEntryRootForMicroPath(entryTree.value, route.path)
+  let root = findEntryRootForMicroPath(entryTree.value, route.path)
+  if (!root && selectApplication.value !== 'home') {
+    root = findEntryRootByResourceId(entryTree.value, selectApplication.value)
+  }
   if (root) {
     selectApplication.value = getResFromNode(root)?.id ?? 'home'
     void fetchEntrySideMenuForRoot(root)
