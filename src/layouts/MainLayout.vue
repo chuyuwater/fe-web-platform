@@ -1068,6 +1068,18 @@ function getAppIconSrc(icon: string | undefined): string {
   border-bottom: 1px solid #f0f0f0;
 }
 
+:global(.header-more-dropdown-overlay .header-more-dropdown-search .ant-input-affix-wrapper) {
+  height: 32px;
+  min-height: 32px;
+  padding-block: 0;
+  display: flex;
+  align-items: center;
+}
+
+:global(.header-more-dropdown-overlay .header-more-dropdown-search .ant-input-affix-wrapper .ant-input) {
+  line-height: 22px;
+}
+
 :global(.header-more-dropdown-overlay .header-more-dropdown-menu-wrap) {
   flex: 1;
   min-height: 0;
@@ -1088,6 +1100,11 @@ function getAppIconSrc(icon: string | undefined): string {
   align-items: center;
   gap: 8px;
 
+  .ant-dropdown-menu-title-content {
+    display: flex;
+    align-items: center;
+  }
+
   .nav-app-icon,
   .nav-app-icon-default {
     flex-shrink: 0;
@@ -1095,8 +1112,9 @@ function getAppIconSrc(icon: string | undefined): string {
 
   .nav-app-icon,
   .nav-app-icon-dropdown {
-    width: 18px;
-    height: 18px;
+    width: 14px;
+    height: 14px;
+    margin-right: 6px;
     object-fit: contain;
   }
 
