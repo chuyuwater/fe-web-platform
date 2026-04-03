@@ -206,8 +206,7 @@ export interface ListAppMenuTreeOptions {
  * 获取当前用户、当前组织下、指定应用的资源树（菜单）
  * 用于点击导航栏应用后渲染左侧菜单；菜单模式下可传 parentCustomId 限定父级
  * @param appId 应用 ID
- * @param options.resType 资源类型，默认 0（菜单/页面）
- * @param options.parentCustomId 父级 customId，有值时作为查询参数传给后端
+ * @param options 可选；`resType` 默认菜单类型，`parentCustomId` 有值时作为查询参数传给后端，见 {@link ListAppMenuTreeOptions}
  */
 export function listAppMenuTree(
   appId: string,
