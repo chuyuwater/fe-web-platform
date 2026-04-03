@@ -1053,6 +1053,7 @@ function getAppIconSrc(icon: string | undefined): string {
 :global(.header-more-dropdown-overlay) {
   padding: 0;
   overflow: hidden;
+  box-shadow: 2px 2px 8px 1px #5858587a;
 }
 
 :global(.header-more-dropdown-overlay .header-more-dropdown-inner) {
