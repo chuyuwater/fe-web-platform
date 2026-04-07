@@ -14,7 +14,7 @@ import { Menu } from 'ant-design-vue'
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
-import { getResFromNode } from '@/servers/client'
+import { getResFromNode, resourceShellSubPath } from '@/servers/client'
 
 const props = withDefaults(
   defineProps<{
@@ -85,8 +85,8 @@ function buildMenuItemsAndPathMap(
     const nameCn = res?.nameCn ?? ''
     /** 图标来自接口 /api/portal/v1/client/res 的 res.icon 字段 */
     const icon = renderMenuIcon(res?.icon)
-    /** 用菜单的 customId 作为 subPath，无则用 routeLink */
-    const subPath = res?.customId ?? res?.routeLink ?? ''
+    /** 壳路由 path 段：与 MainLayout/MicroApp 一致，优先 routeLink 再 customId */
+    const subPath = resourceShellSubPath(res)
     const key = res?.id ?? subPath ?? String(Math.random())
 
     const children = node.children ?? (node as any).children

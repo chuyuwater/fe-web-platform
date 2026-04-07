@@ -95,6 +95,19 @@ export function getResFromNode(node: TreeNode<ResTreeDTO>): ResourceTreeRes | un
   return res
 }
 
+/**
+ * 壳路由 /micro/:appId/:path* 使用的 path 段：**优先 routeLink**（非 http(s) 完整地址），否则 customId。
+ * 去掉首尾空白与首尾斜杠，保留中间 `/`。
+ */
+export function resourceShellSubPath(res: ResourceTreeRes | undefined): string {
+  if (!res)
+    return ''
+  const link = (res.routeLink ?? '').trim()
+  if (link && !/^https?:\/\//i.test(link))
+    return link.replace(/^\/+/g, '').replace(/\/+$/g, '')
+  return (res.customId ?? '').trim().replace(/^\/+/g, '').replace(/\/+$/g, '')
+}
+
 /** 用户组织 DTO（当前用户的组织树节点） */
 export interface UserOrgDTO {
   userId: string

@@ -2795,7 +2795,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 
 .sim-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(220px, 0.88fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(240px, 1.05fr);
   gap: 12px;
   flex: 1;
   min-height: 0;

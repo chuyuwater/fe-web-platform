@@ -11,7 +11,7 @@ import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
 import OrgSwitcher from '@/components/OrgSwitcher.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
-import { getResFromNode, listAppMenuTree, listApps, listClientEntry } from '@/servers/client'
+import { getResFromNode, listAppMenuTree, listApps, listClientEntry, resourceShellSubPath } from '@/servers/client'
 import {
   getUserCustomStyle,
   logout,
@@ -177,40 +177,13 @@ const indicatorStyle = reactive({
   width: '0px',
 })
 
-/**
- * 壳路由 /micro/:appId/:path* 的 path 段应使用资源的 customId。
- * routeLink 常为子应用内真实地址或完整 URL，只给 MicroApp/wujie 解析，勿拼进壳路由，否则易 404。
- */
-function normalizeMicroSubSegment(s: string | undefined): string {
-  return (s ?? '').trim().replace(/^\/+/, '')
-}
-
-/** 仅按 customId 找第一个可跳转叶子，与 MicroApp 中按 customId 查 routeLink 一致 */
-function getFirstLeafAppIdAndCustomSubPath(nodes: TreeNode<ResTreeDTO>[]): { appId: string, subPath: string } | null {
-  for (const node of nodes) {
-    const res = getResFromNode(node)
-    if (res?.hidden === 1)
-      continue
-    const children = node.children ?? (node as any).children
-    const sub = normalizeMicroSubSegment(res?.customId)
-    if (sub && res?.appId && !(Array.isArray(children) && children.length > 0))
-      return { appId: res.appId, subPath: sub }
-    if (Array.isArray(children) && children.length > 0) {
-      const found = getFirstLeafAppIdAndCustomSubPath(children)
-      if (found)
-        return found
-    }
-  }
-  return null
-}
-
-/** 从菜单树中取第一个叶子节点的 path（用于进入应用时默认跳转，以 customId 为 subPath） */
+/** 从菜单树中取第一个叶子节点的 path（壳 path 段：优先 routeLink，否则 customId） */
 function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
   for (const node of nodes) {
     const res = getResFromNode(node)
     if (res?.hidden === 1)
       continue
-    const subPath = res?.customId ?? res?.routeLink
+    const subPath = resourceShellSubPath(res)
     const children = node.children ?? (node as any).children
     if (subPath && !(Array.isArray(children) && children.length > 0))
       return subPath
@@ -223,14 +196,14 @@ function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
   return null
 }
 
-/** 侧栏子树中第一个可跳转叶子（含 appId + subPath） */
+/** 侧栏子树中第一个可跳转叶子（壳 path 段与 resourceShellSubPath 一致） */
 function getFirstLeafAppIdAndSubPath(nodes: TreeNode<ResTreeDTO>[]): { appId: string, subPath: string } | null {
   for (const node of nodes) {
     const res = getResFromNode(node)
     if (res?.hidden === 1)
       continue
     const children = node.children ?? (node as any).children
-    const subPath = res?.customId ?? res?.routeLink
+    const subPath = resourceShellSubPath(res)
     if (subPath && res?.appId && !(Array.isArray(children) && children.length > 0))
       return { appId: res.appId, subPath }
     if (Array.isArray(children) && children.length > 0) {
@@ -246,7 +219,7 @@ function microPathMatchesRoute(path: string, node: TreeNode<ResTreeDTO>): boolea
   const res = getResFromNode(node)
   if (!res?.appId)
     return false
-  const sub = res.customId ?? res.routeLink ?? ''
+  const sub = resourceShellSubPath(res)
   if (!sub)
     return false
   const full = joinPath(getMicroRoutePrefix(res.appId), sub)
@@ -546,12 +519,12 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
   }
   if (isSingleEntryRootWithoutChildren(root)) {
     await fetchAppMenu(rootRes.appId)
-    const seg = normalizeMicroSubSegment(rootRes.customId)
+    const seg = resourceShellSubPath(rootRes)
     if (seg) {
       router.push(joinPath(getMicroRoutePrefix(rootRes.appId), seg))
       return
     }
-    const leaf = getFirstLeafAppIdAndCustomSubPath(appMenuTree.value)
+    const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
     if (leaf) {
       router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
       return
@@ -561,12 +534,12 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
   }
   const parentCustomId = rootRes.customId?.trim() || undefined
   await fetchAppMenu(rootRes.appId, parentCustomId)
-  const leaf = getFirstLeafAppIdAndCustomSubPath(appMenuTree.value) ?? getFirstLeafAppIdAndSubPath(appMenuTree.value)
+  const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
     router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
     return
   }
-  const rootSeg = normalizeMicroSubSegment(rootRes.customId)
+  const rootSeg = resourceShellSubPath(rootRes)
   if (rootSeg) {
     router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootSeg))
     return
@@ -585,12 +558,12 @@ async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
   }
   if (isSingleEntryRootWithoutChildren(root)) {
     await fetchAppMenu(rootRes.appId)
-    const seg = normalizeMicroSubSegment(rootRes.customId)
+    const seg = resourceShellSubPath(rootRes)
     if (seg) {
       router.push(joinPath(getMicroRoutePrefix(rootRes.appId), seg))
       return
     }
-    const leaf = getFirstLeafAppIdAndCustomSubPath(appMenuTree.value)
+    const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
     if (leaf) {
       router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
       return
@@ -600,12 +573,12 @@ async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
   }
   const parentCustomId = rootRes.customId?.trim() || undefined
   await fetchAppMenu(rootRes.appId, parentCustomId)
-  const leaf = getFirstLeafAppIdAndCustomSubPath(appMenuTree.value) ?? getFirstLeafAppIdAndSubPath(appMenuTree.value)
+  const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
     router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
     return
   }
-  const rootSeg = normalizeMicroSubSegment(rootRes.customId)
+  const rootSeg = resourceShellSubPath(rootRes)
   if (rootSeg) {
     router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootSeg))
     return
