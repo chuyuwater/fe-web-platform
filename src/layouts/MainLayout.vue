@@ -500,19 +500,26 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
   }
   if (isSingleEntryRootWithoutChildren(root)) {
     await fetchAppMenu(rootRes.appId)
-    const sub = (rootRes.customId ?? rootRes.routeLink ?? '').trim()
-    router.push(sub ? joinPath(getMicroRoutePrefix(rootRes.appId), sub) : getMicroRoutePrefix(rootRes.appId))
+    const seg = (rootRes.customId ?? '').trim()
+    router.push({
+      path: seg ? joinPath(getMicroRoutePrefix(rootRes.appId), seg) : getMicroRoutePrefix(rootRes.appId),
+      query: rootRes.routeLink ? { routeLink: rootRes.routeLink } : {},
+    })
     return
   }
   const parentCustomId = rootRes.customId?.trim() || undefined
   await fetchAppMenu(rootRes.appId, parentCustomId)
   const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
-    router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
+    router.push({ path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath), query: {} })
     return
   }
-  if (rootRes.customId || rootRes.routeLink) {
-    router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootRes.customId ?? rootRes.routeLink ?? ''))
+  const seg = (rootRes.customId ?? '').trim()
+  if (seg) {
+    router.push({
+      path: joinPath(getMicroRoutePrefix(rootRes.appId), seg),
+      query: rootRes.routeLink ? { routeLink: rootRes.routeLink } : {},
+    })
     return
   }
   message.warning('该菜单下暂无可打开页面')
@@ -529,19 +536,26 @@ async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
   }
   if (isSingleEntryRootWithoutChildren(root)) {
     await fetchAppMenu(rootRes.appId)
-    const sub = (rootRes.customId ?? rootRes.routeLink ?? '').trim()
-    router.push(sub ? joinPath(getMicroRoutePrefix(rootRes.appId), sub) : getMicroRoutePrefix(rootRes.appId))
+    const seg = (rootRes.customId ?? '').trim()
+    router.push({
+      path: seg ? joinPath(getMicroRoutePrefix(rootRes.appId), seg) : getMicroRoutePrefix(rootRes.appId),
+      query: rootRes.routeLink ? { routeLink: rootRes.routeLink } : {},
+    })
     return
   }
   const parentCustomId = rootRes.customId?.trim() || undefined
   await fetchAppMenu(rootRes.appId, parentCustomId)
   const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
-    router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
+    router.push({ path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath), query: {} })
     return
   }
-  if (rootRes.customId || rootRes.routeLink) {
-    router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootRes.customId ?? rootRes.routeLink ?? ''))
+  const seg = (rootRes.customId ?? '').trim()
+  if (seg) {
+    router.push({
+      path: joinPath(getMicroRoutePrefix(rootRes.appId), seg),
+      query: rootRes.routeLink ? { routeLink: rootRes.routeLink } : {},
+    })
     return
   }
   message.warning('该菜单下暂无可打开页面')

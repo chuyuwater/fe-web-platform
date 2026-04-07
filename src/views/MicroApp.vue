@@ -49,6 +49,16 @@ function findRouteLinkByCustomId(nodes: TreeNode<ResTreeDTO>[], customId: string
 const appUrl = computed(() => {
   const id = appId.value ?? ''
   const customId = subPath.value ?? ''
+  const qRouteLink = route.query?.routeLink
+  if (typeof qRouteLink === 'string' && qRouteLink.trim()) {
+    const raw = qRouteLink.trim()
+    try {
+      return decodeURIComponent(raw)
+    }
+    catch {
+      return raw
+    }
+  }
   const routeLink = findRouteLinkByCustomId(appMenuTree?.value ?? [], customId)
   if (routeLink)
     return routeLink

@@ -186,6 +186,21 @@ async function fetchMessageList() {
   }
 }
 
+/** 消息中心：仅拉取总数，用于顶部数量展示（避免必须切换到消息 Tab 才显示） */
+async function refreshMessageCount() {
+  try {
+    const res = await getMessageList({
+      page: 1,
+      size: 1,
+      msgType: 0,
+    })
+    messageTotal.value = res.total ?? 0
+  }
+  catch {
+    messageTotal.value = 0
+  }
+}
+
 /** 告警中心：读取收件箱中的告警消息（msgType=1），最多展示 5 条 */
 async function fetchAlarmList() {
   alarmLoading.value = true
@@ -306,7 +321,7 @@ watch(activeMainTab, (v) => {
 async function refreshTodoCounts() {
   const keys: TodoListType[] = ['myTodo', 'initiate_by_me', 'my_done', 'sendToMe']
   try {
-    const results = await Promise.all(
+    const results = await Promise.allSettled(
       keys.map(async (key) => {
         const q = getTodoQueryByTab(key)
         const res = await getTodoList({ ...q, page: 1, size: 1 })
@@ -314,8 +329,9 @@ async function refreshTodoCounts() {
       }),
     )
     const next = { ...todoCountByTab.value }
-    results.forEach(({ key, total }) => {
-      next[key] = total
+    results.forEach((r) => {
+      if (r.status === 'fulfilled')
+        next[r.value.key] = r.value.total
     })
     todoCountByTab.value = next
   }
@@ -326,6 +342,7 @@ async function refreshTodoCounts() {
 
 onMounted(() => {
   refreshTodoCounts()
+  refreshMessageCount()
   fetchTodoList()
   fetchAlarmList()
   fetchItsmData()
@@ -342,6 +359,7 @@ if (typeof document !== 'undefined') {
       else if (activeMainTab.value === 'message') {
         fetchMessageList()
       }
+      refreshMessageCount()
       fetchAlarmList()
       fetchItsmData()
     }
