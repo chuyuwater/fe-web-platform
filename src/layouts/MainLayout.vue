@@ -1215,7 +1215,8 @@ function getAppIconSrc(icon: string | undefined): string {
 
 .page-config-nav-style {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 </style>
