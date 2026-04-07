@@ -1373,7 +1373,12 @@ function pieStyle(data: { percent: number, color: string }[]) {
                   class="quick-item"
                   @click="openQuickEntry(entry)"
                 >
-                  <img :src="isQuickIconUrl(entry.icon) ? entry.icon : defaultMenuIcon" class="quick-icon quick-icon-img" alt="">
+                  <img
+                    :src="isQuickIconUrl(entry.icon) ? entry.icon : defaultMenuIcon"
+                    class="quick-icon quick-icon-img"
+                    :class="{ 'quick-icon-img--custom': isQuickIconUrl(entry.icon) }"
+                    alt=""
+                  >
                   <span>{{ entry.nameCn }}</span>
                 </div>
               </div>
@@ -2207,6 +2212,9 @@ function pieStyle(data: { percent: number, color: string }[]) {
   width: 54px;
   height: 54px;
   box-sizing: border-box;
+}
+.quick-icon-img--custom {
+  padding: 10px;
 }
 .quick-empty {
   display: flex;
