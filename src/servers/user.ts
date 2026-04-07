@@ -101,3 +101,41 @@ export function updateProfile(data: UpdateProfileParams): Promise<CommonResponse
     data,
   })
 }
+
+/** 用户自定义样式项：导航类型（与后端约定 NAV_TYPE） */
+export const USER_CUSTOM_STYLE_NAV_TYPE = 'NAV_TYPE'
+
+/** setting：0 菜单（entry）| 1 应用（app） */
+export interface UserCustomStyleDTO {
+  id: string
+  item: string
+  setting: string
+  userId: string
+  createTime: string
+  updateTime: string
+}
+
+export function getUserCustomStyle(item: string): Promise<CommonResponse<UserCustomStyleDTO>> {
+  return request({
+    url: `/api/portal/v1/user/custom-style/${encodeURIComponent(item)}`,
+    method: 'get',
+  })
+}
+
+export function saveUserCustomStyle(data: { item: string, setting: string }): Promise<CommonResponse> {
+  return request({
+    url: '/api/portal/v1/user/custom-style',
+    method: 'post',
+    data,
+  })
+}
+
+/** 将接口 setting 转为导航布局：0=菜单 entry，其余按应用 app */
+export function settingToNavLayoutMode(setting: string | undefined | null): 'app' | 'entry' {
+  const s = setting == null ? '' : String(setting).trim()
+  return s === '0' ? 'entry' : 'app'
+}
+
+export function navLayoutModeToSetting(mode: 'app' | 'entry'): '0' | '1' {
+  return mode === 'entry' ? '0' : '1'
+}

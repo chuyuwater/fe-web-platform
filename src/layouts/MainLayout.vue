@@ -12,19 +12,28 @@ import OrgSwitcher from '@/components/OrgSwitcher.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import { getResFromNode, listAppMenuTree, listApps, listClientEntry } from '@/servers/client'
-import { logout } from '@/servers/user'
+import {
+  getUserCustomStyle,
+  logout,
+  navLayoutModeToSetting,
+  saveUserCustomStyle,
+  settingToNavLayoutMode,
+  USER_CUSTOM_STYLE_NAV_TYPE,
+} from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
 import { removeToken, removeUserInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
-/** 导航布局：按应用（顶栏应用 + /client/res 侧栏）| 菜单（顶栏 /client/entry + 侧栏 /client/res 且可带 parentCustomId） */
-const NAV_MODE_STORAGE_KEY = 'fe-web-platform-nav-mode'
+/** 导航布局：按应用（顶栏应用 + /client/res 侧栏）| 菜单（顶栏 /client/entry + 侧栏 /client/res 且可带 parentCustomId）；持久化见 GET/POST /api/portal/v1/user/custom-style */
 type NavLayoutMode = 'app' | 'entry'
 
-function readNavMode(): NavLayoutMode {
+async function fetchNavLayoutModeFromServer(): Promise<NavLayoutMode> {
   try {
-    return localStorage.getItem(NAV_MODE_STORAGE_KEY) === 'entry' ? 'entry' : 'app'
+    const res = await getUserCustomStyle(USER_CUSTOM_STYLE_NAV_TYPE)
+    if (res.status !== 0 || res.data?.setting == null)
+      return 'app'
+    return settingToNavLayoutMode(res.data.setting)
   }
   catch {
     return 'app'
@@ -39,7 +48,7 @@ const { userInfo } = storeToRefs(globalStore)
 const userInfoModalRef = ref<InstanceType<typeof UserInfoModal> | null>(null)
 const changePasswordModalRef = ref<InstanceType<typeof ChangePasswordModal> | null>(null)
 
-const navMode = ref<NavLayoutMode>(readNavMode())
+const navMode = ref<NavLayoutMode>('app')
 
 /** 当前用户授权的应用列表（导航栏，仅 app 模式） */
 const appList = ref<AppCardDTO[]>([])
@@ -345,11 +354,21 @@ function syncNavSelectionFromRoute() {
 async function setNavMode(mode: NavLayoutMode) {
   if (navMode.value === mode)
     return
-  navMode.value = mode
   try {
-    localStorage.setItem(NAV_MODE_STORAGE_KEY, mode)
+    const res = await saveUserCustomStyle({
+      item: USER_CUSTOM_STYLE_NAV_TYPE,
+      setting: navLayoutModeToSetting(mode),
+    })
+    if (res.status !== 0) {
+      message.error(res.msg || '保存导航风格失败')
+      return
+    }
   }
-  catch {}
+  catch {
+    message.error('保存导航风格失败')
+    return
+  }
+  navMode.value = mode
   menuTreeCache.value = {}
   if (mode === 'app') {
     entryTree.value = []
@@ -627,6 +646,7 @@ watch(currentAppId, (appId) => {
 
 let resizeObserver: ResizeObserver | null = null
 onMounted(async () => {
+  navMode.value = await fetchNavLayoutModeFromServer()
   if (navMode.value === 'entry')
     await fetchEntryTree()
   else
