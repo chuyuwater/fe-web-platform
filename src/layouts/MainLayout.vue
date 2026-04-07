@@ -6,6 +6,7 @@ import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, wat
 import { useRoute, useRouter } from 'vue-router'
 import defaultAppIcon from '@/assets/app.png'
 import defaultAvatar from '@/assets/default-avatar.png'
+import homeNavIcon from '@/assets/svg/home.svg'
 import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
 import OrgSwitcher from '@/components/OrgSwitcher.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
@@ -636,7 +637,8 @@ function getAppIconSrc(icon: string | undefined): string {
           <div ref="menuContainerRef" class="header-right-menu">
             <!-- 测量层：与菜单项同款样式，用于根据容器宽度计算可见数量 -->
             <div ref="measureRef" class="header-right-menu-measure" aria-hidden="true">
-              <div class="header-right-menu-item header-right-menu-item-nowrap">
+              <div class="header-right-menu-item header-right-menu-item-nowrap header-right-menu-item-with-icon">
+                <img :src="homeNavIcon" class="nav-app-icon" alt="">
                 首页
               </div>
               <template v-if="navMode === 'app'">
@@ -661,10 +663,11 @@ function getAppIconSrc(icon: string | undefined): string {
               </template>
             </div>
             <div
-              class="header-right-menu-item header-right-menu-item-nowrap"
+              class="header-right-menu-item header-right-menu-item-nowrap header-right-menu-item-with-icon"
               :class="{ 'header-right-menu-item-active': selectApplication === 'home' }"
               @click="handleNavHome($event)"
             >
+              <img :src="homeNavIcon" class="nav-app-icon" alt="">
               首页
             </div>
             <template v-if="navMode === 'app'">
