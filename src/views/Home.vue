@@ -2841,12 +2841,12 @@ function pieStyle(data: { percent: number, color: string }[]) {
 }
 
 .sim-card-number {
-  font-size: 26px;
+  font-size: 20px;
   line-height: 1;
 }
 
 .sim-card-unit {
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.2;
   margin-bottom: 2px;
 }
@@ -2854,7 +2854,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
 .sim-card-label {
   width: 100%;
   max-width: 100%;
-  font-size: 13px;
+  font-size: 14px;
   color: #5d6780;
   line-height: 1.2;
   text-align: center;
