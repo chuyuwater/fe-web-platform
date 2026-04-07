@@ -250,6 +250,16 @@ function findEntryRootByResourceId(roots: TreeNode<ResTreeDTO>[], rootResId: str
   return null
 }
 
+function entryRootHasChildren(root: TreeNode<ResTreeDTO>): boolean {
+  const ch = root.children ?? (root as any).children
+  return Array.isArray(ch) && ch.length > 0
+}
+
+/** 仅一个一级入口且在 entry 树中无子节点：一级即叶子，不按 parentCustomId 拉子树 */
+function isSingleEntryRootWithoutChildren(root: TreeNode<ResTreeDTO>): boolean {
+  return entryTree.value.length === 1 && !entryRootHasChildren(root)
+}
+
 /** 菜单模式下：按入口根节点的 appId + customId（parentCustomId）拉取侧栏 */
 async function fetchEntrySideMenuForRoot(root: TreeNode<ResTreeDTO> | null) {
   if (!root) {
@@ -259,6 +269,10 @@ async function fetchEntrySideMenuForRoot(root: TreeNode<ResTreeDTO> | null) {
   const res = getResFromNode(root)
   if (!res?.appId) {
     appMenuTree.value = []
+    return
+  }
+  if (isSingleEntryRootWithoutChildren(root)) {
+    await fetchAppMenu(res.appId)
     return
   }
   const parentCustomId = res.customId?.trim() || undefined
@@ -484,6 +498,12 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
     message.warning('该入口未配置应用')
     return
   }
+  if (isSingleEntryRootWithoutChildren(root)) {
+    await fetchAppMenu(rootRes.appId)
+    const sub = (rootRes.customId ?? rootRes.routeLink ?? '').trim()
+    router.push(sub ? joinPath(getMicroRoutePrefix(rootRes.appId), sub) : getMicroRoutePrefix(rootRes.appId))
+    return
+  }
   const parentCustomId = rootRes.customId?.trim() || undefined
   await fetchAppMenu(rootRes.appId, parentCustomId)
   const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
@@ -505,6 +525,12 @@ async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
   const rootRes = getResFromNode(root)
   if (!rootRes?.appId) {
     message.warning('该入口未配置应用')
+    return
+  }
+  if (isSingleEntryRootWithoutChildren(root)) {
+    await fetchAppMenu(rootRes.appId)
+    const sub = (rootRes.customId ?? rootRes.routeLink ?? '').trim()
+    router.push(sub ? joinPath(getMicroRoutePrefix(rootRes.appId), sub) : getMicroRoutePrefix(rootRes.appId))
     return
   }
   const parentCustomId = rootRes.customId?.trim() || undefined
