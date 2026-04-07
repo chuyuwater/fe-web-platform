@@ -2872,10 +2872,6 @@ function pieStyle(data: { percent: number, color: string }[]) {
   display: flex;
   min-width: 0;
   min-height: 0;
-  padding: 10px 14px;
-  border: 1px dashed #cfe0f5;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #fcfeff 0%, #f6faff 100%);
 }
 .sim-pie-wrap {
   display: flex;
