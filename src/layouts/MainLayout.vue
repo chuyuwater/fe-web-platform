@@ -168,6 +168,33 @@ const indicatorStyle = reactive({
   width: '0px',
 })
 
+/**
+ * 壳路由 /micro/:appId/:path* 的 path 段应使用资源的 customId。
+ * routeLink 常为子应用内真实地址或完整 URL，只给 MicroApp/wujie 解析，勿拼进壳路由，否则易 404。
+ */
+function normalizeMicroSubSegment(s: string | undefined): string {
+  return (s ?? '').trim().replace(/^\/+/, '')
+}
+
+/** 仅按 customId 找第一个可跳转叶子，与 MicroApp 中按 customId 查 routeLink 一致 */
+function getFirstLeafAppIdAndCustomSubPath(nodes: TreeNode<ResTreeDTO>[]): { appId: string, subPath: string } | null {
+  for (const node of nodes) {
+    const res = getResFromNode(node)
+    if (res?.hidden === 1)
+      continue
+    const children = node.children ?? (node as any).children
+    const sub = normalizeMicroSubSegment(res?.customId)
+    if (sub && res?.appId && !(Array.isArray(children) && children.length > 0))
+      return { appId: res.appId, subPath: sub }
+    if (Array.isArray(children) && children.length > 0) {
+      const found = getFirstLeafAppIdAndCustomSubPath(children)
+      if (found)
+        return found
+    }
+  }
+  return null
+}
+
 /** 从菜单树中取第一个叶子节点的 path（用于进入应用时默认跳转，以 customId 为 subPath） */
 function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
   for (const node of nodes) {
@@ -500,19 +527,29 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
   }
   if (isSingleEntryRootWithoutChildren(root)) {
     await fetchAppMenu(rootRes.appId)
-    const sub = (rootRes.customId ?? rootRes.routeLink ?? '').trim()
-    router.push(sub ? joinPath(getMicroRoutePrefix(rootRes.appId), sub) : getMicroRoutePrefix(rootRes.appId))
+    const seg = normalizeMicroSubSegment(rootRes.customId)
+    if (seg) {
+      router.push(joinPath(getMicroRoutePrefix(rootRes.appId), seg))
+      return
+    }
+    const leaf = getFirstLeafAppIdAndCustomSubPath(appMenuTree.value)
+    if (leaf) {
+      router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
+      return
+    }
+    router.push(getMicroRoutePrefix(rootRes.appId))
     return
   }
   const parentCustomId = rootRes.customId?.trim() || undefined
   await fetchAppMenu(rootRes.appId, parentCustomId)
-  const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
+  const leaf = getFirstLeafAppIdAndCustomSubPath(appMenuTree.value) ?? getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
     router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
     return
   }
-  if (rootRes.customId || rootRes.routeLink) {
-    router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootRes.customId ?? rootRes.routeLink ?? ''))
+  const rootSeg = normalizeMicroSubSegment(rootRes.customId)
+  if (rootSeg) {
+    router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootSeg))
     return
   }
   message.warning('该菜单下暂无可打开页面')
@@ -529,19 +566,29 @@ async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
   }
   if (isSingleEntryRootWithoutChildren(root)) {
     await fetchAppMenu(rootRes.appId)
-    const sub = (rootRes.customId ?? rootRes.routeLink ?? '').trim()
-    router.push(sub ? joinPath(getMicroRoutePrefix(rootRes.appId), sub) : getMicroRoutePrefix(rootRes.appId))
+    const seg = normalizeMicroSubSegment(rootRes.customId)
+    if (seg) {
+      router.push(joinPath(getMicroRoutePrefix(rootRes.appId), seg))
+      return
+    }
+    const leaf = getFirstLeafAppIdAndCustomSubPath(appMenuTree.value)
+    if (leaf) {
+      router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
+      return
+    }
+    router.push(getMicroRoutePrefix(rootRes.appId))
     return
   }
   const parentCustomId = rootRes.customId?.trim() || undefined
   await fetchAppMenu(rootRes.appId, parentCustomId)
-  const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
+  const leaf = getFirstLeafAppIdAndCustomSubPath(appMenuTree.value) ?? getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
     router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
     return
   }
-  if (rootRes.customId || rootRes.routeLink) {
-    router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootRes.customId ?? rootRes.routeLink ?? ''))
+  const rootSeg = normalizeMicroSubSegment(rootRes.customId)
+  if (rootSeg) {
+    router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootSeg))
     return
   }
   message.warning('该菜单下暂无可打开页面')
@@ -1090,6 +1137,7 @@ function getAppIconSrc(icon: string | undefined): string {
   flex-direction: column;
   min-width: 220px;
   max-height: min(50vh, 400px);
+  background: #fff;
 }
 
 :global(.header-more-dropdown-overlay .header-more-dropdown-search) {
