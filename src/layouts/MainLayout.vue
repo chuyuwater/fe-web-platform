@@ -11,29 +11,20 @@ import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
 import OrgSwitcher from '@/components/OrgSwitcher.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
-import { getResFromNode, listAppMenuTree, listApps, listClientEntry, resourceShellSubPath } from '@/servers/client'
-import {
-  getUserCustomStyle,
-  logout,
-  navLayoutModeToSetting,
-  saveUserCustomStyle,
-  settingToNavLayoutMode,
-  USER_CUSTOM_STYLE_NAV_TYPE,
-} from '@/servers/user'
+import { getResFromNode, listAppMenuTree, listApps, listClientEntry } from '@/servers/client'
+import { logout } from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
 import { removeToken, removeUserInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
-/** 导航布局：按应用（顶栏应用 + /client/res 侧栏）| 菜单（顶栏 /client/entry + 侧栏 /client/res 且可带 parentCustomId）；持久化见 GET/POST /api/portal/v1/user/custom-style */
+/** 导航布局：按应用（顶栏应用 + /client/res 侧栏）| 菜单（顶栏 /client/entry + 侧栏 /client/res 且可带 parentCustomId） */
+const NAV_MODE_STORAGE_KEY = 'fe-web-platform-nav-mode'
 type NavLayoutMode = 'app' | 'entry'
 
-async function fetchNavLayoutModeFromServer(): Promise<NavLayoutMode> {
+function readNavMode(): NavLayoutMode {
   try {
-    const res = await getUserCustomStyle(USER_CUSTOM_STYLE_NAV_TYPE)
-    if (res.status !== 0 || res.data?.setting == null)
-      return 'app'
-    return settingToNavLayoutMode(res.data.setting)
+    return localStorage.getItem(NAV_MODE_STORAGE_KEY) === 'entry' ? 'entry' : 'app'
   }
   catch {
     return 'app'
@@ -48,7 +39,7 @@ const { userInfo } = storeToRefs(globalStore)
 const userInfoModalRef = ref<InstanceType<typeof UserInfoModal> | null>(null)
 const changePasswordModalRef = ref<InstanceType<typeof ChangePasswordModal> | null>(null)
 
-const navMode = ref<NavLayoutMode>('app')
+const navMode = ref<NavLayoutMode>(readNavMode())
 
 /** 当前用户授权的应用列表（导航栏，仅 app 模式） */
 const appList = ref<AppCardDTO[]>([])
@@ -177,13 +168,13 @@ const indicatorStyle = reactive({
   width: '0px',
 })
 
-/** 从菜单树中取第一个叶子节点的 path（壳 path 段：优先 routeLink，否则 customId） */
+/** 从菜单树中取第一个叶子节点的 path（用于进入应用时默认跳转，以 customId 为 subPath） */
 function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
   for (const node of nodes) {
     const res = getResFromNode(node)
     if (res?.hidden === 1)
       continue
-    const subPath = resourceShellSubPath(res)
+    const subPath = res?.customId ?? res?.routeLink
     const children = node.children ?? (node as any).children
     if (subPath && !(Array.isArray(children) && children.length > 0))
       return subPath
@@ -196,14 +187,14 @@ function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
   return null
 }
 
-/** 侧栏子树中第一个可跳转叶子（壳 path 段与 resourceShellSubPath 一致） */
+/** 侧栏子树中第一个可跳转叶子（含 appId + subPath） */
 function getFirstLeafAppIdAndSubPath(nodes: TreeNode<ResTreeDTO>[]): { appId: string, subPath: string } | null {
   for (const node of nodes) {
     const res = getResFromNode(node)
     if (res?.hidden === 1)
       continue
     const children = node.children ?? (node as any).children
-    const subPath = resourceShellSubPath(res)
+    const subPath = res?.customId ?? res?.routeLink
     if (subPath && res?.appId && !(Array.isArray(children) && children.length > 0))
       return { appId: res.appId, subPath }
     if (Array.isArray(children) && children.length > 0) {
@@ -219,7 +210,7 @@ function microPathMatchesRoute(path: string, node: TreeNode<ResTreeDTO>): boolea
   const res = getResFromNode(node)
   if (!res?.appId)
     return false
-  const sub = resourceShellSubPath(res)
+  const sub = res.customId ?? res.routeLink ?? ''
   if (!sub)
     return false
   const full = joinPath(getMicroRoutePrefix(res.appId), sub)
@@ -327,21 +318,11 @@ function syncNavSelectionFromRoute() {
 async function setNavMode(mode: NavLayoutMode) {
   if (navMode.value === mode)
     return
-  try {
-    const res = await saveUserCustomStyle({
-      item: USER_CUSTOM_STYLE_NAV_TYPE,
-      setting: navLayoutModeToSetting(mode),
-    })
-    if (res.status !== 0) {
-      message.error(res.msg || '保存导航风格失败')
-      return
-    }
-  }
-  catch {
-    message.error('保存导航风格失败')
-    return
-  }
   navMode.value = mode
+  try {
+    localStorage.setItem(NAV_MODE_STORAGE_KEY, mode)
+  }
+  catch {}
   menuTreeCache.value = {}
   if (mode === 'app') {
     entryTree.value = []
@@ -519,17 +500,8 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
   }
   if (isSingleEntryRootWithoutChildren(root)) {
     await fetchAppMenu(rootRes.appId)
-    const seg = resourceShellSubPath(rootRes)
-    if (seg) {
-      router.push(joinPath(getMicroRoutePrefix(rootRes.appId), seg))
-      return
-    }
-    const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
-    if (leaf) {
-      router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
-      return
-    }
-    router.push(getMicroRoutePrefix(rootRes.appId))
+    const sub = (rootRes.customId ?? rootRes.routeLink ?? '').trim()
+    router.push(sub ? joinPath(getMicroRoutePrefix(rootRes.appId), sub) : getMicroRoutePrefix(rootRes.appId))
     return
   }
   const parentCustomId = rootRes.customId?.trim() || undefined
@@ -539,9 +511,8 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
     router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
     return
   }
-  const rootSeg = resourceShellSubPath(rootRes)
-  if (rootSeg) {
-    router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootSeg))
+  if (rootRes.customId || rootRes.routeLink) {
+    router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootRes.customId ?? rootRes.routeLink ?? ''))
     return
   }
   message.warning('该菜单下暂无可打开页面')
@@ -558,17 +529,8 @@ async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
   }
   if (isSingleEntryRootWithoutChildren(root)) {
     await fetchAppMenu(rootRes.appId)
-    const seg = resourceShellSubPath(rootRes)
-    if (seg) {
-      router.push(joinPath(getMicroRoutePrefix(rootRes.appId), seg))
-      return
-    }
-    const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
-    if (leaf) {
-      router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
-      return
-    }
-    router.push(getMicroRoutePrefix(rootRes.appId))
+    const sub = (rootRes.customId ?? rootRes.routeLink ?? '').trim()
+    router.push(sub ? joinPath(getMicroRoutePrefix(rootRes.appId), sub) : getMicroRoutePrefix(rootRes.appId))
     return
   }
   const parentCustomId = rootRes.customId?.trim() || undefined
@@ -578,9 +540,8 @@ async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
     router.push(joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath))
     return
   }
-  const rootSeg = resourceShellSubPath(rootRes)
-  if (rootSeg) {
-    router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootSeg))
+  if (rootRes.customId || rootRes.routeLink) {
+    router.push(joinPath(getMicroRoutePrefix(rootRes.appId), rootRes.customId ?? rootRes.routeLink ?? ''))
     return
   }
   message.warning('该菜单下暂无可打开页面')
@@ -619,7 +580,6 @@ watch(currentAppId, (appId) => {
 
 let resizeObserver: ResizeObserver | null = null
 onMounted(async () => {
-  navMode.value = await fetchNavLayoutModeFromServer()
   if (navMode.value === 'entry')
     await fetchEntryTree()
   else
@@ -1130,7 +1090,6 @@ function getAppIconSrc(icon: string | undefined): string {
   flex-direction: column;
   min-width: 220px;
   max-height: min(50vh, 400px);
-  background: #fff;
 }
 
 :global(.header-more-dropdown-overlay .header-more-dropdown-search) {
@@ -1208,8 +1167,7 @@ function getAppIconSrc(icon: string | undefined): string {
 
 .page-config-nav-style {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 16px;
+  flex-direction: column;
+  gap: 8px;
 }
 </style>

@@ -5,7 +5,7 @@ import { Spin } from 'ant-design-vue'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import WujieVue from 'wujie-vue3'
-import { getResFromNode, resourceShellSubPath } from '@/servers/client'
+import { getResFromNode } from '@/servers/client'
 import { getMicroAppUrl } from '../config/apps'
 import { getToken, getUserInfo } from '../utils/storage'
 
@@ -23,51 +23,13 @@ const appId = computed(() => {
   return typeof id === 'string' ? id : (Array.isArray(id) ? id[0] : '')
 })
 
-/** 当前路由的 subPath（与 resourceShellSubPath 一致：优先来自 routeLink 段，否则 customId） */
+/** 当前路由的 subPath（菜单 customId） */
 const subPath = computed(() => {
   const p = route.params.path
   return Array.isArray(p) ? p.filter(Boolean).join('/') : (p || '')
 })
 
-function normalizeShellSubCompare(s: string): string {
-  return s.trim().replace(/^\/+/g, '').replace(/\/+$/g, '')
-}
-
-/** 壳 path 与菜单节点 resourceShellSubPath 一致时，取该节点 routeLink（或回退拼接） */
-function findWujieUrlByShellSubPath(
-  nodes: TreeNode<ResTreeDTO>[],
-  shellSub: string,
-  fallbackAppId: string,
-): string | null {
-  const t = normalizeShellSubCompare(shellSub)
-  if (!t)
-    return null
-
-  function dfs(list: TreeNode<ResTreeDTO>[]): string | null {
-    for (const node of list) {
-      const res = getResFromNode(node)
-      if (!res || res.hidden === 1)
-        continue
-      const seg = resourceShellSubPath(res)
-      if (seg && seg === t) {
-        const link = res.routeLink?.trim()
-        if (link)
-          return link
-        return getMicroAppUrl(res.appId || fallbackAppId, res.customId ?? shellSub)
-      }
-      const children = node.children ?? (node as any).children
-      if (Array.isArray(children) && children.length > 0) {
-        const found = dfs(children)
-        if (found)
-          return found
-      }
-    }
-    return null
-  }
-  return dfs(nodes)
-}
-
-/** 从菜单树中根据 customId 查找接口返回的 routeLink（兼容壳上仍用 customId 段） */
+/** 从菜单树中根据 customId 查找接口返回的 routeLink */
 function findRouteLinkByCustomId(nodes: TreeNode<ResTreeDTO>[], customId: string): string | null {
   for (const node of nodes) {
     const res = getResFromNode(node)
@@ -83,17 +45,14 @@ function findRouteLinkByCustomId(nodes: TreeNode<ResTreeDTO>[], customId: string
   return null
 }
 
-/** 微应用加载地址：壳段与 resourceShellSubPath 匹配优先；否则按 customId 查 routeLink；最后 /{appId}/{subPath} */
+/** 微应用加载地址：优先使用接口返回的 routeLink，无则回退为 /{appId}/{customId} */
 const appUrl = computed(() => {
   const id = appId.value ?? ''
-  const sp = subPath.value ?? ''
-  const byShell = findWujieUrlByShellSubPath(appMenuTree?.value ?? [], sp, id)
-  if (byShell)
-    return byShell
-  const byCustom = findRouteLinkByCustomId(appMenuTree?.value ?? [], sp)
-  if (byCustom)
-    return byCustom
-  return getMicroAppUrl(id, sp)
+  const customId = subPath.value ?? ''
+  const routeLink = findRouteLinkByCustomId(appMenuTree?.value ?? [], customId)
+  if (routeLink)
+    return routeLink
+  return getMicroAppUrl(id, customId)
 })
 
 /** 子应用实例名（wujie 保活用，需唯一） */

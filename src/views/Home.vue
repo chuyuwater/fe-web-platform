@@ -2212,6 +2212,8 @@ function pieStyle(data: { percent: number, color: string }[]) {
   width: 54px;
   height: 54px;
   box-sizing: border-box;
+  box-shadow: 1px 1px 4px 0px #cedcf7;
+  border-radius: 14px;
 }
 .quick-icon-img--custom {
   padding: 15px;
