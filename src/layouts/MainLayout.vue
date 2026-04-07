@@ -1104,6 +1104,7 @@ function getAppIconSrc(icon: string | undefined): string {
   flex-direction: column;
   min-width: 220px;
   max-height: min(50vh, 400px);
+  background: #fff;
 }
 
 :global(.header-more-dropdown-overlay .header-more-dropdown-search) {
