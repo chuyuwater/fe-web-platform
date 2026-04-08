@@ -250,6 +250,17 @@ function findEntryRootByResourceId(roots: TreeNode<ResTreeDTO>[], rootResId: str
   return null
 }
 
+/** 按应用 id 匹配 entry 一级根（刷新后 selectApplication 仍为 home 时的兜底） */
+function findEntryRootByAppId(roots: TreeNode<ResTreeDTO>[], appId: string): TreeNode<ResTreeDTO> | null {
+  if (!appId)
+    return null
+  for (const r of roots) {
+    if (getResFromNode(r)?.appId === appId)
+      return r
+  }
+  return null
+}
+
 function entryRootHasChildren(root: TreeNode<ResTreeDTO>): boolean {
   const ch = root.children ?? (root as any).children
   return Array.isArray(ch) && ch.length > 0
@@ -285,9 +296,17 @@ function syncEntryLayoutFromRoute() {
     appMenuTree.value = []
     return
   }
+  // entry 尚未加载时，避免 immediate watch 用空树误判并清空侧栏、把顶栏选成首页（刷新后应留在当前 /micro 页）
+  if (entryTree.value.length === 0)
+    return
   let root = findEntryRootForMicroPath(entryTree.value, route.path)
   if (!root && selectApplication.value !== 'home') {
     root = findEntryRootByResourceId(entryTree.value, selectApplication.value)
+  }
+  if (!root) {
+    const aid = currentAppId.value
+    if (aid)
+      root = findEntryRootByAppId(entryTree.value, aid)
   }
   if (root) {
     selectApplication.value = getResFromNode(root)?.id ?? 'home'

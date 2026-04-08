@@ -39,6 +39,8 @@ export interface ResourceTreeRes {
   showOrder?: number
   hidden?: number
   showLevel?: number
+  /** 0-页面 1-按钮 2-外部页面（新窗口打开 routeLink） */
+  resType?: number
 }
 
 /** 资源树节点 DTO（后端返回的菜单节点） */
@@ -80,6 +82,7 @@ export function normalizeEntryTreeToResTree(
       showOrder: d.showOrder,
       hidden: d.hidden,
       showLevel: d.showLevel,
+      resType: d.resType !== undefined && d.resType !== null ? Number(d.resType) : undefined,
     }
     return {
       data: { res },
@@ -191,9 +194,10 @@ export function overwriteQuickLinks(resIds: string[], clientType: number = CLIEN
   })
 }
 
-/** 资源类型：0-页面（菜单），1-按钮 */
+/** 资源类型：0-页面（菜单），1-按钮，2-外部页面 */
 export const RES_TYPE_MENU = 0
 export const RES_TYPE_BUTTON = 1
+export const RES_TYPE_EXTERNAL_PAGE = 2
 
 /** listAppMenuTree 可选参数 */
 export interface ListAppMenuTreeOptions {

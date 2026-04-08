@@ -10,11 +10,12 @@ import {
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons-vue'
-import { Menu } from 'ant-design-vue'
+import { Menu, message } from 'ant-design-vue'
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
-import { getResFromNode } from '@/servers/client'
+import { getResFromNode, RES_TYPE_EXTERNAL_PAGE } from '@/servers/client'
+import { resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
 
 const props = withDefaults(
   defineProps<{
@@ -68,11 +69,12 @@ function isHiddenMenu(hidden: number | undefined): boolean {
   return hidden === 1
 }
 
-/** 从后端菜单树转换为 ant-design-vue Menu items，并收集 key -> path 映射 */
+/** 从后端菜单树转换为 ant-design-vue Menu items，并收集 key -> path / 外部打开地址 */
 function buildMenuItemsAndPathMap(
   nodes: TreeNode<ResTreeDTO>[],
   prefix: string,
   pathMap: Map<string, string>,
+  externalUrlMap: Map<string, string>,
 ): MenuProps['items'] {
   if (!nodes?.length)
     return []
@@ -93,7 +95,7 @@ function buildMenuItemsAndPathMap(
     const hasChildren = Array.isArray(children) && children.length > 0
 
     if (hasChildren) {
-      const childItems = buildMenuItemsAndPathMap(children, prefix, pathMap)
+      const childItems = buildMenuItemsAndPathMap(children, prefix, pathMap, externalUrlMap)
       if (!childItems?.length)
         return []
       return {
@@ -101,6 +103,18 @@ function buildMenuItemsAndPathMap(
         icon,
         label: nameCn,
         children: childItems,
+      }
+    }
+
+    /** resType=2 外部页面：新窗口打开，不走壳内 /micro 路由 */
+    if (res?.resType === RES_TYPE_EXTERNAL_PAGE) {
+      const openUrl = (res.routeLink ?? '').trim() || (res.customId ?? '').trim()
+      if (openUrl)
+        externalUrlMap.set(key, openUrl)
+      return {
+        key,
+        icon,
+        label: nameCn,
       }
     }
 
@@ -120,11 +134,13 @@ const routePrefix = computed(() => getMicroRoutePrefix(props.appId))
 
 const menuState = computed(() => {
   const pathMap = new Map<string, string>()
-  const items = buildMenuItemsAndPathMap(props.menuTree, routePrefix.value, pathMap) ?? []
-  return { menuItems: items, pathMap }
+  const externalUrlMap = new Map<string, string>()
+  const items = buildMenuItemsAndPathMap(props.menuTree, routePrefix.value, pathMap, externalUrlMap) ?? []
+  return { menuItems: items, pathMap, externalUrlMap }
 })
 
 const pathMap = computed(() => menuState.value.pathMap)
+const externalUrlMap = computed(() => menuState.value.externalUrlMap)
 const menuItems = computed(() => menuState.value.menuItems)
 
 function findKeyByPath(path: string): string | null {
@@ -172,7 +188,26 @@ watch(
   { immediate: true },
 )
 
+async function openExternalMenuLink(raw: string) {
+  const hide = message.loading('正在打开…', 0)
+  try {
+    const url = await resolveExternalAppOpenUrl(raw.trim())
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+  catch (e: unknown) {
+    message.error(e instanceof Error ? e.message : '打开链接失败')
+  }
+  finally {
+    hide()
+  }
+}
+
 const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
+  const ext = externalUrlMap.value.get(key as string)
+  if (ext) {
+    void openExternalMenuLink(ext)
+    return
+  }
   const path = pathMap.value.get(key as string)
   if (path)
     router.push(path)
