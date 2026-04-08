@@ -155,45 +155,85 @@ const externalUrlMap = computed(() => menuState.value.externalUrlMap)
 const microRouteLinkQueryMap = computed(() => menuState.value.microRouteLinkQueryMap)
 const menuItems = computed(() => menuState.value.menuItems)
 
-function findKeyByPath(path: string): string | null {
+/** 取 query.routeLink 单值（子应用内路径，用于与菜单项 routeLink 对齐消歧） */
+function getRouteLinkQueryParam(): string | undefined {
+  const q = route.query.routeLink
+  if (typeof q === 'string' && q.trim())
+    return q.trim()
+  if (Array.isArray(q) && typeof q[0] === 'string' && q[0].trim())
+    return q[0].trim()
+  return undefined
+}
+
+function normalizeAppRoutePath(s: string): string {
+  let t = s.trim().replace(/\/+/g, '/')
+  if (t.length > 1 && t.endsWith('/'))
+    t = t.slice(0, -1)
+  return t
+}
+
+/**
+ * 在 pathMap 中解析当前应对应的菜单 key：先最长路径匹配（避免「先命中较短前缀」误选），
+ * 再用 query.routeLink 与 microRouteLinkQueryMap 消歧（多个菜单壳路径相同但子应用 route 不同）。
+ */
+function findBestKeyForRoute(path: string): string | null {
+  const candidates: { key: string, menuPath: string }[] = []
   for (const [key, p] of pathMap.value) {
-    if (p === path || path.startsWith(`${p || ''}/`))
-      return key
+    if (!p)
+      continue
+    if (path === p || path.startsWith(`${p}/`))
+      candidates.push({ key, menuPath: p })
   }
-  return null
+  if (candidates.length === 0)
+    return null
+  const maxLen = Math.max(...candidates.map(c => c.menuPath.length))
+  const best = candidates.filter(c => c.menuPath.length === maxLen)
+  if (best.length === 1)
+    return best[0].key
+  const routeLinkQ = getRouteLinkQueryParam()
+  if (routeLinkQ) {
+    const nq = normalizeAppRoutePath(routeLinkQ)
+    for (const { key } of best) {
+      const rl = microRouteLinkQueryMap.value.get(key)?.trim()
+      if (rl && normalizeAppRoutePath(rl) === nq)
+        return key
+    }
+  }
+  return best[0].key
 }
 
 const selectedKeys = computed(() => {
-  const key = findKeyByPath(route.path)
+  const key = findBestKeyForRoute(route.path)
   return key ? [key] : []
 })
 
-function findParentKeysForPath(path: string, items: MenuProps['items'], parentKey?: string): string[] {
-  if (!items)
-    return []
+/** 根据已解析的叶子 key，在菜单树中收集需展开的父级 submenu key */
+function findAncestorKeysForLeaf(leafKey: string, items: MenuProps['items'], ancestors: string[]): string[] | null {
+  if (!items?.length)
+    return null
   for (const item of items) {
-    if (item && typeof item === 'object' && 'key' in item) {
-      const key = item.key as string
-      const p = pathMap.value.get(key)
-      if (p === path || (p && path.startsWith(`${p || ''}/`)))
-        return parentKey ? [parentKey] : []
-      const children = (item as any).children
-      if (children?.length) {
-        const found = findParentKeysForPath(path, children, key)
-        if (found.length > 0)
-          return found
-      }
+    if (!item || typeof item !== 'object' || !('key' in item))
+      continue
+    const key = item.key as string
+    const children = (item as any).children as MenuProps['items']
+    if (key === leafKey)
+      return ancestors
+    if (children?.length) {
+      const found = findAncestorKeysForLeaf(leafKey, children, [...ancestors, key])
+      if (found !== null)
+        return found
     }
   }
-  return []
+  return null
 }
 
 const openKeys = ref<string[]>([])
 
 watch(
-  [() => props.appId, () => props.menuTree, () => route.path],
+  [() => props.appId, () => props.menuTree, () => route.path, () => route.query.routeLink],
   () => {
-    const keys = findParentKeysForPath(route.path, menuItems.value)
+    const leafKey = findBestKeyForRoute(route.path)
+    const keys = leafKey ? (findAncestorKeysForLeaf(leafKey, menuItems.value, []) ?? []) : []
     if (keys.length > 0)
       openKeys.value = [...new Set([...openKeys.value, ...keys])]
   },
