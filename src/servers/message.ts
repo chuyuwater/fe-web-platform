@@ -31,6 +31,20 @@ export interface MsgListResult {
 }
 
 /**
+ * 未读消息条数（与列表接口一致，仅多传 viewStatus=0，用 total 作为数量）
+ * 普通消息与告警共用同一收件箱表，通过 msgType 区分；首页「消息中心」角标默认 msgType=0
+ */
+export async function getUnreadInboxCount(params?: { msgType?: number }): Promise<number> {
+  const res = await getMessageList({
+    page: 1,
+    size: 1,
+    msgType: params?.msgType ?? 0,
+    viewStatus: 0,
+  })
+  return Number(res.total ?? 0)
+}
+
+/**
  * 查询当前用户消息列表（首页消息中心、消息中心列表页）
  */
 export function getMessageList(params: {

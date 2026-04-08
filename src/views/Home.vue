@@ -32,7 +32,7 @@ import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import request from '@/servers'
 import { CLIENT_TYPE_PC, getResFromNode, listAppMenuTree, listGrantedApps, listQuickLinks, overwriteQuickLinks } from '@/servers/client'
 import { getItsmMasterData } from '@/servers/itsm'
-import { getMessageList, resolveMessageRelateLink } from '@/servers/message'
+import { getMessageList, getUnreadInboxCount, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink } from '@/servers/todo'
 
 /** 待办中心 / 消息中心 顶层 Tab */
@@ -61,7 +61,8 @@ const todoCountByTab = ref<Record<TodoListType, number>>({
 })
 const todoLoading = ref(false)
 const messageList = ref<MsgItem[]>([])
-const messageTotal = ref(0)
+/** 消息中心 Tab 角标：未读普通消息数（非列表总条数） */
+const messageUnreadCount = ref(0)
 const messageLoading = ref(false)
 interface AlarmDisplayItem {
   id: string
@@ -78,7 +79,7 @@ const alarmLoading = ref(false)
 const todoCount = computed(() =>
   (todoCountByTab.value.myTodo + todoCountByTab.value.initiate_by_me
     + todoCountByTab.value.my_done + todoCountByTab.value.sendToMe))
-const messageCount = computed(() => messageTotal.value)
+const messageCount = computed(() => messageUnreadCount.value)
 const alarmCount = computed(() => alarmTotal.value)
 
 async function fetchPmClientResList(params: { parentCustomId: string, appId?: string, withPerm?: boolean, withApi?: boolean, parentLevel?: 1 | 2 }) {
@@ -175,29 +176,22 @@ async function fetchMessageList() {
       msgType: 0,
     })
     messageList.value = res.list ?? []
-    messageTotal.value = res.total ?? 0
   }
   catch {
     messageList.value = []
-    messageTotal.value = 0
   }
   finally {
     messageLoading.value = false
   }
 }
 
-/** 消息中心：仅拉取总数，用于顶部数量展示（避免必须切换到消息 Tab 才显示） */
+/** 消息中心 Tab：未读普通消息数量（收件箱 viewStatus=0） */
 async function refreshMessageCount() {
   try {
-    const res = await getMessageList({
-      page: 1,
-      size: 1,
-      msgType: 0,
-    })
-    messageTotal.value = res.total ?? 0
+    messageUnreadCount.value = await getUnreadInboxCount({ msgType: 0 })
   }
   catch {
-    messageTotal.value = 0
+    messageUnreadCount.value = 0
   }
 }
 
