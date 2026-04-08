@@ -155,112 +155,45 @@ const externalUrlMap = computed(() => menuState.value.externalUrlMap)
 const microRouteLinkQueryMap = computed(() => menuState.value.microRouteLinkQueryMap)
 const menuItems = computed(() => menuState.value.menuItems)
 
-/** 从 query 取出 routeLink 字符串（微应用子路径） */
-function normalizeRouteLinkQuery(raw: unknown): string {
-  const s = Array.isArray(raw) ? raw[0] : raw
-  if (typeof s !== 'string' || !s.trim())
-    return ''
-  try {
-    return decodeURIComponent(s.trim())
-  }
-  catch {
-    return s.trim()
-  }
-}
-
-/** 与接口 routeLink 比对时做轻量规范化，避免仅差尾斜杠导致对不上 */
-function normalizeRouteLinkForCompare(s: string): string {
-  return s.trim().replace(/\/+$/, '') || '/'
-}
-
-/**
- * 用壳路径匹配菜单 key：必须取「最长」匹配前缀，否则短路径（如 /micro/portal/foo）会先命中，
- * 把 /micro/portal/foo/bar 误选成第一项。
- */
-function findKeyByPathLongest(path: string): string | null {
-  let bestKey: string | null = null
-  let bestLen = -1
+function findKeyByPath(path: string): string | null {
   for (const [key, p] of pathMap.value) {
-    if (!p)
-      continue
-    if (p === path || path.startsWith(`${p}/`)) {
-      if (p.length > bestLen) {
-        bestLen = p.length
-        bestKey = key
-      }
-    }
-  }
-  return bestKey
-}
-
-/** 按 route.query.routeLink 与侧栏收集的 microRouteLink 精确对应（子菜单加载完成后才有条目） */
-function findKeyByRouteLinkQuery(wantRaw: string): string | null {
-  const want = normalizeRouteLinkForCompare(wantRaw)
-  if (!want || want === '/')
-    return null
-  for (const [key, rl] of microRouteLinkQueryMap.value) {
-    const t = normalizeRouteLinkForCompare(rl ?? '')
-    if (t === want)
+    if (p === path || path.startsWith(`${p || ''}/`))
       return key
   }
   return null
 }
 
-/**
- * 当前应对应高亮的侧栏 key：优先 routeLink（与 MicroApp query 一致），再用壳路径最长前缀匹配。
- * 若 URL 带 routeLink 但侧栏尚未拉取完（pathMap 为空），不选中任何项，避免误命中第一项。
- */
-function resolveMenuSelectedKey(): string | null {
-  const rlQuery = normalizeRouteLinkQuery(route.query.routeLink)
-  if (rlQuery) {
-    const byRl = findKeyByRouteLinkQuery(rlQuery)
-    if (byRl)
-      return byRl
-    if (pathMap.value.size === 0)
-      return null
-    return findKeyByPathLongest(route.path)
-  }
-  return findKeyByPathLongest(route.path)
-}
-
 const selectedKeys = computed(() => {
-  const key = resolveMenuSelectedKey()
+  const key = findKeyByPath(route.path)
   return key ? [key] : []
 })
 
-/** 展开包含目标 key 的各级父菜单 */
-function findAncestorOpenKeysForKey(targetKey: string, items: MenuProps['items']): string[] {
-  function walk(nodes: MenuProps['items'], stack: string[]): string[] | null {
-    if (!nodes?.length)
-      return null
-    for (const item of nodes) {
-      if (!item || typeof item !== 'object' || !('key' in item))
-        continue
-      const k = item.key as string
-      const children = (item as any).children as MenuProps['items']
-      if (k === targetKey)
-        return stack
+function findParentKeysForPath(path: string, items: MenuProps['items'], parentKey?: string): string[] {
+  if (!items)
+    return []
+  for (const item of items) {
+    if (item && typeof item === 'object' && 'key' in item) {
+      const key = item.key as string
+      const p = pathMap.value.get(key)
+      if (p === path || (p && path.startsWith(`${p || ''}/`)))
+        return parentKey ? [parentKey] : []
+      const children = (item as any).children
       if (children?.length) {
-        const sub = walk(children, [...stack, k])
-        if (sub)
-          return sub
+        const found = findParentKeysForPath(path, children, key)
+        if (found.length > 0)
+          return found
       }
     }
-    return null
   }
-  return walk(items, []) ?? []
+  return []
 }
 
 const openKeys = ref<string[]>([])
 
 watch(
-  [() => props.appId, () => props.menuTree, () => route.path, () => route.query.routeLink],
+  [() => props.appId, () => props.menuTree, () => route.path],
   () => {
-    const sel = resolveMenuSelectedKey()
-    if (!sel) {
-      return
-    }
-    const keys = findAncestorOpenKeysForKey(sel, menuItems.value)
+    const keys = findParentKeysForPath(route.path, menuItems.value)
     if (keys.length > 0)
       openKeys.value = [...new Set([...openKeys.value, ...keys])]
   },
