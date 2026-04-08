@@ -17,6 +17,8 @@ const loadingRef = ref<HTMLElement | null>(null)
 
 /** 当前应用菜单树（由 MainLayout provide），用于按 customId 取接口返回的 routeLink，并传给子应用做 Tab 权限过滤 */
 const appMenuTree = inject<Ref<TreeNode<ResTreeDTO>[]>>('appMenuTree', ref([]))
+/** 侧栏菜单接口请求中：须等树加载后再用 customId 匹配 routeLink，否则有子菜单时树未就绪会误用拼接 URL */
+const loadingMenu = inject<Ref<boolean>>('loadingMenu', ref(false))
 
 const appId = computed(() => {
   const id = route.params.appId
@@ -45,6 +47,20 @@ function findRouteLinkByCustomId(nodes: TreeNode<ResTreeDTO>[], customId: string
   return null
 }
 
+function hasRouteLinkQuery(): boolean {
+  const q = route.query?.routeLink
+  return typeof q === 'string' && !!q.trim()
+}
+
+/** 菜单仍在拉取且无 query routeLink 时，暂不解析 URL，避免子菜单未返回时用拼接地址抢先加载 */
+const menuLoadingBlocksUrl = computed(() => {
+  if (hasRouteLinkQuery())
+    return false
+  if (!loadingMenu.value)
+    return false
+  return !!(appId.value && (subPath.value ?? '').length > 0)
+})
+
 /** 微应用加载地址：优先使用接口返回的 routeLink，无则回退为 /{appId}/{customId} */
 const appUrl = computed(() => {
   const id = appId.value ?? ''
@@ -59,6 +75,8 @@ const appUrl = computed(() => {
       return raw
     }
   }
+  if (menuLoadingBlocksUrl.value)
+    return ''
   const routeLink = findRouteLinkByCustomId(appMenuTree?.value ?? [], customId)
   if (routeLink)
     return routeLink
@@ -77,6 +95,11 @@ const appProps = computed(() => ({
 // 有 appUrl 时先显示 loading，避免从挂载到 beforeLoad 的短暂空白
 watch(appUrl, (url) => {
   if (url)
+    subAppLoading.value = true
+}, { immediate: true })
+
+watch(menuLoadingBlocksUrl, (block) => {
+  if (block)
     subAppLoading.value = true
 }, { immediate: true })
 
@@ -121,9 +144,9 @@ function handleDeactivated() {
 
 <template>
   <div class="micro-app-container">
-    <!-- 子应用加载中时显示 loading -->
-    <div v-show="subAppLoading && !error" ref="loadingRef" class="loading-overlay">
-      <Spin size="large" tip="子应用加载中..." />
+    <!-- 侧栏菜单拉取中 / 子应用加载中 -->
+    <div v-show="(menuLoadingBlocksUrl || subAppLoading) && !error" ref="loadingRef" class="loading-overlay">
+      <Spin size="large" :tip="menuLoadingBlocksUrl ? '菜单加载中...' : '子应用加载中...'" />
     </div>
 
     <!-- 错误状态 -->

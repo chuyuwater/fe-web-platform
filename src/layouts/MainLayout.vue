@@ -162,6 +162,8 @@ const currentAppId = computed(() => {
 
 /** 供 MicroApp 根据 customId 查找接口返回的 routeLink */
 provide('appMenuTree', appMenuTree)
+/** 侧栏菜单请求中：MicroApp 需等树就绪再解析 routeLink，避免抢先拼接错误 URL */
+provide('loadingMenu', loadingMenu)
 
 const indicatorStyle = reactive({
   left: '0px',
@@ -292,7 +294,7 @@ async function fetchEntrySideMenuForRoot(root: TreeNode<ResTreeDTO> | null) {
   await fetchAppMenu(res.appId, parentCustomId)
 }
 
-function syncEntryLayoutFromRoute() {
+async function syncEntryLayoutFromRoute() {
   if (route.path === '/' || !route.path.startsWith('/micro/')) {
     selectApplication.value = 'home'
     appMenuTree.value = []
@@ -312,7 +314,7 @@ function syncEntryLayoutFromRoute() {
   }
   if (root) {
     selectApplication.value = getResFromNode(root)?.id ?? 'home'
-    void fetchEntrySideMenuForRoot(root)
+    await fetchEntrySideMenuForRoot(root)
   }
   else {
     selectApplication.value = 'home'
@@ -322,7 +324,7 @@ function syncEntryLayoutFromRoute() {
 
 function syncNavSelectionFromRoute() {
   if (navMode.value === 'entry') {
-    syncEntryLayoutFromRoute()
+    void syncEntryLayoutFromRoute()
     return
   }
   if (route.path === '/') {
