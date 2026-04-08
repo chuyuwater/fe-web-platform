@@ -69,12 +69,13 @@ function isHiddenMenu(hidden: number | undefined): boolean {
   return hidden === 1
 }
 
-/** 从后端菜单树转换为 ant-design-vue Menu items，并收集 key -> path / 外部打开地址 */
+/** 从后端菜单树转换为 ant-design-vue Menu items，并收集 key -> path / 外部打开地址 / 需带给 MicroApp 的 routeLink（query） */
 function buildMenuItemsAndPathMap(
   nodes: TreeNode<ResTreeDTO>[],
   prefix: string,
   pathMap: Map<string, string>,
   externalUrlMap: Map<string, string>,
+  microRouteLinkQueryMap: Map<string, string>,
 ): MenuProps['items'] {
   if (!nodes?.length)
     return []
@@ -95,7 +96,7 @@ function buildMenuItemsAndPathMap(
     const hasChildren = Array.isArray(children) && children.length > 0
 
     if (hasChildren) {
-      const childItems = buildMenuItemsAndPathMap(children, prefix, pathMap, externalUrlMap)
+      const childItems = buildMenuItemsAndPathMap(children, prefix, pathMap, externalUrlMap, microRouteLinkQueryMap)
       if (!childItems?.length)
         return []
       return {
@@ -121,6 +122,9 @@ function buildMenuItemsAndPathMap(
     if (subPath) {
       pathMap.set(key, joinPath(prefix, subPath))
     }
+    const routeLinkTrim = (res?.routeLink ?? '').trim()
+    if (routeLinkTrim)
+      microRouteLinkQueryMap.set(key, routeLinkTrim)
 
     return {
       key,
@@ -135,12 +139,20 @@ const routePrefix = computed(() => getMicroRoutePrefix(props.appId))
 const menuState = computed(() => {
   const pathMap = new Map<string, string>()
   const externalUrlMap = new Map<string, string>()
-  const items = buildMenuItemsAndPathMap(props.menuTree, routePrefix.value, pathMap, externalUrlMap) ?? []
-  return { menuItems: items, pathMap, externalUrlMap }
+  const microRouteLinkQueryMap = new Map<string, string>()
+  const items = buildMenuItemsAndPathMap(
+    props.menuTree,
+    routePrefix.value,
+    pathMap,
+    externalUrlMap,
+    microRouteLinkQueryMap,
+  ) ?? []
+  return { menuItems: items, pathMap, externalUrlMap, microRouteLinkQueryMap }
 })
 
 const pathMap = computed(() => menuState.value.pathMap)
 const externalUrlMap = computed(() => menuState.value.externalUrlMap)
+const microRouteLinkQueryMap = computed(() => menuState.value.microRouteLinkQueryMap)
 const menuItems = computed(() => menuState.value.menuItems)
 
 function findKeyByPath(path: string): string | null {
@@ -209,8 +221,13 @@ const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
     return
   }
   const path = pathMap.value.get(key as string)
-  if (path)
-    router.push(path)
+  if (!path)
+    return
+  const routeLinkParam = microRouteLinkQueryMap.value.get(key as string)
+  router.push({
+    path,
+    query: routeLinkParam ? { routeLink: routeLinkParam } : {},
+  })
 }
 </script>
 
