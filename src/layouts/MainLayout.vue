@@ -187,16 +187,18 @@ function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
   return null
 }
 
-/** 侧栏子树中第一个可跳转叶子（含 appId + subPath） */
-function getFirstLeafAppIdAndSubPath(nodes: TreeNode<ResTreeDTO>[]): { appId: string, subPath: string } | null {
+/** 侧栏子树中第一个可跳转叶子（含 appId + subPath；若有 routeLink 一并返回，供 MicroApp query） */
+function getFirstLeafAppIdAndSubPath(nodes: TreeNode<ResTreeDTO>[]): { appId: string, subPath: string, routeLink?: string } | null {
   for (const node of nodes) {
     const res = getResFromNode(node)
     if (res?.hidden === 1)
       continue
     const children = node.children ?? (node as any).children
     const subPath = res?.customId ?? res?.routeLink
-    if (subPath && res?.appId && !(Array.isArray(children) && children.length > 0))
-      return { appId: res.appId, subPath }
+    if (subPath && res?.appId && !(Array.isArray(children) && children.length > 0)) {
+      const rl = (res.routeLink ?? '').trim()
+      return rl ? { appId: res.appId, subPath, routeLink: rl } : { appId: res.appId, subPath }
+    }
     if (Array.isArray(children) && children.length > 0) {
       const found = getFirstLeafAppIdAndSubPath(children)
       if (found)
@@ -502,6 +504,14 @@ async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
   selectApplication.value = app.appId
   updateIndicator(event.currentTarget as HTMLElement)
   await fetchAppMenu(app.appId)
+  const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
+  if (leaf) {
+    router.push({
+      path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath),
+      query: leaf.routeLink ? { routeLink: leaf.routeLink } : {},
+    })
+    return
+  }
   const firstPath = getFirstLeafPath(appMenuTree.value)
   const path = firstPath ? joinPath(getMicroRoutePrefix(app.appId), firstPath) : getMicroRoutePrefix(app.appId)
   router.push(path)
@@ -530,7 +540,10 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
   await fetchAppMenu(rootRes.appId, parentCustomId)
   const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
-    router.push({ path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath), query: {} })
+    router.push({
+      path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath),
+      query: leaf.routeLink ? { routeLink: leaf.routeLink } : {},
+    })
     return
   }
   const seg = (rootRes.customId ?? '').trim()
@@ -566,7 +579,10 @@ async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
   await fetchAppMenu(rootRes.appId, parentCustomId)
   const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
-    router.push({ path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath), query: {} })
+    router.push({
+      path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath),
+      query: leaf.routeLink ? { routeLink: leaf.routeLink } : {},
+    })
     return
   }
   const seg = (rootRes.customId ?? '').trim()
@@ -588,6 +604,14 @@ async function handleNavAppFromMore(app: AppCardDTO) {
   selectApplication.value = app.appId
   updateIndicator()
   await fetchAppMenu(app.appId)
+  const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
+  if (leaf) {
+    router.push({
+      path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath),
+      query: leaf.routeLink ? { routeLink: leaf.routeLink } : {},
+    })
+    return
+  }
   const firstPath = getFirstLeafPath(appMenuTree.value)
   const path = firstPath ? joinPath(getMicroRoutePrefix(app.appId), firstPath) : getMicroRoutePrefix(app.appId)
   router.push(path)
