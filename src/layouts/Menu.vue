@@ -188,8 +188,11 @@ function findBestKeyForRoute(path: string): string | null {
     return null
   const maxLen = Math.max(...candidates.map(c => c.menuPath.length))
   const best = candidates.filter(c => c.menuPath.length === maxLen)
+  const firstBest = best[0]
+  if (firstBest === undefined)
+    return null
   if (best.length === 1)
-    return best[0].key
+    return firstBest.key
   const routeLinkQ = getRouteLinkQueryParam()
   if (routeLinkQ) {
     const nq = normalizeAppRoutePath(routeLinkQ)
@@ -199,7 +202,7 @@ function findBestKeyForRoute(path: string): string | null {
         return key
     }
   }
-  return best[0].key
+  return firstBest.key
 }
 
 const selectedKeys = computed(() => {
