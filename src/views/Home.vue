@@ -14,7 +14,7 @@ import {
 } from '@ant-design/icons-vue'
 import { useMenuPermission } from '@chuyu/component'
 import { Badge, Col, Input, message, Modal, Progress, Row, Spin, Table, Tabs, Tree } from 'ant-design-vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import defaultMenuIcon from '@/assets/svg/default-menu.svg'
 import jinNianXinKaiGongIcon from '@/assets/svg/中标未开工.svg'
@@ -334,6 +334,21 @@ async function refreshTodoCounts() {
   }
 }
 
+function onHomeVisibilityChange() {
+  if (document.visibilityState !== 'visible')
+    return
+  if (activeMainTab.value === 'todo') {
+    refreshTodoCounts()
+    fetchTodoList()
+  }
+  else if (activeMainTab.value === 'message') {
+    fetchMessageList()
+  }
+  refreshMessageCount()
+  fetchAlarmList()
+  fetchItsmData()
+}
+
 onMounted(() => {
   refreshTodoCounts()
   refreshMessageCount()
@@ -341,24 +356,14 @@ onMounted(() => {
   fetchAlarmList()
   fetchItsmData()
   fetchQuickEntries()
+  if (typeof document !== 'undefined')
+    document.addEventListener('visibilitychange', onHomeVisibilityChange)
 })
 
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      if (activeMainTab.value === 'todo') {
-        refreshTodoCounts()
-        fetchTodoList()
-      }
-      else if (activeMainTab.value === 'message') {
-        fetchMessageList()
-      }
-      refreshMessageCount()
-      fetchAlarmList()
-      fetchItsmData()
-    }
-  })
-}
+onUnmounted(() => {
+  if (typeof document !== 'undefined')
+    document.removeEventListener('visibilitychange', onHomeVisibilityChange)
+})
 
 // ---------- 快捷入口 ----------
 const quickEntries = ref<QuickLinkItem[]>([])
