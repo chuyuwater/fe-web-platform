@@ -965,8 +965,10 @@ const workOrderTypeList = computed(() => {
   }))
 })
 
-// ---------- 物联网卡（/api/iot-card/modules/iotCardInfo/getSimStatusNumber，type=1 移动 2 联通 3 电信） ----------
-type SimCarrierKey = 'all' | '移动' | '联通' | '电信'
+// ---------- 物联网卡（/api/iot-card/modules/iotCardInfo/getSimStatusNumber，result 含 ZdIot / Unicom / Mobile / FeichuSmart） ----------
+type SimCarrierKey = 'all' | 'ZdIot' | 'Unicom' | 'Mobile' | 'FeichuSmart'
+
+const SIM_CARRIER_KEYS = ['ZdIot', 'Unicom', 'Mobile', 'FeichuSmart'] as const satisfies readonly SimCarrierKey[]
 
 interface SimOverviewCard {
   label: string
@@ -993,9 +995,10 @@ interface SimPanelData {
 const simTab = ref<SimCarrierKey>('all')
 const simTabOptions: { label: string, value: SimCarrierKey }[] = [
   { label: '全部', value: 'all' },
-  { label: '移动', value: '移动' },
-  { label: '联通', value: '联通' },
-  { label: '电信', value: '电信' },
+  { label: '中点物联', value: 'ZdIot' },
+  { label: '联通', value: 'Unicom' },
+  { label: '移动', value: 'Mobile' },
+  { label: '飞楚智能', value: 'FeichuSmart' },
 ]
 
 const simDashboardData = ref<SimPanelData | null>(null)
@@ -1009,60 +1012,49 @@ const EMPTY_SIM_PANEL: SimPanelData = {
   pieData: [],
 }
 
-/** 与接口 `result` 一致（与其它首页接口相同的外层 success/code/result 结构） */
-interface SimStatusResult {
-  thisMonthCardAdd?: number
-  suspendNum?: number
-  testNum?: number
-  totalNum?: number
-  readyNum?: number
-  actNum?: number
-  thisMonthDataUse?: number
-  activeCardPct?: number
-  inactNum?: number
-  preTerNum?: number
+/** 饼图图例：各厂商接口字段名 → 中文（未列出的字段仍展示原始 key） */
+const SIM_FIELD_LABELS: Record<string, string> = {
+  'Shutdown': '停机',
+  'ShutdownKeepNumber': '停机保号',
+  'ToBeActivated': '待激活',
+  'TestPeriod': '测试期',
+  'Normal': '正常',
+  'Replaced': '已更换',
+  'Cleared': '已清除',
+  'Start': '开始',
+  'Expired': '已失效',
+  'PreClear': '预清除',
+  'Activated': '已激活',
+  'Activable': '可激活',
+  'TestAvailable': '可测试',
+  'Disabled': '已停用',
+  'Inventory': '库存',
+  'PreCancel': '预销户',
+  'One-wayShutdown': '单向停机',
+  'Sleep': '休眠',
+  'Transfer': '过户',
+  'Canceled': '销号',
 }
 
-const SIM_STATUS_KEYS = [
+/** 饼图不参与分布的汇总类字段 */
+const SIM_PIE_EXCLUDE_KEYS = new Set([
   'thisMonthCardAdd',
-  'suspendNum',
-  'testNum',
-  'totalNum',
-  'readyNum',
-  'actNum',
   'thisMonthDataUse',
+  'totalNum',
   'activeCardPct',
-  'inactNum',
-  'preTerNum',
-] as const satisfies readonly (keyof SimStatusResult)[]
+])
 
-/** 告警区仅 suspendNum 在 result 中有对应字段，其余三项接口未提供，固定展示 0 */
-const SIM_ALERT_DEF: { label: string, field?: keyof SimStatusResult, unit: string, valueColor: string }[] = [
-  { label: '已停机', field: 'suspendNum', unit: '处', valueColor: '#ef5350' },
-  { label: '超用量', unit: '张', valueColor: '#f59e0b' },
-  { label: '快到期', unit: '张', valueColor: '#f6a623' },
-  { label: '预注销', unit: '张', valueColor: '#f0b429' },
-]
-
-const SIM_SUMMARY_DEF: { label: string, field: keyof SimStatusResult, unit: string, format: 'int' | 'decimal2' | 'gb' }[] = [
+const SIM_SUMMARY_DEF: { label: string, field: string, unit: string, format: 'int' | 'decimal2' | 'gb' }[] = [
   { label: 'SIM卡总数', field: 'totalNum', unit: '张', format: 'int' },
   { label: 'SIM卡本月新增', field: 'thisMonthCardAdd', unit: '处', format: 'int' },
   { label: '本月数据用量', field: 'thisMonthDataUse', unit: 'GB', format: 'gb' },
   { label: 'SIM卡月活度', field: 'activeCardPct', unit: '%', format: 'decimal2' },
 ]
 
-/** 饼图：仅使用 result 内生命周期相关字段（6 项） */
-const SIM_PIE_DEF: { field: keyof SimStatusResult, label: string, color: string }[] = [
-  { field: 'inactNum', label: '库存', color: '#49c3f1' },
-  { field: 'testNum', label: '可测试', color: '#617dff' },
-  { field: 'readyNum', label: '待激活', color: '#ffc53d' },
-  { field: 'actNum', label: '已激活', color: '#2bc792' },
-  { field: 'suspendNum', label: '已停机', color: '#ff6b6b' },
-  { field: 'preTerNum', label: '预销户', color: '#7cc8ff' },
-]
+const SIM_PIE_COLORS = ['#49c3f1', '#617dff', '#ffc53d', '#2bc792', '#ff6b6b', '#7cc8ff', '#a78bfa', '#f472b6', '#34d399', '#fbbf24', '#60a5fa', '#c084fc']
 
-function pickSimNum(obj: Record<string, unknown>, key: keyof SimStatusResult): number {
-  const v = obj[key as string]
+function pickSimNum(obj: Record<string, unknown>, key: string): number {
+  const v = obj[key]
   if (v == null || v === '')
     return 0
   const n = typeof v === 'number' ? v : Number(v)
@@ -1082,18 +1074,22 @@ function formatSimSummaryValue(v: number, mode: 'int' | 'decimal2' | 'gb'): stri
   return String(v)
 }
 
-function mergeRecordsSum(parts: Record<string, unknown>[]): Record<string, unknown> {
-  const merged: Record<string, unknown> = {}
-  for (const key of SIM_STATUS_KEYS) {
-    merged[key] = parts.reduce((s, p) => s + pickSimNum(p, key), 0)
+function mergeCarrierParts(parts: Record<string, unknown>[]): Record<string, unknown> {
+  const keys = new Set<string>()
+  for (const p of parts) {
+    if (p && typeof p === 'object' && !Array.isArray(p))
+      Object.keys(p).forEach(k => keys.add(k))
   }
+  const merged: Record<string, unknown> = {}
+  for (const key of keys)
+    merged[key] = parts.reduce((s, p) => s + pickSimNum(p, key), 0)
   return merged
 }
 
 function mergeWeightedPctByTotal(
   parts: Record<string, unknown>[],
-  totalKey: keyof SimStatusResult,
-  pctKey: keyof SimStatusResult,
+  totalKey: string,
+  pctKey: string,
 ): number {
   let sumW = 0
   let sumT = 0
@@ -1109,40 +1105,54 @@ function mergeWeightedPctByTotal(
 }
 
 function carrierPieLabel(tab: SimCarrierKey): string {
-  if (tab === 'all')
-    return '全部运营商'
-  if (tab === '移动')
-    return '中国移动'
-  if (tab === '联通')
-    return '中国联通'
-  if (tab === '电信')
-    return '中国电信'
-  return ''
+  const map: Record<SimCarrierKey, string> = {
+    all: '全部运营商',
+    ZdIot: '中点物联',
+    Unicom: '联通',
+    Mobile: '移动',
+    FeichuSmart: '飞楚智能',
+  }
+  return map[tab] ?? ''
+}
+
+/** 告警：停机类、预注销类由各接口字段聚合；超用量/快到期暂无字段 */
+function buildSimAlertCards(data: Record<string, unknown>): SimOverviewCard[] {
+  const shutdownLike = pickSimNum(data, 'Shutdown') + pickSimNum(data, 'Disabled')
+    + pickSimNum(data, 'One-wayShutdown')
+  const preLike = pickSimNum(data, 'PreCancel') + pickSimNum(data, 'PreClear')
+    + pickSimNum(data, 'Canceled') + pickSimNum(data, 'Expired') + pickSimNum(data, 'Cleared')
+  return [
+    { label: '已停机', value: Math.round(shutdownLike), unit: '处', valueColor: '#ef5350' },
+    { label: '超用量', value: 0, unit: '张', valueColor: '#f59e0b' },
+    { label: '快到期', value: 0, unit: '张', valueColor: '#f6a623' },
+    { label: '预注销', value: Math.round(preLike), unit: '张', valueColor: '#f0b429' },
+  ]
 }
 
 function buildSimPieData(data: Record<string, unknown>): SimPieItem[] {
-  const slices = SIM_PIE_DEF.map(def => ({
-    label: def.label,
-    value: pickSimNum(data, def.field),
-    color: def.color,
-  }))
-  const sum = slices.reduce((s, x) => s + x.value, 0) || 1
-  return slices.map(s => ({
-    ...s,
+  const slices = Object.keys(data)
+    .filter(k => !SIM_PIE_EXCLUDE_KEYS.has(k))
+    .map(k => ({
+      key: k,
+      value: pickSimNum(data, k),
+    }))
+    .filter(x => x.value > 0)
+    .sort((a, b) => b.value - a.value)
+
+  const sum = slices.reduce((s, x) => s + x.value, 0)
+  if (sum <= 0)
+    return []
+
+  return slices.map((s, i) => ({
+    label: SIM_FIELD_LABELS[s.key] ?? s.key,
+    value: s.value,
+    color: SIM_PIE_COLORS[i % SIM_PIE_COLORS.length] ?? '#49c3f1',
     percent: (s.value / sum) * 100,
   }))
 }
 
 function buildPanelFromResult(data: Record<string, unknown>, pieCarrier: string): SimPanelData {
-  const alertCards: SimOverviewCard[] = SIM_ALERT_DEF.map((def) => {
-    const v = def.field != null ? pickSimNum(data, def.field) : 0
-    return {
-      label: def.label,
-      value: Math.round(v),
-      unit: def.unit,
-      valueColor: def.valueColor,
-    }
-  })
+  const alertCards = buildSimAlertCards(data)
   const summaryCards: SimOverviewCard[] = SIM_SUMMARY_DEF.map((def) => {
     const v = pickSimNum(data, def.field)
     return {
@@ -1161,15 +1171,24 @@ function buildPanelFromResult(data: Record<string, unknown>, pieCarrier: string)
   }
 }
 
-async function requestSimStatusRaw(type: 1 | 2 | 3): Promise<Record<string, unknown>> {
+type SimDashboardByCarrier = Partial<Record<(typeof SIM_CARRIER_KEYS)[number], Record<string, unknown>>>
+
+async function requestSimStatusDashboard(): Promise<SimDashboardByCarrier> {
   const res = await request({
     url: '/api/iot-card/modules/iotCardInfo/getSimStatusNumber',
     method: 'get',
-    params: { type },
     headers: { 'X-APP-ID': 'iot-card' },
   }) as { result?: Record<string, unknown> }
   const raw = res?.result
-  return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    return {}
+  const out: SimDashboardByCarrier = {}
+  for (const k of SIM_CARRIER_KEYS) {
+    const v = raw[k]
+    if (v && typeof v === 'object' && !Array.isArray(v))
+      out[k] = v as Record<string, unknown>
+  }
+  return out
 }
 
 async function fetchSimDashboard() {
@@ -1179,23 +1198,22 @@ async function fetchSimDashboard() {
   try {
     const tab = simTab.value
     const pieLabel = carrierPieLabel(tab)
+    const dashboard = await requestSimStatusDashboard()
     if (tab === 'all') {
-      const [a, b, c] = await Promise.all([
-        requestSimStatusRaw(1),
-        requestSimStatusRaw(2),
-        requestSimStatusRaw(3),
-      ])
-      const merged = mergeRecordsSum([a, b, c])
-      merged.activeCardPct = mergeWeightedPctByTotal([a, b, c], 'totalNum', 'activeCardPct')
-      simDashboardData.value = buildPanelFromResult(merged, pieLabel)
+      const parts = SIM_CARRIER_KEYS.map(k => dashboard[k]).filter(
+        (x): x is Record<string, unknown> => !!x && typeof x === 'object',
+      )
+      if (parts.length === 0) {
+        simDashboardData.value = buildPanelFromResult({}, pieLabel)
+      }
+      else {
+        const merged = mergeCarrierParts(parts)
+        merged.activeCardPct = mergeWeightedPctByTotal(parts, 'totalNum', 'activeCardPct')
+        simDashboardData.value = buildPanelFromResult(merged, pieLabel)
+      }
     }
     else {
-      const typeMap: Record<Exclude<SimCarrierKey, 'all'>, 1 | 2 | 3> = {
-        移动: 1,
-        联通: 2,
-        电信: 3,
-      }
-      const raw = await requestSimStatusRaw(typeMap[tab])
+      const raw = dashboard[tab] ?? {}
       simDashboardData.value = buildPanelFromResult(raw, pieLabel)
     }
   }
