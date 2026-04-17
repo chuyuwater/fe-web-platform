@@ -174,6 +174,7 @@ function handleDeactivated() {
       :url="appUrl"
       :loading="loadingRef"
       :props="appProps"
+      :attrs="{ allow: 'clipboard-write' }"
       :before-load="handleBeforeLoad"
       :before-mount="handleBeforeMount"
       :after-mount="handleAfterMount"
