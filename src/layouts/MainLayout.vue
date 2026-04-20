@@ -154,10 +154,26 @@ const menuTreeCache = ref<Record<string, TreeNode<ResTreeDTO>[]>>({})
 
 const isHomePage = computed(() => route.path === '/')
 
+function resolveAppIdFromPath(path: string): string {
+  const match = path.match(/^\/micro\/([^/]+)/)
+  if (!match?.[1])
+    return ''
+  try {
+    return decodeURIComponent(match[1])
+  }
+  catch {
+    return match[1]
+  }
+}
+
 /** 当前路由对应的 appId（在 /micro/:appId 下时） */
 const currentAppId = computed(() => {
   const id = route.params.appId
-  return typeof id === 'string' ? id : (Array.isArray(id) ? id[0] : '')
+  const fromParams = typeof id === 'string' ? id : (Array.isArray(id) ? id[0] : '')
+  if (fromParams)
+    return fromParams
+  // 刷新阶段 params 偶发尚未就绪时，回退从 path 解析，避免菜单模式路由同步丢失
+  return resolveAppIdFromPath(route.path)
 })
 
 /** 供 MicroApp 根据 customId 查找接口返回的 routeLink */
@@ -215,13 +231,86 @@ function microPathMatchesRoute(path: string, node: TreeNode<ResTreeDTO>): boolea
   if (!res?.appId)
     return false
   const sub = res.customId ?? res.routeLink ?? ''
+  const prefix = getMicroRoutePrefix(res.appId)
+  // 未配置 subPath 时仅匹配应用根路径，避免误命中同 appId 下其他入口
   if (!sub)
-    return false
-  const full = joinPath(getMicroRoutePrefix(res.appId), sub)
+    return path === prefix
+  const full = joinPath(prefix, sub)
   return path === full || path.startsWith(`${full}/`)
 }
 
+function normalizeRouteLikePath(raw: string): string {
+  const text = raw.trim()
+  if (!text)
+    return ''
+  const withoutHash = text.split('#')[0] || ''
+  const withoutQuery = withoutHash.split('?')[0] || ''
+  if (!withoutQuery)
+    return ''
+  if (/^https?:\/\//i.test(withoutQuery)) {
+    try {
+      const u = new URL(withoutQuery)
+      return (u.pathname || '/').replace(/\/+$/, '') || '/'
+    }
+    catch {}
+  }
+  const withSlash = withoutQuery.startsWith('/') ? withoutQuery : `/${withoutQuery}`
+  return withSlash.replace(/\/+$/, '') || '/'
+}
+
+function getRouteLinkQueryPath(): string {
+  const q = route.query?.routeLink
+  const raw = typeof q === 'string' ? q : (Array.isArray(q) ? q[0] : '')
+  if (!raw)
+    return ''
+  try {
+    return normalizeRouteLikePath(decodeURIComponent(raw))
+  }
+  catch {
+    return normalizeRouteLikePath(raw)
+  }
+}
+
+function nodeMayMatchRouteLink(node: TreeNode<ResTreeDTO>, targetPath: string): boolean {
+  const res = getResFromNode(node)
+  if (!res || !targetPath)
+    return false
+  const routeLinkPath = normalizeRouteLikePath(res.routeLink ?? '')
+  const customIdPath = normalizeRouteLikePath(res.customId ?? '')
+  const candidates = [routeLinkPath, customIdPath].filter(Boolean)
+  return candidates.some(c => targetPath === c || targetPath.startsWith(`${c}/`))
+}
+
+function subtreeContainsRouteLink(node: TreeNode<ResTreeDTO>, targetPath: string): boolean {
+  if (nodeMayMatchRouteLink(node, targetPath))
+    return true
+  for (const c of node.children ?? []) {
+    if (subtreeContainsRouteLink(c, targetPath))
+      return true
+  }
+  return false
+}
+
+function findEntryRootForRouteLink(
+  roots: TreeNode<ResTreeDTO>[],
+  routeLinkPath: string,
+  preferredAppId?: string,
+): TreeNode<ResTreeDTO> | null {
+  if (!routeLinkPath)
+    return null
+  let fallback: TreeNode<ResTreeDTO> | null = null
+  for (const r of roots) {
+    if (!subtreeContainsRouteLink(r, routeLinkPath))
+      continue
+    if (preferredAppId && subtreeContainsAppId(r, preferredAppId))
+      return r
+    fallback = fallback ?? r
+  }
+  return fallback
+}
+
 function subtreeContainsMicroRoute(node: TreeNode<ResTreeDTO>, path: string): boolean {
+  // 仅按菜单真实 path 命中，避免 appId 前缀过宽导致误匹配
   if (microPathMatchesRoute(path, node))
     return true
   for (const c of node.children ?? []) {
@@ -265,6 +354,42 @@ function findEntryRootByAppId(roots: TreeNode<ResTreeDTO>[], appId: string): Tre
   return null
 }
 
+/** 判断节点或其子树中是否包含指定的 appId */
+function subtreeContainsAppId(node: TreeNode<ResTreeDTO>, appId: string): boolean {
+  const res = getResFromNode(node)
+  if (res?.appId === appId)
+    return true
+  for (const c of node.children ?? []) {
+    if (subtreeContainsAppId(c, appId))
+      return true
+  }
+  return false
+}
+
+/** 从节点及其子树中提取第一个有效 appId（用于入口根节点不带 appId 的兜底） */
+function findFirstAppIdInSubtree(node: TreeNode<ResTreeDTO>): string {
+  const current = getResFromNode(node)?.appId?.trim() || ''
+  if (current)
+    return current
+  for (const c of node.children ?? []) {
+    const found = findFirstAppIdInSubtree(c)
+    if (found)
+      return found
+  }
+  return ''
+}
+
+/** 在入口树中查找包含指定 appId 的根节点（用于刷新时兜底匹配） */
+function findEntryRootBySubtreeAppId(roots: TreeNode<ResTreeDTO>[], appId: string): TreeNode<ResTreeDTO> | null {
+  if (!appId)
+    return null
+  for (const r of roots) {
+    if (subtreeContainsAppId(r, appId))
+      return r
+  }
+  return null
+}
+
 function entryRootHasChildren(root: TreeNode<ResTreeDTO>): boolean {
   const ch = root.children ?? (root as any).children
   return Array.isArray(ch) && ch.length > 0
@@ -282,16 +407,17 @@ async function fetchEntrySideMenuForRoot(root: TreeNode<ResTreeDTO> | null) {
     return
   }
   const res = getResFromNode(root)
-  if (!res?.appId) {
+  const resolvedAppId = res?.appId?.trim() || findFirstAppIdInSubtree(root) || currentAppId.value
+  if (!resolvedAppId) {
     appMenuTree.value = []
     return
   }
   if (isSingleEntryRootWithoutChildren(root)) {
-    await fetchAppMenu(res.appId)
+    await fetchAppMenu(resolvedAppId)
     return
   }
-  const parentCustomId = res.customId?.trim() || undefined
-  await fetchAppMenu(res.appId, parentCustomId)
+  const parentCustomId = res?.customId?.trim() || undefined
+  await fetchAppMenu(resolvedAppId, parentCustomId)
 }
 
 async function syncEntryLayoutFromRoute() {
@@ -303,7 +429,12 @@ async function syncEntryLayoutFromRoute() {
   // entry 尚未加载时，避免 immediate watch 用空树误判并清空侧栏、把顶栏选成首页（刷新后应留在当前 /micro 页）
   if (entryTree.value.length === 0)
     return
-  let root = findEntryRootForMicroPath(entryTree.value, route.path)
+  // routeLink 信息比 path 更精确，优先用于刷新恢复
+  const routeLinkPath = getRouteLinkQueryPath()
+  const preferredAppId = currentAppId.value || undefined
+  let root = routeLinkPath ? findEntryRootForRouteLink(entryTree.value, routeLinkPath, preferredAppId) : null
+  if (!root)
+    root = findEntryRootForMicroPath(entryTree.value, route.path)
   if (!root && selectApplication.value !== 'home') {
     root = findEntryRootByResourceId(entryTree.value, selectApplication.value)
   }
@@ -312,8 +443,15 @@ async function syncEntryLayoutFromRoute() {
     if (aid)
       root = findEntryRootByAppId(entryTree.value, aid)
   }
+  // 兜底：通过子树中的 appId 匹配（解决入口根节点无 appId，但子节点有 appId 的情况）
+  if (!root) {
+    const aid = currentAppId.value
+    if (aid)
+      root = findEntryRootBySubtreeAppId(entryTree.value, aid)
+  }
   if (root) {
-    selectApplication.value = getResFromNode(root)?.id ?? 'home'
+    const rootId = getResFromNode(root)?.id?.trim()
+    selectApplication.value = rootId || 'home'
     await fetchEntrySideMenuForRoot(root)
   }
   else {
@@ -359,8 +497,9 @@ async function setNavMode(mode: NavLayoutMode) {
     appList.value = []
     await fetchEntryTree()
   }
-  syncNavSelectionFromRoute()
+  // 确保数据加载完成后再同步导航选择
   await nextTick()
+  syncNavSelectionFromRoute()
   updateVisibleCount()
 }
 
@@ -505,6 +644,11 @@ async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
     return
   selectApplication.value = app.appId
   updateIndicator(event.currentTarget as HTMLElement)
+  // 如果已经在当前应用下，只刷新菜单不跳转路由
+  if (currentAppId.value === app.appId) {
+    await fetchAppMenu(app.appId)
+    return
+  }
   await fetchAppMenu(app.appId)
   const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
@@ -527,6 +671,17 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
   updateIndicator(event.currentTarget as HTMLElement)
   if (!rootRes?.appId) {
     message.warning('该入口未配置应用')
+    return
+  }
+  // 如果已经在当前入口下，只刷新菜单不跳转路由
+  if (selectApplication.value === getResFromNode(root)?.id && currentAppId.value === rootRes.appId) {
+    if (isSingleEntryRootWithoutChildren(root)) {
+      await fetchAppMenu(rootRes.appId)
+    }
+    else {
+      const parentCustomId = rootRes.customId?.trim() || undefined
+      await fetchAppMenu(rootRes.appId, parentCustomId)
+    }
     return
   }
   if (isSingleEntryRootWithoutChildren(root)) {
@@ -561,11 +716,22 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
 
 async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
   moreDropdownVisible.value = false
-  selectApplication.value = getResFromNode(root)?.id ?? ''
-  updateIndicator()
   const rootRes = getResFromNode(root)
+  selectApplication.value = rootRes?.id ?? ''
+  updateIndicator()
   if (!rootRes?.appId) {
     message.warning('该入口未配置应用')
+    return
+  }
+  // 如果已经在当前入口下，只刷新菜单不跳转路由
+  if (selectApplication.value === rootRes?.id && currentAppId.value === rootRes.appId) {
+    if (isSingleEntryRootWithoutChildren(root)) {
+      await fetchAppMenu(rootRes.appId)
+    }
+    else {
+      const parentCustomId = rootRes.customId?.trim() || undefined
+      await fetchAppMenu(rootRes.appId, parentCustomId)
+    }
     return
   }
   if (isSingleEntryRootWithoutChildren(root)) {
@@ -605,6 +771,11 @@ async function handleNavAppFromMore(app: AppCardDTO) {
     return
   selectApplication.value = app.appId
   updateIndicator()
+  // 如果已经在当前应用下，只刷新菜单不跳转路由
+  if (currentAppId.value === app.appId) {
+    await fetchAppMenu(app.appId)
+    return
+  }
   await fetchAppMenu(app.appId)
   const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
@@ -643,9 +814,13 @@ onMounted(async () => {
     await fetchEntryTree()
   else
     await fetchAppList()
+  // 先同步路由选择状态
   syncNavSelectionFromRoute()
-  updateIndicator()
+  // 计算可见数量（影响 visibleApps/visibleEntryRoots 渲染）
   visibleCount.value = navScrollItemCount.value
+  // 等待 DOM 更新完成后再更新指示器位置
+  await nextTick()
+  updateIndicator()
   resizeObserver = new ResizeObserver(() => updateVisibleCount())
   nextTick(() => {
     if (menuContainerRef.value)
@@ -660,7 +835,14 @@ onUnmounted(() => {
 })
 watch(
   () => [appList.value.length, entryTree.value.length, navMode.value],
-  () => updateVisibleCount(),
+  async () => {
+    updateVisibleCount()
+    // 数据加载完成后，重新同步路由选择并更新指示器位置
+    await nextTick()
+    syncNavSelectionFromRoute()
+    await nextTick()
+    updateIndicator()
+  },
 )
 
 // 退出登录
@@ -668,6 +850,8 @@ async function handleLogout() {
   await logout()
   removeUserInfo()
   removeToken()
+  // 清除菜单选中状态
+  localStorage.removeItem('menu-selection')
   router.push('/login')
 }
 

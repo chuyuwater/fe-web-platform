@@ -163,7 +163,20 @@ function findKeyByPath(path: string): string | null {
   return null
 }
 
+const MENU_SELECTION_STORAGE_KEY = 'menu-selection'
+
+const selectedMenuKey = ref(localStorage.getItem(MENU_SELECTION_STORAGE_KEY) ?? '')
+
+function keyMatchesCurrentRoute(key: string): boolean {
+  const p = pathMap.value.get(key)
+  return !!(p && (p === route.path || route.path.startsWith(`${p}/`)))
+}
+
 const selectedKeys = computed(() => {
+  // 优先使用“最近一次点击”的响应式 key（同一路径不同 query 的菜单项可正确切换）
+  if (selectedMenuKey.value && pathMap.value.has(selectedMenuKey.value) && keyMatchesCurrentRoute(selectedMenuKey.value))
+    return [selectedMenuKey.value]
+  // 回退按路径匹配
   const key = findKeyByPath(route.path)
   return key ? [key] : []
 })
@@ -196,9 +209,20 @@ watch(
     const keys = findParentKeysForPath(route.path, menuItems.value)
     if (keys.length > 0)
       openKeys.value = [...new Set([...openKeys.value, ...keys])]
+
+    // 菜单结构变更时，检查保存的状态是否有效
+    if (selectedMenuKey.value && !pathMap.value.has(selectedMenuKey.value))
+      selectedMenuKey.value = ''
   },
   { immediate: true },
 )
+
+watch(selectedMenuKey, (key) => {
+  if (key)
+    localStorage.setItem(MENU_SELECTION_STORAGE_KEY, key)
+  else
+    localStorage.removeItem(MENU_SELECTION_STORAGE_KEY)
+})
 
 async function openExternalMenuLink(raw: string) {
   const hide = message.loading('正在打开…', 0)
@@ -223,6 +247,8 @@ const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
   const path = pathMap.value.get(key as string)
   if (!path)
     return
+  // 保存选中状态（响应式 + localStorage）
+  selectedMenuKey.value = key as string
   const routeLinkParam = microRouteLinkQueryMap.value.get(key as string)
   router.push({
     path,
