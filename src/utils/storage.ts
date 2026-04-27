@@ -16,6 +16,7 @@ export interface UserInfo {
   avatar: string
   lastLoginTime: string
   orgId: string | null
+  orgName?: string
   realName: string
   tenantId: string
   token: string

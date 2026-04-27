@@ -46,6 +46,12 @@ const useOrgStore = defineStore('org', () => {
       if (!currentOrg.value) {
         currentOrg.value = findMainOrg(orgTree.value)
       }
+      if (currentOrg.value) {
+        updateStorageUserInfo({
+          orgId: currentOrg.value.orgId,
+          orgName: currentOrg.value.orgName,
+        })
+      }
     }
     finally {
       loading.value = false
@@ -57,7 +63,7 @@ const useOrgStore = defineStore('org', () => {
     if (org.orgId === currentOrg.value?.orgId)
       return
     currentOrg.value = org
-    updateStorageUserInfo({ orgId: org.orgId })
+    updateStorageUserInfo({ orgId: org.orgId, orgName: org.orgName })
     window.location.href = '/'
   }
 
