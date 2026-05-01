@@ -1,6 +1,6 @@
 include:
   - project: devops/cicd
-    ref: v0.3.3
+    ref: master
     file: templates/web.yml
 variables:
   IMAGE_ARTIFACT_NAME: portal-web

@@ -15,8 +15,8 @@ importers:
         specifier: ^7.0.1
         version: 7.0.1(vue@3.5.26(typescript@5.9.3))
       '@chuyu/component':
-        specifier: ^0.0.16
-        version: 0.0.16(ant-design-vue@4.2.6(vue@3.5.26(typescript@5.9.3)))(axios@1.13.2)(vue@3.5.26(typescript@5.9.3))
+        specifier: ^0.0.36
+        version: 0.0.36(ant-design-vue@4.2.6(vue@3.5.26(typescript@5.9.3)))(axios@1.13.2)(vue@3.5.26(typescript@5.9.3))
       ant-design-vue:
         specifier: ~4.2.6
         version: 4.2.6(vue@3.5.26(typescript@5.9.3))
@@ -166,8 +166,8 @@ packages:
     resolution: {integrity: sha512-qQ5m48eI/MFLQ5PxQj4PFaprjyCTLI37ElWMmNs0K8Lk3dVeOdNpB3ks8jc7yM5CDmVC73eMVk/trk3fgmrUpA==}
     engines: {node: '>=6.9.0'}
 
-  '@chuyu/component@0.0.16':
-    resolution: {integrity: sha512-rRVVwDHTS00ll8vlKUjqHtFQHHjzs9fVB0WkXFVMvEEIhfRPYqF+44FQFvfu7sEhRCeCDr+wix6g+WtEgZoWmA==}
+  '@chuyu/component@0.0.36':
+    resolution: {integrity: sha512-f72QRYLAxnGWddzLXFZsVuPU1zFW1L8jXDGujfw5b7KZ8x2qjYwyVi0uYL8FGFsjp7hlp+OP2GOcdE4ELjaysw==}
     peerDependencies:
       ant-design-vue: ^4.0.0
       axios: ^1.0.0
@@ -2375,7 +2375,7 @@ snapshots:
       '@babel/helper-string-parser': 7.27.1
       '@babel/helper-validator-identifier': 7.28.5
 
-  '@chuyu/component@0.0.16(ant-design-vue@4.2.6(vue@3.5.26(typescript@5.9.3)))(axios@1.13.2)(vue@3.5.26(typescript@5.9.3))':
+  '@chuyu/component@0.0.36(ant-design-vue@4.2.6(vue@3.5.26(typescript@5.9.3)))(axios@1.13.2)(vue@3.5.26(typescript@5.9.3))':
     dependencies:
       '@ant-design/icons-vue': 7.0.1(vue@3.5.26(typescript@5.9.3))
       ant-design-vue: 4.2.6(vue@3.5.26(typescript@5.9.3))
