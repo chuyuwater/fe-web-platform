@@ -52,6 +52,13 @@ function hasRouteLinkQuery(): boolean {
   return typeof q === 'string' && !!q.trim()
 }
 
+function withMicroAppBase(routeLink: string): string {
+  const base = import.meta.env.VITE_MICRO_APP_BASE?.trim()
+  if (!base)
+    return routeLink
+  return `${base.replace(/\/+$/, '')}/${routeLink.replace(/^\/+/, '')}`
+}
+
 /** 菜单仍在拉取且无 query routeLink 时，暂不解析 URL，避免子菜单未返回时用拼接地址抢先加载 */
 const menuLoadingBlocksUrl = computed(() => {
   if (hasRouteLinkQuery())
@@ -79,7 +86,7 @@ const appUrl = computed(() => {
     return ''
   const routeLink = findRouteLinkByCustomId(appMenuTree?.value ?? [], customId)
   if (routeLink)
-    return routeLink
+    return withMicroAppBase(routeLink)
   return getMicroAppUrl(id, customId)
 })
 
