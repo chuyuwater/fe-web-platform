@@ -15,7 +15,7 @@ import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import { getResFromNode, RES_TYPE_EXTERNAL_PAGE } from '@/servers/client'
-import { resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
+import { isAbsoluteHttpUrl, resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
 
 const props = withDefaults(
   defineProps<{
@@ -106,12 +106,12 @@ function buildMenuItemsAndPathMap(
         children: childItems,
       }
     }
-
-    /** resType=2 外部页面：新窗口打开，不走壳内 /micro 路由 */
-    if (res?.resType === RES_TYPE_EXTERNAL_PAGE) {
-      const openUrl = (res.routeLink ?? '').trim() || (res.customId ?? '').trim()
-      if (openUrl)
-        externalUrlMap.set(key, openUrl)
+    /** 外部页面：resType=2，或 routeLink/customId 为 http(s) 绝对地址（与顶栏外链应用行为一致，不走 wujie） */
+    const openUrlRaw = (res?.routeLink ?? '').trim() || (res?.customId ?? '').trim()
+    const treatAsExternal = res?.resType === RES_TYPE_EXTERNAL_PAGE
+      || (openUrlRaw.length > 0 && isAbsoluteHttpUrl(openUrlRaw))
+    if (treatAsExternal && openUrlRaw) {
+      externalUrlMap.set(key, openUrlRaw)
       return {
         key,
         icon,

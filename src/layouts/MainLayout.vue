@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AppCardDTO, ResTreeDTO, TreeNode } from '@/servers/client'
+import type { AppCardDTO, ResourceTreeRes, ResTreeDTO, TreeNode } from '@/servers/client'
 import { Menu as AntMenu, Dropdown, Form, FormItem, Input, MenuItem, message, Modal, Radio } from 'ant-design-vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue'
@@ -11,10 +11,10 @@ import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
 import OrgSwitcher from '@/components/OrgSwitcher.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
-import { getResFromNode, listAppMenuTree, listApps, listClientEntry } from '@/servers/client'
+import { getResFromNode, listAppMenuTree, listApps, listClientEntry, RES_TYPE_EXTERNAL_PAGE } from '@/servers/client'
 import { logout } from '@/servers/user'
 import useGlobalStore from '@/store/global'
-import { resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
+import { isAbsoluteHttpUrl, resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
 import { removeToken, removeUserInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
@@ -205,8 +205,24 @@ function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
   return null
 }
 
-/** 侧栏子树中第一个可跳转叶子（含 appId + subPath；若有 routeLink 一并返回，供 MicroApp query） */
-function getFirstLeafAppIdAndSubPath(nodes: TreeNode<ResTreeDTO>[]): { appId: string, subPath: string, routeLink?: string } | null {
+/** 菜单资源是否应按外链新窗口打开（resType=外部页，或 routeLink/customId 为 http(s) 绝对地址） */
+function getResourceExternalOpenRaw(res: ResourceTreeRes | undefined): string | null {
+  if (!res)
+    return null
+  const fromLink = (res.routeLink ?? '').trim()
+  const fromCustom = (res.customId ?? '').trim()
+  const combined = fromLink || fromCustom
+  if (res.resType === RES_TYPE_EXTERNAL_PAGE && combined)
+    return combined
+  if (fromLink && isAbsoluteHttpUrl(fromLink))
+    return fromLink
+  if (fromCustom && isAbsoluteHttpUrl(fromCustom))
+    return fromCustom
+  return null
+}
+
+/** 侧栏子树中第一个可跳转叶子（含 appId + subPath；若有 routeLink 一并返回，供 MicroApp query；外链时带 openExternalRaw） */
+function getFirstLeafAppIdAndSubPath(nodes: TreeNode<ResTreeDTO>[]): { appId: string, subPath: string, routeLink?: string, openExternalRaw?: string } | null {
   for (const node of nodes) {
     const res = getResFromNode(node)
     if (res?.hidden === 1)
@@ -214,6 +230,11 @@ function getFirstLeafAppIdAndSubPath(nodes: TreeNode<ResTreeDTO>[]): { appId: st
     const children = node.children ?? (node as any).children
     const subPath = res?.customId ?? res?.routeLink
     if (subPath && res?.appId && !(Array.isArray(children) && children.length > 0)) {
+      const extRaw = getResourceExternalOpenRaw(res)
+      if (extRaw) {
+        const rl = (res.routeLink ?? '').trim()
+        return { appId: res.appId, subPath, routeLink: rl || undefined, openExternalRaw: extRaw }
+      }
       const rl = (res.routeLink ?? '').trim()
       return rl ? { appId: res.appId, subPath, routeLink: rl } : { appId: res.appId, subPath }
     }
@@ -638,6 +659,29 @@ async function openExternalAppUrl(app: AppCardDTO): Promise<boolean> {
   return true
 }
 
+async function openExternalResourceByRaw(raw: string): Promise<void> {
+  const hide = message.loading('正在获取跳转地址…', 0)
+  try {
+    const openUrl = await resolveExternalAppOpenUrl(raw)
+    window.open(openUrl, '_blank', 'noopener,noreferrer')
+  }
+  catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : '获取跳转地址失败'
+    message.error(msg)
+  }
+  finally {
+    hide()
+  }
+}
+
+async function tryOpenExternalFromRes(res: ResourceTreeRes | undefined): Promise<boolean> {
+  const raw = getResourceExternalOpenRaw(res)
+  if (!raw)
+    return false
+  await openExternalResourceByRaw(raw)
+  return true
+}
+
 async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
   moreDropdownVisible.value = false
   if (await openExternalAppUrl(app))
@@ -652,6 +696,10 @@ async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
   await fetchAppMenu(app.appId)
   const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
+    if (leaf.openExternalRaw) {
+      await openExternalResourceByRaw(leaf.openExternalRaw)
+      return
+    }
     router.push({
       path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath),
       query: leaf.routeLink ? { routeLink: leaf.routeLink } : {},
@@ -667,6 +715,8 @@ async function handleNavApp(app: AppCardDTO, event: MouseEvent) {
 async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent) {
   moreDropdownVisible.value = false
   const rootRes = getResFromNode(root)
+  if (await tryOpenExternalFromRes(rootRes))
+    return
   selectApplication.value = rootRes?.id ?? ''
   updateIndicator(event.currentTarget as HTMLElement)
   if (!rootRes?.appId) {
@@ -697,6 +747,10 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
   await fetchAppMenu(rootRes.appId, parentCustomId)
   const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
+    if (leaf.openExternalRaw) {
+      await openExternalResourceByRaw(leaf.openExternalRaw)
+      return
+    }
     router.push({
       path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath),
       query: leaf.routeLink ? { routeLink: leaf.routeLink } : {},
@@ -717,6 +771,8 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
 async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
   moreDropdownVisible.value = false
   const rootRes = getResFromNode(root)
+  if (await tryOpenExternalFromRes(rootRes))
+    return
   selectApplication.value = rootRes?.id ?? ''
   updateIndicator()
   if (!rootRes?.appId) {
@@ -747,6 +803,10 @@ async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
   await fetchAppMenu(rootRes.appId, parentCustomId)
   const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
+    if (leaf.openExternalRaw) {
+      await openExternalResourceByRaw(leaf.openExternalRaw)
+      return
+    }
     router.push({
       path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath),
       query: leaf.routeLink ? { routeLink: leaf.routeLink } : {},
@@ -779,6 +839,10 @@ async function handleNavAppFromMore(app: AppCardDTO) {
   await fetchAppMenu(app.appId)
   const leaf = getFirstLeafAppIdAndSubPath(appMenuTree.value)
   if (leaf) {
+    if (leaf.openExternalRaw) {
+      await openExternalResourceByRaw(leaf.openExternalRaw)
+      return
+    }
     router.push({
       path: joinPath(getMicroRoutePrefix(leaf.appId), leaf.subPath),
       query: leaf.routeLink ? { routeLink: leaf.routeLink } : {},
