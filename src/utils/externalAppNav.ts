@@ -1,5 +1,10 @@
 import request from '@/servers/index'
 
+/** 是否为 http(s) 绝对地址（外链应用自动创建的菜单常把 URL 写在 routeLink，但未标 resType=2） */
+export function isAbsoluteHttpUrl(text: string): boolean {
+  return /^https?:\/\//i.test(text.trim())
+}
+
 /**
  * 从接口响应体中解析「真实跳转地址」
  * 兼容常见：{ status:0, data: "https://..." }、{ data: { url } }、纯字符串等
