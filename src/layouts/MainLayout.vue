@@ -10,11 +10,12 @@ import homeNavIcon from '@/assets/svg/home.svg'
 import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
 import OrgSwitcher from '@/components/OrgSwitcher.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
-import { getMicroRoutePrefix, joinPath } from '@/config/apps'
+import { getMicroRoutePrefix, isLegacySsrApp, joinPath } from '@/config/apps'
 import { getResFromNode, listAppMenuTree, listApps, listClientEntry, RES_TYPE_EXTERNAL_PAGE } from '@/servers/client'
 import { logout } from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { isAbsoluteHttpUrl, resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
+import { clearVisualHeaders } from '@/utils/jimuHeaders'
 import { removeToken, removeUserInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
@@ -175,6 +176,8 @@ const currentAppId = computed(() => {
   // 刷新阶段 params 偶发尚未就绪时，回退从 path 解析，避免菜单模式路由同步丢失
   return resolveAppIdFromPath(route.path)
 })
+
+const showHostMenu = computed(() => !isHomePage.value && !!currentAppId.value && !isLegacySsrApp(currentAppId.value))
 
 /** 供 MicroApp 根据 customId 查找接口返回的 routeLink */
 provide('appMenuTree', appMenuTree)
@@ -914,6 +917,7 @@ async function handleLogout() {
   await logout()
   removeUserInfo()
   removeToken()
+  clearVisualHeaders()
   // 清除菜单选中状态
   localStorage.removeItem('menu-selection')
   router.push('/login')
@@ -1160,7 +1164,7 @@ function getAppIconSrc(icon: string | undefined): string {
     <div class="body">
       <!-- 左侧菜单 - 进入应用后根据接口渲染 -->
       <Menu
-        v-if="!isHomePage && currentAppId"
+        v-if="showHostMenu"
         :app-id="currentAppId"
         :menu-tree="appMenuTree"
       />

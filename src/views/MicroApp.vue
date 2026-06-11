@@ -2,11 +2,12 @@
 import type { Ref } from 'vue'
 import type { ResTreeDTO, TreeNode } from '@/servers/client'
 import { Spin } from 'ant-design-vue'
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import WujieVue from 'wujie-vue3'
 import { getResFromNode } from '@/servers/client'
-import { getMicroAppUrl } from '../config/apps'
+import { getMicroAppUrl, isLegacySsrApp } from '../config/apps'
+import { clearVisualHeaders, setVisualHeaders } from '../utils/jimuHeaders'
 import { getToken, getUserInfo } from '../utils/storage'
 
 const route = useRoute()
@@ -73,31 +74,60 @@ const appUrl = computed(() => {
   const id = appId.value ?? ''
   const customId = subPath.value ?? ''
   const qRouteLink = route.query?.routeLink
+  let url = ''
   if (typeof qRouteLink === 'string' && qRouteLink.trim()) {
     const raw = qRouteLink.trim()
     try {
-      return decodeURIComponent(raw)
+      url = decodeURIComponent(raw)
     }
     catch {
-      return raw
+      url = raw
     }
   }
-  if (menuLoadingBlocksUrl.value)
+  else if (menuLoadingBlocksUrl.value) {
     return ''
-  const routeLink = findRouteLinkByCustomId(appMenuTree?.value ?? [], customId)
-  if (routeLink)
-    return withMicroAppBase(routeLink)
-  return getMicroAppUrl(id, customId)
+  }
+  else {
+    const routeLink = findRouteLinkByCustomId(appMenuTree?.value ?? [], customId)
+    url = routeLink ? withMicroAppBase(routeLink) : getMicroAppUrl(id, customId)
+  }
+  // 传统 SSR 子应用（非 SPA）：将 token 附加到 URL query param，供初始页面请求使用
+  // 网关支持从 URL 参数 ?token=xxx 读取 token 进行认证
+  if (url && isLegacySsrApp(id)) {
+    const token = getToken()
+    if (token) {
+      const separator = url.includes('?') ? '&' : '?'
+      url = `${url}${separator}token=${encodeURIComponent(token)}`
+    }
+  }
+  return url
 })
 
 /** 子应用实例名（wujie 保活用，需唯一） */
 const wujieName = computed(() => `micro-${appId.value}-${subPath.value || 'index'}`)
 
 // 传递给子应用的 props
-const appProps = computed(() => ({
-  userInfo: getUserInfo(),
-  token: getToken(),
-}))
+const appProps = computed(() => {
+  const token = getToken()
+  return {
+    userInfo: getUserInfo(),
+    token,
+  }
+})
+
+watch(appId, (id) => {
+  if (id === 'visual') {
+    const token = getToken()
+    const userInfo = getUserInfo()
+    setVisualHeaders(token, userInfo?.orgId)
+    return
+  }
+  clearVisualHeaders()
+}, { immediate: true })
+
+onUnmounted(() => {
+  clearVisualHeaders()
+})
 
 // 有 appUrl 时先显示 loading，避免从挂载到 beforeLoad 的短暂空白
 watch(appUrl, (url) => {

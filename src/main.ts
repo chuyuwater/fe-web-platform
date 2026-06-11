@@ -5,6 +5,7 @@ import { createApp } from 'vue'
 import WujieVue from 'wujie-vue3'
 import App from './App.vue'
 import router from './router'
+import { clearVisualHeaders } from './utils/jimuHeaders'
 import { removeToken, removeUserInfo } from './utils/storage'
 import 'ant-design-vue/dist/reset.css'
 import './style.css'
@@ -29,6 +30,7 @@ WujieVue.bus.$on('unauthorized', () => {
   // 清除用户信息和 token
   removeUserInfo()
   removeToken()
+  clearVisualHeaders()
   // 提示用户
   message.warning('登录已过期，请重新登录')
   // 跳转到登录页

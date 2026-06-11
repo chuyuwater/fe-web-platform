@@ -2,6 +2,7 @@ import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { message } from 'ant-design-vue'
 import axios from 'axios'
 import router from '@/router'
+import { clearVisualHeaders } from '@/utils/jimuHeaders'
 import { getToken, getUserInfo, removeToken, removeUserInfo } from '@/utils/storage'
 
 /**
@@ -102,6 +103,7 @@ function handleUnauthorized(responseData?: UnauthorizedResponse) {
   // 清除用户信息和 token
   removeUserInfo()
   removeToken()
+  clearVisualHeaders()
   // 提示用户
   message.warning(responseData?.msg || '登录已过期，请重新登录')
   // 跳转到登录页

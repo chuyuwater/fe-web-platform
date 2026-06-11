@@ -3,8 +3,18 @@
  * 应用列表、菜单等已由后端鉴权中心配置，此处仅保留路由与 URL 计算
  */
 
+const LEGACY_SSR_APPS = new Set(['visual'])
+
 /** 平台标识 */
 export type PlatformKey = 'portal' | 'ops' | 'pms'
+
+/**
+ * 判断是否为传统 SSR 子应用（前后端不分离）。
+ * 这类应用由子应用自行处理侧栏与页面内导航。
+ */
+export function isLegacySsrApp(appId: string): boolean {
+  return appId.startsWith('ssr-') || LEGACY_SSR_APPS.has(appId)
+}
 
 /**
  * 根据 appId 与 subPath（菜单 customId，无则用 routeLink）计算 wujie 子应用完整加载地址
