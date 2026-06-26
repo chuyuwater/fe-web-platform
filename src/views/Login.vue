@@ -632,7 +632,6 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
                   </Input>
                   <Popover
                     v-model:open="smsCaptchaVisible"
-                    trigger="manual"
                     placement="bottomRight"
                     overlay-class-name="sms-captcha-popover"
                   >
