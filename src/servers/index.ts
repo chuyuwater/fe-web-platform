@@ -25,6 +25,8 @@ const tokenWhitelist: (string | RegExp)[] = [
   // /^\/api\/user/,
   '/api/portal/v1/auth/captcha',
   '/api/portal/v1/auth/login',
+  '/api/portal/v1/auth/sms-code',
+  '/api/portal/v1/auth/login/sms',
 ]
 
 /**
