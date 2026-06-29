@@ -4,7 +4,7 @@ import { LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutli
 import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Popover, Select, SelectOption, Spin } from 'ant-design-vue'
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getCaptcha, login, loginBySms, sendSmsCode } from '@/servers/user'
+import { getCaptcha, listSmsTenants, login, loginBySms, sendSmsCode } from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { getRememberAccount, removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
 
@@ -48,6 +48,11 @@ const smsFormData = ref({
   phone: '',
   smsCode: '',
 })
+// 租户选择
+const smsTenantId = ref('')
+const smsTenants = ref<{ id: string, nameCn: string, forbidden: number }[]>([])
+const smsTenantLoading = ref(false)
+const smsTenantLoaded = ref(false) // 是否已加载过租户列表
 const smsLoading = ref(false)
 const smsCodeSending = ref(false)
 const smsCountdown = ref(0)
@@ -136,7 +141,7 @@ async function confirmSmsCaptcha() {
   smsCaptchaVisible.value = false
   try {
     smsCodeSending.value = true
-    const res = await sendSmsCode(smsFormData.value.phone, smsCaptchaKey.value, smsCaptchaCode.value)
+    const res = await sendSmsCode(smsFormData.value.phone, smsTenantId.value, smsCaptchaKey.value, smsCaptchaCode.value)
     // 响应拦截器对非2xx也会resolve，需自行判断业务status
     if (res.status !== 0) {
       smsCodeSending.value = false
@@ -171,8 +176,54 @@ async function handleSendSmsCode() {
     message.warning('请输入正确的手机号')
     return
   }
+  // 校验是否已选择租户
+  if (!smsTenantId.value) {
+    message.warning('请先选择租户')
+    return
+  }
   openSmsCaptchaPopover()
 }
+
+// 手机号失焦时查询可选租户
+async function handlePhoneBlur() {
+  const phone = smsFormData.value.phone?.trim()
+  if (!phone || !/^1\d{10}$/.test(phone)) {
+    return
+  }
+  smsTenantLoading.value = true
+  smsTenantLoaded.value = false
+  try {
+    const res = await listSmsTenants(phone)
+    if (res.status === 0 && res.data) {
+      smsTenants.value = res.data
+      smsTenantLoaded.value = true
+      if (res.data.length === 1) {
+        // 仅一个租户时自动选中，已禁用的也选中（后端登录时会提示）
+        smsTenantId.value = res.data[0].id
+      } else if (res.data.length === 0) {
+        smsTenantId.value = ''
+      } else {
+        // 多租户时保持之前的选择或清空
+        const exists = res.data.find(t => t.id === smsTenantId.value)
+        if (!exists) smsTenantId.value = ''
+      }
+    }
+  }
+  catch {
+    smsTenants.value = []
+    smsTenantId.value = ''
+  }
+  finally {
+    smsTenantLoading.value = false
+  }
+}
+
+// 手机号变更时重置租户选择
+watch(() => smsFormData.value.phone, () => {
+  smsTenants.value = []
+  smsTenantId.value = ''
+  smsTenantLoaded.value = false
+})
 
 // 短信验证码登录
 async function handleSmsLogin() {
@@ -185,7 +236,7 @@ async function handleSmsLogin() {
 
   try {
     smsLoading.value = true
-    const res = await loginBySms(smsFormData.value.phone, smsFormData.value.smsCode)
+    const res = await loginBySms(smsFormData.value.phone, smsFormData.value.smsCode, smsTenantId.value)
 
     if (res.status === 200 || res.status === 0) {
       console.log('短信登录成功', res)
@@ -627,11 +678,27 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             <div class="form-inputs">
               <!-- 手机号输入框 -->
               <FormItem name="phone" class="form-item-no-margin">
-                <Input v-model:value="smsFormData.phone" class="login-input" placeholder="请输入手机号" size="large">
+                <Input v-model:value="smsFormData.phone" class="login-input" placeholder="请输入手机号" size="large" @blur="handlePhoneBlur">
                   <template #prefix>
                     <PhoneOutlined />
                   </template>
                 </Input>
+              </FormItem>
+
+              <!-- 租户选择（输入手机号后自动查询） -->
+              <FormItem v-if="smsTenantLoaded && smsTenants.length > 1" class="form-item-no-margin">
+                <Select
+                  v-model:value="smsTenantId"
+                  class="login-input"
+                  placeholder="请选择租户"
+                  size="large"
+                  :loading="smsTenantLoading"
+                  :options="smsTenants.map(t => ({
+                    label: t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn,
+                    value: t.id,
+                    disabled: t.forbidden === 1,
+                  }))"
+                />
               </FormItem>
 
               <!-- 短信验证码输入框 -->

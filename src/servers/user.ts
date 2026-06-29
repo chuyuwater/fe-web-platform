@@ -65,18 +65,37 @@ export function logout() {
 /**
  * 发送短信验证码（必须先完成图形验证码校验）
  * @param phone 手机号
+ * @param tenantId 租户ID
  * @param captchaId 图形验证码ID
  * @param captchaCode 图形验证码
  */
-export function sendSmsCode(phone: string, captchaId: string, captchaCode: string): Promise<CommonResponse> {
+export function sendSmsCode(phone: string, tenantId: string, captchaId: string, captchaCode: string): Promise<CommonResponse> {
   return request({
     url: '/api/portal/v1/auth/sms-code',
     method: 'post',
     data: {
       phone,
+      tenantId,
       captchaId,
       captchaCode,
     },
+  })
+}
+
+/**
+ * 查询手机号关联的租户列表（短信登录前选择租户）
+ * @param phone 手机号
+ */
+export interface SmsTenantDTO {
+  id: string
+  nameCn: string
+  forbidden: number
+}
+export function listSmsTenants(phone: string): Promise<CommonResponse<SmsTenantDTO[]>> {
+  return request({
+    url: '/api/portal/v1/auth/sms-tenants',
+    method: 'get',
+    params: { phone },
   })
 }
 
