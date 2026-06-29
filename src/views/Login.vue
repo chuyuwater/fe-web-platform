@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Rule } from 'ant-design-vue/es/form'
-import { LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
+import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
 import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Popover, Select, SelectOption, Spin } from 'ant-design-vue'
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -690,18 +690,21 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 
               <!-- 租户选择（输入手机号后自动查询） -->
               <FormItem v-if="smsTenantLoaded && smsTenants.length > 1" class="form-item-no-margin">
-                <Select
-                  v-model:value="smsTenantId"
-                  class="login-input"
-                  placeholder="请选择租户"
-                  size="large"
-                  :loading="smsTenantLoading"
-                  :options="smsTenants.map(t => ({
-                    label: t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn,
-                    value: t.id,
-                    disabled: t.forbidden === 1,
-                  }))"
-                />
+                <div class="select-prefix-wrapper">
+                  <ApartmentOutlined class="select-prefix-icon" />
+                  <Select
+                    v-model:value="smsTenantId"
+                    class="login-input select-with-prefix"
+                    placeholder="请选择租户"
+                    size="large"
+                    :loading="smsTenantLoading"
+                    :options="smsTenants.map(t => ({
+                      label: t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn,
+                      value: t.id,
+                      disabled: t.forbidden === 1,
+                    }))"
+                  />
+                </div>
               </FormItem>
 
               <!-- 短信验证码输入框 -->
@@ -992,6 +995,34 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 
           :deep(.ant-input-prefix) {
             color: #b7c4cc;
+          }
+
+          :deep(.ant-select-selector) {
+            height: 40px;
+            border-radius: 3px;
+            font-family: 'Microsoft YaHei', sans-serif;
+            font-size: 16px;
+            line-height: 24px;
+          }
+        }
+
+        .select-prefix-wrapper {
+          position: relative;
+
+          .select-prefix-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 1;
+            color: #b7c4cc;
+            font-size: 16px;
+          }
+
+          .select-with-prefix {
+            :deep(.ant-select-selector) {
+              padding-left: 36px;
+            }
           }
         }
 
