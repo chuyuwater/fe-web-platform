@@ -124,8 +124,9 @@ request.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    // 如果有响应数据，返回响应数据而不是直接reject
-    // 这样即使状态码是400/500等，也能拿到接口返回的错误信息
+    // 如果有响应数据，resolve 而非 reject
+    // 原因：后端业务错误（如"请15秒后再试"）通过 HTTP 4xx + body {status,msg} 返回，
+    // 统一走 resolve 让调用方自行判断 res.status，避免在 catch 中丢失结构化错误信息。
     if (error.response?.data) {
       return Promise.resolve(error.response.data)
     }

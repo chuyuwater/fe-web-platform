@@ -114,10 +114,16 @@ async function loadSmsCaptcha() {
   }
 }
 
+// Popover 打开时自动加载图形验证码
+watch(smsCaptchaVisible, (val) => {
+  if (val) {
+    smsCaptchaCode.value = ''
+    loadSmsCaptcha()
+  }
+})
+
 // 打开图形验证码浮层
 function openSmsCaptchaPopover() {
-  smsCaptchaCode.value = ''
-  loadSmsCaptcha()
   smsCaptchaVisible.value = true
 }
 
@@ -130,7 +136,13 @@ async function confirmSmsCaptcha() {
   smsCaptchaVisible.value = false
   try {
     smsCodeSending.value = true
-    await sendSmsCode(smsFormData.value.phone, smsCaptchaKey.value, smsCaptchaCode.value)
+    const res = await sendSmsCode(smsFormData.value.phone, smsCaptchaKey.value, smsCaptchaCode.value)
+    // 响应拦截器对非2xx也会resolve，需自行判断业务status
+    if (res.status !== 0) {
+      smsCodeSending.value = false
+      message.error(res.msg || '发送失败，请稍后再试')
+      return
+    }
     message.success('验证码已发送')
     startSmsCountdown()
   }
