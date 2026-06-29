@@ -199,7 +199,7 @@ async function handlePhoneBlur() {
       smsTenantLoaded.value = true
       if (res.data.length === 1) {
         // 仅一个租户时自动选中，已禁用的也选中（后端登录时会提示）
-        smsTenantId.value = res.data[0].id
+        smsTenantId.value = res.data[0]!.id
       }
       else if (res.data.length === 0) {
         smsTenantId.value = ''
