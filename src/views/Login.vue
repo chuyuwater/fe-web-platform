@@ -200,12 +200,15 @@ async function handlePhoneBlur() {
       if (res.data.length === 1) {
         // 仅一个租户时自动选中，已禁用的也选中（后端登录时会提示）
         smsTenantId.value = res.data[0].id
-      } else if (res.data.length === 0) {
+      }
+      else if (res.data.length === 0) {
         smsTenantId.value = ''
-      } else {
+      }
+      else {
         // 多租户时保持之前的选择或清空
         const exists = res.data.find(t => t.id === smsTenantId.value)
-        if (!exists) smsTenantId.value = ''
+        if (!exists)
+          smsTenantId.value = ''
       }
     }
   }
