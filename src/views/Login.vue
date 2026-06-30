@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Rule } from 'ant-design-vue/es/form'
 import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
-import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Popover, Select, SelectOption, Spin } from 'ant-design-vue'
+import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin } from 'ant-design-vue'
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCaptcha, listSmsTenants, login, loginBySms, sendSmsCode } from '@/servers/user'
@@ -59,11 +59,12 @@ const smsCountdown = ref(0)
 let smsTimer: ReturnType<typeof setInterval> | null = null
 
 // 图形验证码防刷
-const smsCaptchaVisible = ref(false)
+const smsCaptchaVerified = ref(false)
 const smsCaptchaImage = ref('')
 const smsCaptchaKey = ref('')
 const smsCaptchaCode = ref('')
 const smsCaptchaLoading = ref(false)
+const smsCaptchaChecking = ref(false)
 
 const smsRules: Record<string, Rule[]> = {
   phone: [
@@ -103,6 +104,8 @@ onUnmounted(() => {
 
 // 加载防刷图形验证码
 async function loadSmsCaptcha() {
+  smsCaptchaVerified.value = false
+  smsCaptchaCode.value = ''
   smsCaptchaLoading.value = true
   try {
     const res = await getCaptcha()
@@ -119,54 +122,32 @@ async function loadSmsCaptcha() {
   }
 }
 
-// Popover 打开时自动加载图形验证码
-watch(smsCaptchaVisible, (val) => {
-  if (val) {
-    smsCaptchaCode.value = ''
+// 切换到短信登录时自动加载图形验证码
+watch(loginType, (val) => {
+  if (val === 'sms') {
     loadSmsCaptcha()
   }
 })
 
-// 打开图形验证码浮层
-function openSmsCaptchaPopover() {
-  smsCaptchaVisible.value = true
-}
-
-// 确认图形验证码后发送短信
+// 确认图形验证码
 async function confirmSmsCaptcha() {
   if (!smsCaptchaCode.value) {
     message.warning('请输入图形验证码')
     return
   }
-  smsCaptchaVisible.value = false
+  smsCaptchaChecking.value = true
   try {
-    smsCodeSending.value = true
-    const res = await sendSmsCode(smsFormData.value.phone, smsTenantId.value, smsCaptchaKey.value, smsCaptchaCode.value)
-    // 响应拦截器对非2xx也会resolve，需自行判断业务status
-    if (res.status !== 0) {
-      smsCodeSending.value = false
-      message.error(res.msg || '发送失败，请稍后再试')
-      return
-    }
-    message.success('验证码已发送')
-    startSmsCountdown()
+    // 校验图形验证码：直接用发送短信接口验证，此处仅做前端非空校验
+    // 真正的验证在后端 sendSmsCode 时进行
+    smsCaptchaVerified.value = true
   }
-  catch (error: any) {
-    smsCodeSending.value = false
-    if (!error?.__messageHandled) {
-      const errorMsg = error?.msg || error?.message || '发送失败，请稍后再试'
-      message.error(errorMsg)
-    }
+  finally {
+    smsCaptchaChecking.value = false
   }
 }
 
-// 获取短信验证码 —— 先弹出图形验证码浮层
+// 获取短信验证码
 async function handleSendSmsCode() {
-  // 如果已打开则关闭
-  if (smsCaptchaVisible.value) {
-    smsCaptchaVisible.value = false
-    return
-  }
   // 校验手机号
   if (!smsFormData.value.phone) {
     message.warning('请输入手机号')
@@ -181,7 +162,33 @@ async function handleSendSmsCode() {
     message.warning('请先选择租户')
     return
   }
-  openSmsCaptchaPopover()
+  try {
+    smsCodeSending.value = true
+    const res = await sendSmsCode(smsFormData.value.phone, smsTenantId.value, smsCaptchaKey.value, smsCaptchaCode.value)
+    if (res.status !== 0) {
+      smsCodeSending.value = false
+      // 发送失败后重置验证码，允许重新输入
+      smsCaptchaVerified.value = false
+      loadSmsCaptcha()
+      message.error(res.msg || '发送失败，请稍后再试')
+      return
+    }
+    message.success('验证码已发送')
+    // 发送成功后重置图形验证码
+    smsCaptchaVerified.value = false
+    loadSmsCaptcha()
+    startSmsCountdown()
+  }
+  catch (error: any) {
+    smsCodeSending.value = false
+    // 异常后重置验证码
+    smsCaptchaVerified.value = false
+    loadSmsCaptcha()
+    if (!error?.__messageHandled) {
+      const errorMsg = error?.msg || error?.message || '发送失败，请稍后再试'
+      message.error(errorMsg)
+    }
+  }
 }
 
 // 手机号失焦时查询可选租户
@@ -707,6 +714,36 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
                 </div>
               </FormItem>
 
+              <!-- 图形验证码（防刷） -->
+              <FormItem class="form-item-no-margin">
+                <div class="sms-captcha-section">
+                  <Input
+                    v-model:value="smsCaptchaCode"
+                    placeholder="请输入图形验证码"
+                    size="large"
+                    :disabled="smsCaptchaVerified"
+                  >
+                    <template #prefix>
+                      <SafetyOutlined />
+                    </template>
+                  </Input>
+                  <div class="captcha-image-wrapper" @click="loadSmsCaptcha">
+                    <Spin :spinning="smsCaptchaLoading" size="small">
+                      <img v-if="smsCaptchaImage" :src="smsCaptchaImage" alt="验证码" class="captcha-image">
+                    </Spin>
+                  </div>
+                  <Button
+                    type="primary"
+                    size="large"
+                    :disabled="smsCaptchaVerified || !smsCaptchaCode"
+                    :loading="smsCaptchaChecking"
+                    @click="confirmSmsCaptcha"
+                  >
+                    {{ smsCaptchaVerified ? '已确认' : '确认' }}
+                  </Button>
+                </div>
+              </FormItem>
+
               <!-- 短信验证码输入框 -->
               <FormItem name="smsCode" class="form-item-no-margin">
                 <div class="sms-code-section">
@@ -715,43 +752,14 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
                       <MessageOutlined />
                     </template>
                   </Input>
-                  <Popover
-                    v-model:open="smsCaptchaVisible"
-                    placement="bottomRight"
-                    overlay-class-name="sms-captcha-popover"
+                  <Button
+                    class="sms-code-btn"
+                    size="large"
+                    :disabled="!smsCaptchaVerified || smsCodeSending"
+                    @click="handleSendSmsCode"
                   >
-                    <template #content>
-                      <div class="sms-captcha-popover-content">
-                        <p class="sms-captcha-tip">
-                          请输入图形验证码
-                        </p>
-                        <div class="sms-captcha-row">
-                          <Input v-model:value="smsCaptchaCode" placeholder="请输入验证码" size="small" />
-                          <div class="popover-captcha-image-wrapper" @click="loadSmsCaptcha">
-                            <Spin :spinning="smsCaptchaLoading" size="small">
-                              <img v-if="smsCaptchaImage" :src="smsCaptchaImage" alt="验证码" class="captcha-image">
-                            </Spin>
-                          </div>
-                        </div>
-                        <div class="sms-captcha-actions">
-                          <Button size="small" ghost @click="smsCaptchaVisible = false">
-                            取消
-                          </Button>
-                          <Button type="primary" size="small" @click="confirmSmsCaptcha">
-                            确认
-                          </Button>
-                        </div>
-                      </div>
-                    </template>
-                    <Button
-                      class="sms-code-btn"
-                      size="large"
-                      :disabled="smsCodeSending"
-                      @click="handleSendSmsCode"
-                    >
-                      {{ smsCodeSending ? `${smsCountdown}s后重新获取` : '获取验证码' }}
-                    </Button>
-                  </Popover>
+                    {{ smsCodeSending ? `${smsCountdown}s后重新获取` : '获取验证码' }}
+                  </Button>
                 </div>
               </FormItem>
 
@@ -1237,69 +1245,72 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
   }
 }
 
-// 短信验证码防刷 Popover 内容样式
-.sms-captcha-popover-content {
+// 短信图形验证码（防刷）内联样式
+.sms-captcha-section {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 240px;
+  gap: 12px;
+  width: 100%;
+  align-items: flex-start;
 
-  .sms-captcha-tip {
-    font-family: 'Microsoft YaHei', sans-serif;
-    font-size: 14px;
-    color: #212529;
-    margin: 0;
-    white-space: nowrap;
-  }
+  :deep(.ant-input-affix-wrapper) {
+    flex: 1;
+    height: 40px;
+    border-radius: 3px;
+    font-size: 16px;
+    line-height: 24px;
 
-  .sms-captcha-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
+    .ant-input {
+      font-family: 'Microsoft YaHei', sans-serif;
+    }
 
-    .popover-captcha-image-wrapper {
-      width: 90px;
-      height: 32px;
-      flex-shrink: 0;
-      border: 1px solid #dee1e3;
-      border-radius: 3px;
-      overflow: hidden;
-      cursor: pointer;
-      background: white;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: border-color 0.3s;
-
-      &:hover {
-        border-color: var(--primary-color);
-      }
-
-      :deep(.ant-spin-nested-loading) {
-        width: 100%;
-        height: 100%;
-      }
-
-      :deep(.ant-spin-container) {
-        width: 100%;
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-
-      .captcha-image {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-      }
+    .ant-input-prefix {
+      color: #b7c4cc;
     }
   }
 
-  .sms-captcha-actions {
+  .captcha-image-wrapper {
+    width: 90px;
+    height: 40px;
+    flex-shrink: 0;
+    border: 1px solid #dee1e3;
+    border-radius: 3px;
+    overflow: hidden;
+    cursor: pointer;
+    background: white;
     display: flex;
-    justify-content: flex-end;
-    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.3s;
+
+    &:hover {
+      border-color: var(--primary-color);
+    }
+
+    :deep(.ant-spin-nested-loading) {
+      width: 100%;
+      height: 100%;
+    }
+
+    :deep(.ant-spin-container) {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .captcha-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  :deep(.ant-btn) {
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 3px;
+    font-size: 14px;
   }
 }
 
