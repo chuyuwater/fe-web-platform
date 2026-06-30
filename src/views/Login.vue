@@ -1269,7 +1269,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
   }
 
   .captcha-image-wrapper {
-    width: 90px;
+    width: 120px;
     height: 40px;
     flex-shrink: 0;
     border: 1px solid #dee1e3;
