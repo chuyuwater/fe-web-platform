@@ -58,7 +58,8 @@ const smsCodeSending = ref(false)
 const smsCountdown = ref(0)
 let smsTimer: ReturnType<typeof setInterval> | null = null
 
-// 图形验证码防刷
+// 图形验证码防刷（由后端 needCaptcha 信号控制）
+const smsCaptchaRequired = ref(false) // 是否需要图形验证码
 const smsCaptchaVerified = ref(false)
 const smsCaptchaImage = ref('')
 const smsCaptchaKey = ref('')
@@ -122,13 +123,6 @@ async function loadSmsCaptcha() {
   }
 }
 
-// 切换到短信登录时自动加载图形验证码
-watch(loginType, (val) => {
-  if (val === 'sms') {
-    loadSmsCaptcha()
-  }
-})
-
 // 确认图形验证码
 async function confirmSmsCaptcha() {
   if (!smsCaptchaCode.value) {
@@ -137,8 +131,6 @@ async function confirmSmsCaptcha() {
   }
   smsCaptchaChecking.value = true
   try {
-    // 校验图形验证码：直接用发送短信接口验证，此处仅做前端非空校验
-    // 真正的验证在后端 sendSmsCode 时进行
     smsCaptchaVerified.value = true
   }
   finally {
@@ -162,28 +154,44 @@ async function handleSendSmsCode() {
     message.warning('请先选择租户')
     return
   }
+  // 如果需要图形验证码但未确认
+  if (smsCaptchaRequired.value && !smsCaptchaVerified.value) {
+    message.warning('请先完成图形验证码确认')
+    return
+  }
   try {
     smsCodeSending.value = true
-    const res = await sendSmsCode(smsFormData.value.phone, smsTenantId.value, smsCaptchaKey.value, smsCaptchaCode.value)
+    const captchaKey = smsCaptchaRequired.value ? smsCaptchaKey.value : ''
+    const captchaCode = smsCaptchaRequired.value ? smsCaptchaCode.value : ''
+    const res = await sendSmsCode(smsFormData.value.phone, smsTenantId.value, captchaKey, captchaCode)
     if (res.status !== 0) {
       smsCodeSending.value = false
-      // 发送失败后重置验证码，允许重新输入
-      smsCaptchaVerified.value = false
-      loadSmsCaptcha()
+      // 后端返回需要图形验证码
+      if (res.needCaptcha && !smsCaptchaRequired.value) {
+        smsCaptchaRequired.value = true
+        loadSmsCaptcha()
+      }
       message.error(res.msg || '发送失败，请稍后再试')
       return
     }
     message.success('验证码已发送')
-    // 发送成功后重置图形验证码
-    smsCaptchaVerified.value = false
-    loadSmsCaptcha()
+    // 发送成功，重置图形验证码状态
+    if (smsCaptchaRequired.value) {
+      smsCaptchaVerified.value = false
+      loadSmsCaptcha()
+    }
     startSmsCountdown()
   }
   catch (error: any) {
     smsCodeSending.value = false
-    // 异常后重置验证码
-    smsCaptchaVerified.value = false
-    loadSmsCaptcha()
+    // 异常响应也可能携带 needCaptcha 信号
+    if (error?.response?.data?.needCaptcha && !smsCaptchaRequired.value) {
+      smsCaptchaRequired.value = true
+    }
+    if (smsCaptchaRequired.value) {
+      smsCaptchaVerified.value = false
+      loadSmsCaptcha()
+    }
     if (!error?.__messageHandled) {
       const errorMsg = error?.msg || error?.message || '发送失败，请稍后再试'
       message.error(errorMsg)
@@ -228,11 +236,13 @@ async function handlePhoneBlur() {
   }
 }
 
-// 手机号变更时重置租户选择
+// 手机号变更时重置租户选择及图形验证码
 watch(() => smsFormData.value.phone, () => {
   smsTenants.value = []
   smsTenantId.value = ''
   smsTenantLoaded.value = false
+  smsCaptchaRequired.value = false
+  smsCaptchaVerified.value = false
 })
 
 // 短信验证码登录
@@ -255,6 +265,9 @@ async function handleSmsLogin() {
         globalStore.setUserInfo(res.data as any)
       }
       message.success('登录成功')
+      // 登录成功，重置图形验证码状态
+      smsCaptchaRequired.value = false
+      smsCaptchaVerified.value = false
       router.push('/')
     }
     else if (res.status === 100 && Array.isArray(res.data)) {
@@ -262,6 +275,11 @@ async function handleSmsLogin() {
       showSmsTenantModal(res.data)
     }
     else {
+      // 登录失败，后端可能返回 needCaptcha 信号
+      if (res.needCaptcha && !smsCaptchaRequired.value) {
+        smsCaptchaRequired.value = true
+        loadSmsCaptcha()
+      }
       const errorMsg = res.msg || '登录失败，请检查验证码'
       message.error(errorMsg)
     }
@@ -714,8 +732,8 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
                 </div>
               </FormItem>
 
-              <!-- 图形验证码（防刷） -->
-              <FormItem class="form-item-no-margin">
+              <!-- 图形验证码（防刷，连续输错3次短信验证码后出现） -->
+              <FormItem v-if="smsCaptchaRequired" class="form-item-no-margin">
                 <div class="sms-captcha-section">
                   <Input
                     v-model:value="smsCaptchaCode"
@@ -755,7 +773,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
                   <Button
                     class="sms-code-btn"
                     size="large"
-                    :disabled="!smsCaptchaVerified || smsCodeSending"
+                    :disabled="(smsCaptchaRequired && !smsCaptchaVerified) || smsCodeSending"
                     @click="handleSendSmsCode"
                   >
                     {{ smsCodeSending ? `${smsCountdown}s后重新获取` : '获取验证码' }}
