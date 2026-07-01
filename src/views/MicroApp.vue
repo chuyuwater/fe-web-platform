@@ -23,7 +23,7 @@ const loadingMenu = inject<Ref<boolean>>('loadingMenu', ref(false))
 
 const appId = computed(() => {
   const id = route.params.appId
-  return typeof id === 'string' ? id : (Array.isArray(id) ? id[0] : '')
+  return typeof id === 'string' ? id : (Array.isArray(id) ? (id[0] ?? '') : '')
 })
 
 /** 当前路由的 subPath（菜单 customId） */
