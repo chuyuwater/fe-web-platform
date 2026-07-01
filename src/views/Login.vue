@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { Rule } from 'ant-design-vue/es/form'
-import { LockOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
+import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
 import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin } from 'ant-design-vue'
-import { computed, h, onMounted, ref, watch } from 'vue'
+import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getCaptcha, login } from '@/servers/user'
+import { getCaptcha, listSmsTenants, login, loginBySms, sendSmsCode } from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { getRememberAccount, removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
 
@@ -25,6 +25,10 @@ const accountTypePlaceholder = computed(() => {
 
 // 表单实例
 const formRef = ref()
+const smsFormRef = ref()
+
+// 登录方式：password | sms
+const loginType = ref<'password' | 'sms'>('password')
 
 // 表单数据
 const formData = ref({
@@ -38,6 +42,314 @@ const formData = ref({
 watch(accountType, () => {
   formRef.value?.clearValidate('username')
 })
+
+// ===== 短信验证码登录相关状态 =====
+const smsFormData = ref({
+  phone: '',
+  smsCode: '',
+})
+// 租户选择
+const smsTenantId = ref('')
+const smsTenants = ref<{ id: string, nameCn: string, forbidden: number }[]>([])
+const smsTenantLoading = ref(false)
+const smsTenantLoaded = ref(false) // 是否已加载过租户列表
+const smsLoading = ref(false)
+const smsCodeSending = ref(false)
+const smsCountdown = ref(0)
+let smsTimer: ReturnType<typeof setInterval> | null = null
+
+// 图形验证码防刷（由后端 needCaptcha 信号控制）
+const smsCaptchaRequired = ref(false) // 是否需要图形验证码
+const smsCaptchaVerified = ref(false)
+const smsCaptchaImage = ref('')
+const smsCaptchaKey = ref('')
+const smsCaptchaCode = ref('')
+const smsCaptchaLoading = ref(false)
+const smsCaptchaChecking = ref(false)
+
+const smsRules: Record<string, Rule[]> = {
+  phone: [
+    { required: true, message: '请输入手机号', trigger: 'blur' },
+    { pattern: /^1\d{10}$/, message: '请输入正确的手机号', trigger: 'blur' },
+  ],
+  smsCode: [
+    { required: true, message: '请输入短信验证码', trigger: 'blur' },
+    { len: 6, message: '验证码为6位数字', trigger: 'blur' },
+  ],
+}
+
+// 倒计时逻辑
+function startSmsCountdown() {
+  smsCountdown.value = 60
+  smsCodeSending.value = true
+  smsTimer = setInterval(() => {
+    smsCountdown.value--
+    if (smsCountdown.value <= 0) {
+      stopSmsCountdown()
+    }
+  }, 1000)
+}
+
+function stopSmsCountdown() {
+  smsCodeSending.value = false
+  smsCountdown.value = 0
+  if (smsTimer) {
+    clearInterval(smsTimer)
+    smsTimer = null
+  }
+}
+
+onUnmounted(() => {
+  stopSmsCountdown()
+})
+
+// 加载防刷图形验证码
+async function loadSmsCaptcha() {
+  smsCaptchaVerified.value = false
+  smsCaptchaCode.value = ''
+  smsCaptchaLoading.value = true
+  try {
+    const res = await getCaptcha()
+    if (res.data?.base64) {
+      smsCaptchaImage.value = res.data.base64
+      smsCaptchaKey.value = res.data.id || ''
+    }
+  }
+  catch (error) {
+    console.error('获取防刷验证码失败:', error)
+  }
+  finally {
+    smsCaptchaLoading.value = false
+  }
+}
+
+// 确认图形验证码
+async function confirmSmsCaptcha() {
+  if (!smsCaptchaCode.value) {
+    message.warning('请输入图形验证码')
+    return
+  }
+  smsCaptchaChecking.value = true
+  try {
+    smsCaptchaVerified.value = true
+  }
+  finally {
+    smsCaptchaChecking.value = false
+  }
+}
+
+// 获取短信验证码
+async function handleSendSmsCode() {
+  // 校验手机号
+  if (!smsFormData.value.phone) {
+    message.warning('请输入手机号')
+    return
+  }
+  if (!/^1\d{10}$/.test(smsFormData.value.phone)) {
+    message.warning('请输入正确的手机号')
+    return
+  }
+  // 校验是否已选择租户
+  if (!smsTenantId.value) {
+    message.warning('请先选择租户')
+    return
+  }
+  // 如果需要图形验证码但未确认
+  if (smsCaptchaRequired.value && !smsCaptchaVerified.value) {
+    message.warning('请先完成图形验证码确认')
+    return
+  }
+  try {
+    smsCodeSending.value = true
+    const captchaKey = smsCaptchaRequired.value ? smsCaptchaKey.value : ''
+    const captchaCode = smsCaptchaRequired.value ? smsCaptchaCode.value : ''
+    const res = await sendSmsCode(smsFormData.value.phone, smsTenantId.value, captchaKey, captchaCode)
+    if (res.status !== 0) {
+      smsCodeSending.value = false
+      // 后端返回需要图形验证码
+      if (res.needCaptcha && !smsCaptchaRequired.value) {
+        smsCaptchaRequired.value = true
+        loadSmsCaptcha()
+      }
+      message.error(res.msg || '发送失败，请稍后再试')
+      return
+    }
+    message.success('验证码已发送')
+    // 发送成功，重置图形验证码状态
+    if (smsCaptchaRequired.value) {
+      smsCaptchaVerified.value = false
+      loadSmsCaptcha()
+    }
+    startSmsCountdown()
+  }
+  catch (error: any) {
+    smsCodeSending.value = false
+    // 异常响应也可能携带 needCaptcha 信号
+    if (error?.response?.data?.needCaptcha && !smsCaptchaRequired.value) {
+      smsCaptchaRequired.value = true
+    }
+    if (smsCaptchaRequired.value) {
+      smsCaptchaVerified.value = false
+      loadSmsCaptcha()
+    }
+    if (!error?.__messageHandled) {
+      const errorMsg = error?.msg || error?.message || '发送失败，请稍后再试'
+      message.error(errorMsg)
+    }
+  }
+}
+
+// 手机号失焦时查询可选租户
+async function handlePhoneBlur() {
+  const phone = smsFormData.value.phone?.trim()
+  if (!phone || !/^1\d{10}$/.test(phone)) {
+    return
+  }
+  smsTenantLoading.value = true
+  smsTenantLoaded.value = false
+  try {
+    const res = await listSmsTenants(phone)
+    if (res.status === 0 && res.data) {
+      smsTenants.value = res.data
+      smsTenantLoaded.value = true
+      if (res.data.length === 1) {
+        // 仅一个租户时自动选中，已禁用的也选中（后端登录时会提示）
+        smsTenantId.value = res.data[0]!.id
+      }
+      else if (res.data.length === 0) {
+        smsTenantId.value = ''
+      }
+      else {
+        // 多租户时保持之前的选择或清空
+        const exists = res.data.find(t => t.id === smsTenantId.value)
+        if (!exists)
+          smsTenantId.value = ''
+      }
+    }
+  }
+  catch {
+    smsTenants.value = []
+    smsTenantId.value = ''
+  }
+  finally {
+    smsTenantLoading.value = false
+  }
+}
+
+// 手机号变更时重置租户选择及图形验证码
+watch(() => smsFormData.value.phone, () => {
+  smsTenants.value = []
+  smsTenantId.value = ''
+  smsTenantLoaded.value = false
+  smsCaptchaRequired.value = false
+  smsCaptchaVerified.value = false
+})
+
+// 短信验证码登录
+async function handleSmsLogin() {
+  try {
+    await smsFormRef.value?.validate()
+  }
+  catch {
+    return
+  }
+
+  try {
+    smsLoading.value = true
+    const res = await loginBySms(smsFormData.value.phone, smsFormData.value.smsCode, smsTenantId.value)
+
+    if (res.status === 200 || res.status === 0) {
+      console.log('短信登录成功', res)
+      if (res.data && !Array.isArray(res.data)) {
+        setUserInfo(res.data)
+        globalStore.setUserInfo(res.data as any)
+      }
+      message.success('登录成功')
+      // 登录成功，重置图形验证码状态
+      smsCaptchaRequired.value = false
+      smsCaptchaVerified.value = false
+      router.push('/')
+    }
+    else if (res.status === 100 && Array.isArray(res.data)) {
+      // 多租户场景
+      showSmsTenantModal(res.data)
+    }
+    else {
+      // 登录失败，后端可能返回 needCaptcha 信号
+      if (res.needCaptcha && !smsCaptchaRequired.value) {
+        smsCaptchaRequired.value = true
+        loadSmsCaptcha()
+      }
+      const errorMsg = res.msg || '登录失败，请检查验证码'
+      message.error(errorMsg)
+    }
+  }
+  catch (error: any) {
+    if (error?.__messageHandled) {
+      return
+    }
+    const errorMsg = error?.response?.data?.msg || error?.message || '网络错误，请检查网络连接后重试'
+    message.error(errorMsg)
+  }
+  finally {
+    smsLoading.value = false
+  }
+}
+
+// 短信登录多租户弹窗
+async function showSmsTenantModal(tenants: { nameCn: string, id: string, forbidden?: number }[]) {
+  const selectedId = ref(tenants[0]?.id || '')
+  Modal.confirm({
+    title: '请选择租户',
+    icon: null,
+    maskClosable: false,
+    okText: '确认',
+    cancelText: '取消',
+    content: () => h(Select as any, {
+      value: selectedId.value,
+      onChange: (value: string) => {
+        selectedId.value = value
+      },
+      options: tenants.map((tenant) => {
+        const disabled = (tenant.forbidden ?? 0) === 1
+        return {
+          label: disabled ? `${tenant.nameCn} (已禁用)` : tenant.nameCn,
+          value: tenant.id,
+          disabled,
+        }
+      }),
+      style: { width: '100%', marginTop: '16px' },
+      placeholder: '请选择租户',
+    }),
+    async onOk() {
+      if (!selectedId.value) {
+        message.error('请选择租户')
+        throw new Error('请选择租户')
+      }
+      try {
+        const res = await loginBySms(smsFormData.value.phone, smsFormData.value.smsCode, selectedId.value)
+        if (res.status === 200 || res.status === 0) {
+          if (res.data && !Array.isArray(res.data)) {
+            setUserInfo(res.data)
+            globalStore.setUserInfo(res.data as any)
+            globalStore.setToken(res.data.token)
+          }
+          message.success('登录成功')
+          router.push('/')
+        }
+        else {
+          message.error(res.msg || '登录失败')
+        }
+      }
+      catch (error: any) {
+        if (error?.__messageHandled)
+          throw error
+        message.error(error?.message || '网络错误')
+        throw error
+      }
+    },
+  })
+}
 
 // 验证码相关
 const captchaImage = ref('')
@@ -304,90 +616,183 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
         </div>
 
         <!-- 登录方式切换 -->
-        <!-- <div class="login-type-tabs">
-          <div class="tab-item" :class="{ active: loginType === 'account' }" @click="handleLoginTypeChange('account')">
+        <div class="login-type-tabs">
+          <div class="tab-item" :class="{ active: loginType === 'password' }" @click="loginType = 'password'">
             账号登录
           </div>
-          <div
-            class="tab-item"
-            :class="{ active: loginType === 'scan' }"
-            @click="handleLoginTypeChange('scan')"
-          >
-            扫码登录
+          <div class="tab-item" :class="{ active: loginType === 'sms' }" @click="loginType = 'sms'">
+            短信登录
           </div>
-        </div> -->
+        </div>
 
-        <!-- 表单输入区域 -->
-        <Form ref="formRef" :model="formData" :rules="rules" layout="vertical" class="login-form" @keydown.enter.prevent="handleLogin">
-          <div class="form-inputs">
-            <!-- 账号输入框 -->
-            <FormItem name="username" class="form-item-no-margin">
-              <InputGroup compact class="account-input-group">
-                <Select v-model:value="accountType" class="account-type-select" size="large">
-                  <SelectOption value="phone">
-                    手机号
-                  </SelectOption>
-                  <SelectOption value="account">
-                    用户账号
-                  </SelectOption>
-                  <SelectOption value="email">
-                    邮箱
-                  </SelectOption>
-                </Select>
-                <Input v-model:value="formData.username" class="login-input account-input" :placeholder="accountTypePlaceholder" size="large">
+        <!-- 账号密码登录表单 -->
+        <template v-if="loginType === 'password'">
+          <!-- 表单输入区域 -->
+          <Form ref="formRef" :model="formData" :rules="rules" layout="vertical" class="login-form" @keydown.enter.prevent="handleLogin">
+            <div class="form-inputs">
+              <!-- 账号输入框 -->
+              <FormItem name="username" class="form-item-no-margin">
+                <InputGroup compact class="account-input-group">
+                  <Select v-model:value="accountType" class="account-type-select" size="large">
+                    <SelectOption value="phone">
+                      手机号
+                    </SelectOption>
+                    <SelectOption value="account">
+                      用户账号
+                    </SelectOption>
+                    <SelectOption value="email">
+                      邮箱
+                    </SelectOption>
+                  </Select>
+                  <Input v-model:value="formData.username" class="login-input account-input" :placeholder="accountTypePlaceholder" size="large">
+                    <template #prefix>
+                      <UserOutlined />
+                    </template>
+                  </Input>
+                </InputGroup>
+              </FormItem>
+
+              <!-- 密码输入框 -->
+              <FormItem name="password" class="form-item-no-margin">
+                <InputPassword
+                  v-model:value="formData.password" class="login-input" placeholder="请输入密码"
+                  size="large"
+                  :visibility-toggle="true"
+                >
                   <template #prefix>
-                    <UserOutlined />
+                    <LockOutlined />
                   </template>
-                </Input>
-              </InputGroup>
-            </FormItem>
+                </InputPassword>
+              </FormItem>
 
-            <!-- 密码输入框 -->
-            <FormItem name="password" class="form-item-no-margin">
-              <InputPassword
-                v-model:value="formData.password" class="login-input" placeholder="请输入密码"
-                size="large"
-                :visibility-toggle="true"
-              >
-                <template #prefix>
-                  <LockOutlined />
-                </template>
-              </InputPassword>
-            </FormItem>
-
-            <!-- 图形验证码 -->
-            <FormItem name="captchaCode" class="form-item-no-margin">
-              <div class="captcha-section">
-                <Input v-model:value="formData.captchaCode" class="captcha-input" placeholder="请输入验证码" size="large">
-                  <template #prefix>
-                    <SafetyOutlined />
-                  </template>
-                </Input>
-                <div class="captcha-image-wrapper" @click="refreshCaptcha">
-                  <Spin :spinning="captchaLoading" size="small">
-                    <img v-if="captchaImage" :src="captchaImage" alt="验证码" class="captcha-image">
-                  </Spin>
-                  <div class="captcha-refresh-hint">
-                    点击刷新
+              <!-- 图形验证码 -->
+              <FormItem name="captchaCode" class="form-item-no-margin">
+                <div class="captcha-section">
+                  <Input v-model:value="formData.captchaCode" class="captcha-input" placeholder="请输入验证码" size="large">
+                    <template #prefix>
+                      <SafetyOutlined />
+                    </template>
+                  </Input>
+                  <div class="captcha-image-wrapper" @click="refreshCaptcha">
+                    <Spin :spinning="captchaLoading" size="small">
+                      <img v-if="captchaImage" :src="captchaImage" alt="验证码" class="captcha-image">
+                    </Spin>
+                    <div class="captcha-refresh-hint">
+                      点击刷新
+                    </div>
                   </div>
                 </div>
+              </FormItem>
+
+              <!-- 记住账号和忘记密码 -->
+              <div class="form-options">
+                <Checkbox v-model:checked="formData.remember">
+                  记住账号
+                </Checkbox>
+                <a class="forgot-password" href="#">忘记密码 ?</a>
               </div>
-            </FormItem>
-
-            <!-- 记住账号和忘记密码 -->
-            <div class="form-options">
-              <Checkbox v-model:checked="formData.remember">
-                记住账号
-              </Checkbox>
-              <a class="forgot-password" href="#">忘记密码 ?</a>
             </div>
-          </div>
-        </Form>
+          </Form>
 
-        <!-- 登录按钮 -->
-        <Button type="primary" class="login-button" size="large" @click="handleLogin">
-          登录
-        </Button>
+          <!-- 登录按钮 -->
+          <Button type="primary" class="login-button" size="large" @click="handleLogin">
+            登录
+          </Button>
+        </template>
+
+        <!-- 短信验证码登录表单 -->
+        <template v-if="loginType === 'sms'">
+          <Form ref="smsFormRef" :model="smsFormData" :rules="smsRules" layout="vertical" class="login-form" @keydown.enter.prevent="handleSmsLogin">
+            <div class="form-inputs">
+              <!-- 手机号输入框 -->
+              <FormItem name="phone" class="form-item-no-margin">
+                <Input v-model:value="smsFormData.phone" class="login-input" placeholder="请输入手机号" size="large" @blur="handlePhoneBlur">
+                  <template #prefix>
+                    <PhoneOutlined />
+                  </template>
+                </Input>
+              </FormItem>
+
+              <!-- 租户选择（输入手机号后自动查询） -->
+              <FormItem v-if="smsTenantLoaded && smsTenants.length > 1" class="form-item-no-margin">
+                <div class="select-prefix-wrapper">
+                  <ApartmentOutlined class="select-prefix-icon" />
+                  <Select
+                    v-model:value="smsTenantId"
+                    class="login-input select-with-prefix"
+                    placeholder="请选择租户"
+                    size="large"
+                    :loading="smsTenantLoading"
+                    :options="smsTenants.map(t => ({
+                      label: t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn,
+                      value: t.id,
+                      disabled: t.forbidden === 1,
+                    }))"
+                  />
+                </div>
+              </FormItem>
+
+              <!-- 图形验证码（防刷，连续输错3次短信验证码后出现） -->
+              <FormItem v-if="smsCaptchaRequired" class="form-item-no-margin">
+                <div class="sms-captcha-section">
+                  <Input
+                    v-model:value="smsCaptchaCode"
+                    placeholder="请输入图形验证码"
+                    size="large"
+                    :disabled="smsCaptchaVerified"
+                  >
+                    <template #prefix>
+                      <SafetyOutlined />
+                    </template>
+                  </Input>
+                  <div class="captcha-image-wrapper" @click="loadSmsCaptcha">
+                    <Spin :spinning="smsCaptchaLoading" size="small">
+                      <img v-if="smsCaptchaImage" :src="smsCaptchaImage" alt="验证码" class="captcha-image">
+                    </Spin>
+                  </div>
+                  <Button
+                    type="primary"
+                    size="large"
+                    :disabled="smsCaptchaVerified || !smsCaptchaCode"
+                    :loading="smsCaptchaChecking"
+                    @click="confirmSmsCaptcha"
+                  >
+                    {{ smsCaptchaVerified ? '已确认' : '确认' }}
+                  </Button>
+                </div>
+              </FormItem>
+
+              <!-- 短信验证码输入框 -->
+              <FormItem name="smsCode" class="form-item-no-margin">
+                <div class="sms-code-section">
+                  <Input v-model:value="smsFormData.smsCode" class="captcha-input" placeholder="请输入验证码" size="large" :maxlength="6">
+                    <template #prefix>
+                      <MessageOutlined />
+                    </template>
+                  </Input>
+                  <Button
+                    class="sms-code-btn"
+                    size="large"
+                    :disabled="(smsCaptchaRequired && !smsCaptchaVerified) || smsCodeSending"
+                    @click="handleSendSmsCode"
+                  >
+                    {{ smsCodeSending ? `${smsCountdown}s后重新获取` : '获取验证码' }}
+                  </Button>
+                </div>
+              </FormItem>
+
+              <!-- 收不到验证码提示 -->
+              <div class="form-options">
+                <span class="sms-hint">收不到验证码？请联系管理员</span>
+              </div>
+            </div>
+          </Form>
+
+          <!-- 短信登录按钮 -->
+          <Button type="primary" class="login-button" size="large" :loading="smsLoading" @click="handleSmsLogin">
+            登录
+          </Button>
+        </template>
 
         <!-- 版权信息 -->
         <!-- <div class="copyright">
@@ -617,6 +1022,34 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           :deep(.ant-input-prefix) {
             color: #b7c4cc;
           }
+
+          :deep(.ant-select-selector) {
+            height: 40px;
+            border-radius: 3px;
+            font-family: 'Microsoft YaHei', sans-serif;
+            font-size: 16px;
+            line-height: 24px;
+          }
+        }
+
+        .select-prefix-wrapper {
+          position: relative;
+
+          .select-prefix-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 1;
+            color: #b7c4cc;
+            font-size: 16px;
+          }
+
+          .select-with-prefix {
+            :deep(.ant-select-selector) {
+              padding-left: 36px;
+            }
+          }
         }
 
         .account-input-group {
@@ -741,6 +1174,39 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           }
         }
 
+        // 短信验证码行（验证码输入框 + 获取按钮）
+        .sms-code-section {
+          display: flex;
+          gap: 12px;
+          width: 100%;
+          align-items: flex-start;
+
+          .captcha-input {
+            flex: 1;
+            height: 40px;
+            border-radius: 3px;
+            font-size: 16px;
+            line-height: 24px;
+
+            :deep(.ant-input) {
+              font-family: 'Microsoft YaHei', sans-serif;
+            }
+
+            :deep(.ant-input-prefix) {
+              color: #b7c4cc;
+            }
+          }
+
+          .sms-code-btn {
+            width: 130px;
+            height: 40px;
+            flex-shrink: 0;
+            border-radius: 3px;
+            font-size: 13px;
+            white-space: nowrap;
+          }
+        }
+
         .form-options {
           display: flex;
           align-items: center;
@@ -764,6 +1230,13 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             &:hover {
               text-decoration: underline;
             }
+          }
+
+          .sms-hint {
+            font-family: 'Microsoft YaHei', sans-serif;
+            font-size: 14px;
+            line-height: 22px;
+            color: #737687;
           }
         }
       }
@@ -790,7 +1263,76 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
   }
 }
 
-:global(.ant-modal-confirm-content) {
+// 短信图形验证码（防刷）内联样式
+.sms-captcha-section {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  align-items: flex-start;
+
+  :deep(.ant-input-affix-wrapper) {
+    flex: 1;
+    height: 40px;
+    border-radius: 3px;
+    font-size: 16px;
+    line-height: 24px;
+
+    .ant-input {
+      font-family: 'Microsoft YaHei', sans-serif;
+    }
+
+    .ant-input-prefix {
+      color: #b7c4cc;
+    }
+  }
+
+  .captcha-image-wrapper {
+    width: 120px;
+    height: 40px;
+    flex-shrink: 0;
+    border: 1px solid #dee1e3;
+    border-radius: 3px;
+    overflow: hidden;
+    cursor: pointer;
+    background: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.3s;
+
+    &:hover {
+      border-color: var(--primary-color);
+    }
+
+    :deep(.ant-spin-nested-loading) {
+      width: 100%;
+      height: 100%;
+    }
+
+    :deep(.ant-spin-container) {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .captcha-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  :deep(.ant-btn) {
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 3px;
+    font-size: 14px;
+  }
+}
+
+::global(.ant-modal-confirm-content) {
   max-width: 100% !important;
   width: 100%;
   margin-bottom: 16px;

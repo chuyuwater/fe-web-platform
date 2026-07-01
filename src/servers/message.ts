@@ -95,7 +95,7 @@ export function getMessageList(params: {
  */
 export function getMessageDetail(id: string): Promise<MsgDetailItem | null> {
   return request({
-    url: `/api/portal/v1/msg/${id}`,
+    url: `/api/portal/v1/user/inbox/${id}`,
     method: 'get',
   }).then((res: any) => {
     const data = res?.data ?? res
@@ -135,7 +135,7 @@ export interface MsgSourceAppItem {
  */
 export function getMsgSourceApps(): Promise<MsgSourceAppItem[]> {
   return request({
-    url: '/api/portal/v1/msg/source-apps',
+    url: '/api/portal/v1/user/inbox/source-apps',
     method: 'get',
   }).then((res: any) => {
     const data = res?.data ?? res
