@@ -204,6 +204,9 @@ function getFirstLeafPath(nodes: TreeNode<ResTreeDTO>[]): string | null {
       if (found)
         return found
     }
+    // 子节点无有效叶子，但当前节点自身有 subPath（如文件夹本身配置了路由地址）
+    if (subPath)
+      return subPath
   }
   return null
 }

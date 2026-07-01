@@ -76,12 +76,14 @@ const appUrl = computed(() => {
   const qRouteLink = route.query?.routeLink
   let url = ''
   if (typeof qRouteLink === 'string' && qRouteLink.trim()) {
+    // SSR 子应用（如积木报表）走主应用代理，不拼接 VITE_MICRO_APP_BASE
     const raw = qRouteLink.trim()
+    const src = isLegacySsrApp(id) ? `${window.location.origin}${raw}` : raw
     try {
-      url = decodeURIComponent(raw)
+      url = decodeURIComponent(src)
     }
     catch {
-      url = raw
+      url = src
     }
   }
   else if (menuLoadingBlocksUrl.value) {
@@ -89,9 +91,10 @@ const appUrl = computed(() => {
   }
   else {
     const routeLink = findRouteLinkByCustomId(appMenuTree?.value ?? [], customId)
-    url = routeLink ? withMicroAppBase(routeLink) : getMicroAppUrl(id, customId)
+    url = routeLink
+      ? (isLegacySsrApp(id) ? `${window.location.origin}${routeLink}` : withMicroAppBase(routeLink))
+      : getMicroAppUrl(id, customId)
   }
-  // 传统 SSR 子应用（非 SPA）：将 token 附加到 URL query param，供初始页面请求使用
   // 网关支持从 URL 参数 ?token=xxx 读取 token 进行认证
   if (url && isLegacySsrApp(id)) {
     const token = getToken()
@@ -116,17 +119,26 @@ const appProps = computed(() => {
 })
 
 watch(appId, (id) => {
-  if (id === 'visual') {
+  if (id && (id.startsWith('visual'))) {
     const token = getToken()
     const userInfo = getUserInfo()
-    setVisualHeaders(token, userInfo?.orgId)
+    setVisualHeaders(token, userInfo?.orgId, id)
+    // 写 Cookie 供代理层读取，为所有请求注入鉴权 Header（包括静态资源）
+    if (token) {
+      document.cookie = `ssr_token=${encodeURIComponent(token)}; path=/api`
+      document.cookie = `ssr_app_id=${encodeURIComponent(id)}; path=/api`
+    }
     return
   }
   clearVisualHeaders()
+  document.cookie = 'ssr_token=; path=/api; max-age=0'
+  document.cookie = 'ssr_app_id=; path=/api; max-age=0'
 }, { immediate: true })
 
 onUnmounted(() => {
   clearVisualHeaders()
+  document.cookie = 'ssr_token=; path=/api; max-age=0'
+  document.cookie = 'ssr_app_id=; path=/api; max-age=0'
 })
 
 // 有 appUrl 时先显示 loading，避免从挂载到 beforeLoad 的短暂空白
@@ -203,12 +215,20 @@ function handleDeactivated() {
       </div>
     </div>
 
-    <!-- 微应用容器 - 使用接口返回的 routeLink 作为加载地址 -->
+    <!-- SSR 前后端一体应用（如积木报表）：原生 iframe，不经过 wujie 沙箱 -->
+    <iframe
+      v-if="appUrl && isLegacySsrApp(appId)"
+      :src="appUrl"
+      class="wujie-container"
+      @load="subAppLoading = false"
+    />
+    <!-- 其他微应用：wujie 沙箱加载 -->
     <WujieVue
-      v-if="appUrl"
+      v-else-if="appUrl"
       :sync="true"
       :name="wujieName"
       :url="appUrl"
+      :alive="false"
       :loading="loadingRef"
       :props="appProps"
       :attrs="{ allow: 'clipboard-write' }"

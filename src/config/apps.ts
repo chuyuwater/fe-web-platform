@@ -3,7 +3,7 @@
  * 应用列表、菜单等已由后端鉴权中心配置，此处仅保留路由与 URL 计算
  */
 
-const LEGACY_SSR_APPS = new Set(['visual'])
+const LEGACY_SSR_APPS = new Set(['visual-report', 'visual-bi'])
 
 /** 平台标识 */
 export type PlatformKey = 'portal' | 'ops' | 'pms'
