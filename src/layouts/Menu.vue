@@ -10,9 +10,10 @@ import {
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons-vue'
-import { Menu, message } from 'ant-design-vue'
+import { Menu, message, Modal } from 'ant-design-vue'
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import WujieVue from 'wujie-vue3'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import { getResFromNode, RES_TYPE_EXTERNAL_PAGE } from '@/servers/client'
 import { isAbsoluteHttpUrl, resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
@@ -238,7 +239,50 @@ async function openExternalMenuLink(raw: string) {
   }
 }
 
-const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
+const RULE_DESIGN_LEAVE_CONFIRM_CONTENT
+  = '请确认当前设计是否已保存，确定要离开吗？'
+
+async function confirmRuleDesignLeave(): Promise<boolean> {
+  const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  const status = await new Promise<'allow' | 'needs-confirm' | 'timeout'>((resolve) => {
+    const timeout = setTimeout(() => resolve('timeout'), 800)
+    const onResponse = (id: unknown, payload: unknown) => {
+      if (id !== requestId)
+        return
+      clearTimeout(timeout)
+      WujieVue.bus.$off('ruleDesignCanLeaveResponse', onResponse)
+      resolve(payload === 'needs-confirm' ? 'needs-confirm' : 'allow')
+    }
+    WujieVue.bus.$on('ruleDesignCanLeaveResponse', onResponse)
+    WujieVue.bus.$emit('ruleDesignCanLeave', requestId)
+  })
+
+  if (status !== 'needs-confirm')
+    return true
+
+  return new Promise<boolean>((resolve) => {
+    Modal.confirm({
+      title: '提示',
+      content: RULE_DESIGN_LEAVE_CONFIRM_CONTENT,
+      okText: '确定',
+      cancelText: '取消',
+      centered: true,
+      onOk: () => new Promise<void>((modalResolve) => {
+        WujieVue.bus.$emit('ruleDesignFinalizeLeave')
+        window.setTimeout(() => {
+          modalResolve()
+          resolve(true)
+        }, 80)
+      }),
+      onCancel: () => {
+        WujieVue.bus.$emit('ruleDesignCancelLeave')
+        resolve(false)
+      },
+    })
+  })
+}
+
+const handleMenuClick: MenuProps['onClick'] = async ({ key }) => {
   const ext = externalUrlMap.value.get(key as string)
   if (ext) {
     void openExternalMenuLink(ext)
@@ -246,6 +290,9 @@ const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
   }
   const path = pathMap.value.get(key as string)
   if (!path)
+    return
+  const allowed = await confirmRuleDesignLeave()
+  if (!allowed)
     return
   // 保存选中状态（响应式 + localStorage）
   selectedMenuKey.value = key as string
