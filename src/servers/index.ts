@@ -29,6 +29,10 @@ const tokenWhitelist: (string | RegExp)[] = [
   '/api/portal/v1/auth/sms-code',
   '/api/portal/v1/auth/sms-tenants',
   '/api/portal/v1/auth/login/sms',
+  '/api/portal/v1/auth/forgot/',
+  '/api/portal/v1/auth/first-login/',
+  '/api/portal/v1/auth/passwd-policy',
+  '/api/portal/v1/auth/site-info',
 ]
 
 /**

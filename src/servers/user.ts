@@ -198,3 +198,138 @@ export function settingToNavLayoutMode(setting: string | undefined | null): 'app
 export function navLayoutModeToSetting(mode: 'app' | 'entry'): '0' | '1' {
   return mode === 'entry' ? '0' : '1'
 }
+
+// ═══════════════════════════════════════════════════════════
+// 忘记密码
+// ══════════════════════════════════════════════════════════
+
+/** 临时凭证响应 */
+export interface TempTokenDTO {
+  tempToken: string
+  expireSeconds: number
+}
+
+/** 忘记密码-第一步：校验账号与手机号 */
+export function forgotVerifyAccount(data: {
+  account: string
+  phone: string
+  tenantId: string
+}): Promise<CommonResponse<TempTokenDTO>> {
+  return request({
+    url: '/api/portal/v1/auth/forgot/verify-account',
+    method: 'post',
+    data,
+  })
+}
+
+/** 忘记密码-第二步：发送短信验证码 */
+export function forgotSendCode(data: {
+  tempToken: string
+  phone: string
+}): Promise<CommonResponse> {
+  return request({
+    url: '/api/portal/v1/auth/forgot/send-code',
+    method: 'post',
+    data,
+  })
+}
+
+/** 忘记密码-第三步：校验短信验证码 */
+export function forgotVerifyCode(data: {
+  tempToken: string
+  smsCode: string
+}): Promise<CommonResponse> {
+  return request({
+    url: '/api/portal/v1/auth/forgot/verify-code',
+    method: 'post',
+    data,
+  })
+}
+
+/** 忘记密码-第四步：设置新密码 */
+export function forgotResetPassword(data: {
+  tempToken: string
+  password: string
+  confirmPassword: string
+}): Promise<CommonResponse> {
+  return request({
+    url: '/api/portal/v1/auth/forgot/reset-password',
+    method: 'post',
+    data,
+  })
+}
+
+// ═══════════════════════════════════════════════════════════
+// 首次登录
+// ═══════════════════════════════════════════════════════════
+
+/** 首次登录-第一步：身份验证 */
+export function firstLoginVerifyAccount(data: {
+  account: string
+  phone: string
+  tenantId: string
+}): Promise<CommonResponse<TempTokenDTO>> {
+  return request({
+    url: '/api/portal/v1/auth/first-login/verify-account',
+    method: 'post',
+    data,
+  })
+}
+
+/** 首次登录-第二步：发送短信验证码 */
+export function firstLoginSendCode(tempToken: string, phone: string): Promise<CommonResponse> {
+  return request({
+    url: '/api/portal/v1/auth/first-login/send-code',
+    method: 'post',
+    params: { tempToken, phone },
+  })
+}
+
+/** 首次登录-第三步：设置密码并自动登录 */
+export function firstLoginSetPassword(tempToken: string, smsCode: string, password: string): Promise<LoginResponse> {
+  return request({
+    url: '/api/portal/v1/auth/first-login/set-password',
+    method: 'post',
+    params: { tempToken, smsCode, password },
+  })
+}
+
+// ═══════════════════════════════════════════════════════════
+// 免登录公开接口
+// ══════════════════════════════════════════════════════════
+
+/** 密码策略 DTO */
+export interface PasswdPolicyDTO {
+  digitEnabled: boolean
+  upperEnabled: boolean
+  lowerEnabled: boolean
+  specialEnabled: boolean
+  specialChars: string
+  minLength: number
+  genStrategy: number
+}
+
+/** 平台基础信息 DTO */
+export interface SiteInfoDTO {
+  platformName: string
+  platformLogo: string
+  showHomepage: number
+}
+
+/** 查询指定租户的密码策略（免登录） */
+export function getPasswdPolicyByTenant(tenantId: string): Promise<CommonResponse<PasswdPolicyDTO>> {
+  return request({
+    url: '/api/portal/v1/auth/passwd-policy',
+    method: 'get',
+    params: { tenantId },
+  })
+}
+
+/** 查询平台基础信息（免登录） */
+export function getSiteInfo(tenantId: string): Promise<CommonResponse<SiteInfoDTO>> {
+  return request({
+    url: '/api/portal/v1/auth/site-info',
+    method: 'get',
+    params: { tenantId },
+  })
+}

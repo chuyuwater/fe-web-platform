@@ -1,10 +1,23 @@
 <script setup lang="ts">
 import type { Rule } from 'ant-design-vue/es/form'
 import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
-import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin } from 'ant-design-vue'
+import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin, Steps } from 'ant-design-vue'
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getCaptcha, listSmsTenants, login, loginBySms, sendSmsCode } from '@/servers/user'
+import {
+  firstLoginSendCode,
+  firstLoginSetPassword,
+  firstLoginVerifyAccount,
+  forgotResetPassword,
+  forgotSendCode,
+  forgotVerifyAccount,
+  forgotVerifyCode,
+  getCaptcha,
+  listSmsTenants,
+  login,
+  loginBySms,
+  sendSmsCode,
+} from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { getRememberAccount, removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
 
@@ -281,6 +294,11 @@ async function handleSmsLogin() {
         loadSmsCaptcha()
       }
       const errorMsg = res.msg || '登录失败，请检查验证码'
+      // 检测账号未激活，跳转首次登录流程
+      if (errorMsg.includes('未激活') || errorMsg.includes('首次登录')) {
+        openFirstLoginModal(smsFormData.value.phone)
+        return
+      }
       message.error(errorMsg)
     }
   }
@@ -355,6 +373,469 @@ async function showSmsTenantModal(tenants: { nameCn: string, id: string, forbidd
 const captchaImage = ref('')
 const captchaKey = ref('')
 const captchaLoading = ref(false)
+
+// ═══════════════════════════════════════════════════════════
+// 忘记密码流程（4 步）
+// ═══════════════════════════════════════════════════════════
+const forgotModalOpen = ref(false)
+const forgotStep = ref(0)
+const forgotLoading = ref(false)
+const forgotTempToken = ref('')
+const forgotExpireSeconds = ref(300)
+const forgotCountdown = ref(0)
+let forgotTimer: ReturnType<typeof setInterval> | null = null
+
+const forgotFormRef = ref()
+const forgotFormData = ref({
+  account: '',
+  phone: '',
+  tenantId: '',
+  smsCode: '',
+  password: '',
+  confirmPassword: '',
+})
+const forgotTenants = ref<{ id: string, nameCn: string, forbidden: number }[]>([])
+const forgotTenantLoading = ref(false)
+const forgotTenantLoaded = ref(false)
+
+const forgotRules: Record<string, Rule[]> = {
+  account: [{ required: true, message: '请输入账号', trigger: 'blur' }],
+  phone: [
+    { required: true, message: '请输入手机号', trigger: 'blur' },
+    { pattern: /^1\d{10}$/, message: '请输入正确的手机号', trigger: 'blur' },
+  ],
+  tenantId: [{ required: true, message: '请选择租户', trigger: 'change' }],
+  smsCode: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+    { len: 6, message: '验证码为6位数字', trigger: 'blur' },
+  ],
+  password: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+  ],
+  confirmPassword: [
+    { required: true, message: '请确认新密码', trigger: 'blur' },
+    { validator: (_rule: Rule, value: string) => {
+      if (value !== forgotFormData.value.password) {
+        return Promise.reject(new Error('两次输入的密码不一致'))
+      }
+      return Promise.resolve()
+    }, trigger: 'blur' },
+  ],
+}
+
+function openForgotModal() {
+  forgotModalOpen.value = true
+  forgotStep.value = 0
+  forgotTempToken.value = ''
+  forgotFormData.value = {
+    account: '',
+    phone: '',
+    tenantId: '',
+    smsCode: '',
+    password: '',
+    confirmPassword: '',
+  }
+  forgotTenants.value = []
+  forgotTenantLoaded.value = false
+}
+
+async function handleForgotVerifyAccount() {
+  try {
+    await forgotFormRef.value?.validateFields(['account', 'phone', 'tenantId'])
+  }
+  catch {
+    return
+  }
+  forgotLoading.value = true
+  try {
+    const res = await forgotVerifyAccount({
+      account: forgotFormData.value.account,
+      phone: forgotFormData.value.phone,
+      tenantId: forgotFormData.value.tenantId,
+    })
+    if (res.status === 0 && res.data) {
+      forgotTempToken.value = res.data.tempToken
+      forgotExpireSeconds.value = res.data.expireSeconds || 300
+      forgotStep.value = 1
+      message.success('账号验证通过，请发送短信验证码')
+    }
+    else {
+      message.error(res.msg || '账号验证失败')
+    }
+  }
+  catch (error: any) {
+    const errorMsg = error?.response?.data?.msg || error?.message || '账号验证失败'
+    message.error(errorMsg)
+  }
+  finally {
+    forgotLoading.value = false
+  }
+}
+
+async function handleForgotSendCode() {
+  if (!forgotTempToken.value) {
+    message.warning('请先验证账号')
+    return
+  }
+  forgotLoading.value = true
+  try {
+    const res = await forgotSendCode({
+      tempToken: forgotTempToken.value,
+      phone: forgotFormData.value.phone,
+    })
+    if (res.status === 0) {
+      message.success('验证码已发送')
+      startForgotCountdown()
+    }
+    else {
+      message.error(res.msg || '发送失败')
+    }
+  }
+  catch (error: any) {
+    const errorMsg = error?.response?.data?.msg || error?.message || '发送失败'
+    message.error(errorMsg)
+  }
+  finally {
+    forgotLoading.value = false
+  }
+}
+
+function startForgotCountdown() {
+  forgotCountdown.value = 60
+  forgotTimer = setInterval(() => {
+    forgotCountdown.value--
+    if (forgotCountdown.value <= 0) {
+      stopForgotCountdown()
+    }
+  }, 1000)
+}
+
+function stopForgotCountdown() {
+  forgotCountdown.value = 0
+  if (forgotTimer) {
+    clearInterval(forgotTimer)
+    forgotTimer = null
+  }
+}
+
+async function handleForgotVerifyCode() {
+  try {
+    await forgotFormRef.value?.validateFields(['smsCode'])
+  }
+  catch {
+    return
+  }
+  forgotLoading.value = true
+  try {
+    const res = await forgotVerifyCode({
+      tempToken: forgotTempToken.value,
+      smsCode: forgotFormData.value.smsCode,
+    })
+    if (res.status === 0) {
+      forgotStep.value = 3
+      message.success('验证码校验通过，请设置新密码')
+    }
+    else {
+      message.error(res.msg || '验证码校验失败')
+    }
+  }
+  catch (error: any) {
+    const errorMsg = error?.response?.data?.msg || error?.message || '验证码校验失败'
+    message.error(errorMsg)
+  }
+  finally {
+    forgotLoading.value = false
+  }
+}
+
+async function handleForgotResetPassword() {
+  try {
+    await forgotFormRef.value?.validateFields(['password', 'confirmPassword'])
+  }
+  catch {
+    return
+  }
+  forgotLoading.value = true
+  try {
+    const res = await forgotResetPassword({
+      tempToken: forgotTempToken.value,
+      password: forgotFormData.value.password,
+      confirmPassword: forgotFormData.value.confirmPassword,
+    })
+    if (res.status === 0) {
+      message.success('密码重置成功，请使用新密码登录')
+      forgotModalOpen.value = false
+      stopForgotCountdown()
+    }
+    else {
+      message.error(res.msg || '密码重置失败')
+    }
+  }
+  catch (error: any) {
+    const errorMsg = error?.response?.data?.msg || error?.message || '密码重置失败'
+    message.error(errorMsg)
+  }
+  finally {
+    forgotLoading.value = false
+  }
+}
+
+function handleForgotCancel() {
+  forgotModalOpen.value = false
+  stopForgotCountdown()
+}
+
+// 手机号失焦时查询可选租户（忘记密码）
+async function handleForgotPhoneBlur() {
+  const phone = forgotFormData.value.phone?.trim()
+  if (!phone || !/^1\d{10}$/.test(phone)) {
+    return
+  }
+  forgotTenantLoading.value = true
+  forgotTenantLoaded.value = false
+  try {
+    const res = await listSmsTenants(phone)
+    if (res.status === 0 && res.data) {
+      forgotTenants.value = res.data
+      forgotTenantLoaded.value = true
+      if (res.data.length === 1) {
+        forgotFormData.value.tenantId = res.data[0]!.id
+      }
+      else if (res.data.length === 0) {
+        forgotFormData.value.tenantId = ''
+      }
+      else {
+        const exists = res.data.find(t => t.id === forgotFormData.value.tenantId)
+        if (!exists)
+          forgotFormData.value.tenantId = ''
+      }
+    }
+  }
+  catch {
+    forgotTenants.value = []
+    forgotFormData.value.tenantId = ''
+  }
+  finally {
+    forgotTenantLoading.value = false
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// 首次登录流程（3 步）
+// ══════════════════════════════════════════════════════════
+const firstLoginModalOpen = ref(false)
+const firstLoginStep = ref(0)
+const firstLoginLoading = ref(false)
+const firstLoginTempToken = ref('')
+const firstLoginCountdown = ref(0)
+let firstLoginTimer: ReturnType<typeof setInterval> | null = null
+
+const firstLoginFormRef = ref()
+const firstLoginFormData = ref({
+  account: '',
+  phone: '',
+  tenantId: '',
+  smsCode: '',
+  password: '',
+  confirmPassword: '',
+})
+const firstLoginTenants = ref<{ id: string, nameCn: string, forbidden: number }[]>([])
+const firstLoginTenantLoading = ref(false)
+const firstLoginTenantLoaded = ref(false)
+
+const firstLoginRules: Record<string, Rule[]> = {
+  account: [{ required: true, message: '请输入账号', trigger: 'blur' }],
+  phone: [
+    { required: true, message: '请输入手机号', trigger: 'blur' },
+    { pattern: /^1\d{10}$/, message: '请输入正确的手机号', trigger: 'blur' },
+  ],
+  tenantId: [{ required: true, message: '请选择租户', trigger: 'change' }],
+  smsCode: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+    { len: 6, message: '验证码为6位数字', trigger: 'blur' },
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+  ],
+  confirmPassword: [
+    { required: true, message: '请确认密码', trigger: 'blur' },
+    { validator: (_rule: Rule, value: string) => {
+      if (value !== firstLoginFormData.value.password) {
+        return Promise.reject(new Error('两次输入的密码不一致'))
+      }
+      return Promise.resolve()
+    }, trigger: 'blur' },
+  ],
+}
+
+function openFirstLoginModal(account: string) {
+  firstLoginModalOpen.value = true
+  firstLoginStep.value = 0
+  firstLoginTempToken.value = ''
+  firstLoginFormData.value = {
+    account,
+    phone: '',
+    tenantId: '',
+    smsCode: '',
+    password: '',
+    confirmPassword: '',
+  }
+  firstLoginTenants.value = []
+  firstLoginTenantLoaded.value = false
+}
+
+async function handleFirstLoginVerifyAccount() {
+  try {
+    await firstLoginFormRef.value?.validateFields(['account', 'phone', 'tenantId'])
+  }
+  catch {
+    return
+  }
+  firstLoginLoading.value = true
+  try {
+    const res = await firstLoginVerifyAccount({
+      account: firstLoginFormData.value.account,
+      phone: firstLoginFormData.value.phone,
+      tenantId: firstLoginFormData.value.tenantId,
+    })
+    if (res.status === 0 && res.data) {
+      firstLoginTempToken.value = res.data.tempToken
+      firstLoginStep.value = 1
+      message.success('身份验证通过，请发送短信验证码')
+    }
+    else {
+      message.error(res.msg || '身份验证失败')
+    }
+  }
+  catch (error: any) {
+    const errorMsg = error?.response?.data?.msg || error?.message || '身份验证失败'
+    message.error(errorMsg)
+  }
+  finally {
+    firstLoginLoading.value = false
+  }
+}
+
+async function handleFirstLoginSendCode() {
+  if (!firstLoginTempToken.value) {
+    message.warning('请先验证身份')
+    return
+  }
+  firstLoginLoading.value = true
+  try {
+    const res = await firstLoginSendCode(firstLoginTempToken.value, firstLoginFormData.value.phone)
+    if (res.status === 0) {
+      message.success('验证码已发送')
+      startFirstLoginCountdown()
+    }
+    else {
+      message.error(res.msg || '发送失败')
+    }
+  }
+  catch (error: any) {
+    const errorMsg = error?.response?.data?.msg || error?.message || '发送失败'
+    message.error(errorMsg)
+  }
+  finally {
+    firstLoginLoading.value = false
+  }
+}
+
+function startFirstLoginCountdown() {
+  firstLoginCountdown.value = 60
+  firstLoginTimer = setInterval(() => {
+    firstLoginCountdown.value--
+    if (firstLoginCountdown.value <= 0) {
+      stopFirstLoginCountdown()
+    }
+  }, 1000)
+}
+
+function stopFirstLoginCountdown() {
+  firstLoginCountdown.value = 0
+  if (firstLoginTimer) {
+    clearInterval(firstLoginTimer)
+    firstLoginTimer = null
+  }
+}
+
+async function handleFirstLoginSetPassword() {
+  try {
+    await firstLoginFormRef.value?.validateFields(['smsCode', 'password', 'confirmPassword'])
+  }
+  catch {
+    return
+  }
+  firstLoginLoading.value = true
+  try {
+    const res = await firstLoginSetPassword(
+      firstLoginTempToken.value,
+      firstLoginFormData.value.smsCode,
+      firstLoginFormData.value.password,
+    )
+    if (res.status === 200 || res.status === 0) {
+      if (res.data && !Array.isArray(res.data)) {
+        setUserInfo(res.data)
+        globalStore.setUserInfo(res.data as any)
+        globalStore.setToken(res.data.token)
+      }
+      message.success('密码设置成功，已自动登录')
+      firstLoginModalOpen.value = false
+      stopFirstLoginCountdown()
+      router.push('/')
+    }
+    else {
+      message.error(res.msg || '密码设置失败')
+    }
+  }
+  catch (error: any) {
+    const errorMsg = error?.response?.data?.msg || error?.message || '密码设置失败'
+    message.error(errorMsg)
+  }
+  finally {
+    firstLoginLoading.value = false
+  }
+}
+
+function handleFirstLoginCancel() {
+  firstLoginModalOpen.value = false
+  stopFirstLoginCountdown()
+}
+
+// 手机号失焦时查询可选租户（首次登录）
+async function handleFirstLoginPhoneBlur() {
+  const phone = firstLoginFormData.value.phone?.trim()
+  if (!phone || !/^1\d{10}$/.test(phone)) {
+    return
+  }
+  firstLoginTenantLoading.value = true
+  firstLoginTenantLoaded.value = false
+  try {
+    const res = await listSmsTenants(phone)
+    if (res.status === 0 && res.data) {
+      firstLoginTenants.value = res.data
+      firstLoginTenantLoaded.value = true
+      if (res.data.length === 1) {
+        firstLoginFormData.value.tenantId = res.data[0]!.id
+      }
+      else if (res.data.length === 0) {
+        firstLoginFormData.value.tenantId = ''
+      }
+      else {
+        const exists = res.data.find(t => t.id === firstLoginFormData.value.tenantId)
+        if (!exists)
+          firstLoginFormData.value.tenantId = ''
+      }
+    }
+  }
+  catch {
+    firstLoginTenants.value = []
+    firstLoginFormData.value.tenantId = ''
+  }
+  finally {
+    firstLoginTenantLoading.value = false
+  }
+}
 
 // 表单校验规则
 const rules = computed<Record<string, Rule[]>>(() => {
@@ -689,7 +1170,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
                 <Checkbox v-model:checked="formData.remember">
                   记住账号
                 </Checkbox>
-                <a class="forgot-password" href="#">忘记密码 ?</a>
+                <a class="forgot-password" @click.prevent="openForgotModal">忘记密码 ?</a>
               </div>
             </div>
           </Form>
@@ -800,6 +1281,155 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
         </div> -->
       </div>
     </div>
+
+    <!-- 忘记密码弹窗 -->
+    <Modal
+      v-model:open="forgotModalOpen"
+      title="忘记密码"
+      :footer="null"
+      :closable="true"
+      :mask-closable="false"
+      width="520px"
+      @cancel="handleForgotCancel"
+    >
+      <Steps :current="forgotStep" class="forgot-steps">
+        <Steps.Step title="验证账号" />
+        <Steps.Step title="发送验证码" />
+        <Steps.Step title="校验验证码" />
+        <Steps.Step title="设置密码" />
+      </Steps>
+
+      <Form ref="forgotFormRef" :model="forgotFormData" :rules="forgotRules" layout="vertical" class="forgot-form">
+        <!-- 步骤0：验证账号 -->
+        <template v-if="forgotStep === 0">
+          <FormItem label="账号" name="account">
+            <Input v-model:value="forgotFormData.account" placeholder="请输入账号" />
+          </FormItem>
+          <FormItem label="手机号" name="phone">
+            <Input v-model:value="forgotFormData.phone" placeholder="请输入手机号" @blur="handleForgotPhoneBlur" />
+          </FormItem>
+          <FormItem v-if="forgotTenantLoaded && forgotTenants.length > 1" label="租户" name="tenantId">
+            <Select v-model:value="forgotFormData.tenantId" placeholder="请选择租户" :loading="forgotTenantLoading">
+              <SelectOption v-for="t in forgotTenants" :key="t.id" :value="t.id" :disabled="t.forbidden === 1">
+                {{ t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn }}
+              </SelectOption>
+            </Select>
+          </FormItem>
+          <div class="modal-actions">
+            <Button @click="handleForgotCancel">取消</Button>
+            <Button type="primary" :loading="forgotLoading" @click="handleForgotVerifyAccount">下一步</Button>
+          </div>
+        </template>
+
+        <!-- 步骤1：发送验证码 -->
+        <template v-else-if="forgotStep === 1">
+          <div class="step-info">
+            已向手机号 <strong>{{ forgotFormData.phone }}</strong> 发送验证码
+          </div>
+          <div class="modal-actions">
+            <Button @click="forgotStep = 0">上一步</Button>
+            <Button type="primary" :loading="forgotLoading" :disabled="forgotCountdown > 0" @click="handleForgotSendCode">
+              {{ forgotCountdown > 0 ? `${forgotCountdown}s后重新获取` : '发送验证码' }}
+            </Button>
+          </div>
+        </template>
+
+        <!-- 步骤2：校验验证码 -->
+        <template v-else-if="forgotStep === 2">
+          <FormItem label="验证码" name="smsCode">
+            <Input v-model:value="forgotFormData.smsCode" placeholder="请输入6位验证码" :maxlength="6" />
+          </FormItem>
+          <div class="modal-actions">
+            <Button @click="forgotStep = 1">上一步</Button>
+            <Button type="primary" :loading="forgotLoading" @click="handleForgotVerifyCode">下一步</Button>
+          </div>
+        </template>
+
+        <!-- 步骤3：设置密码 -->
+        <template v-else-if="forgotStep === 3">
+          <FormItem label="新密码" name="password">
+            <InputPassword v-model:value="forgotFormData.password" placeholder="请输入新密码" />
+          </FormItem>
+          <FormItem label="确认密码" name="confirmPassword">
+            <InputPassword v-model:value="forgotFormData.confirmPassword" placeholder="请再次输入新密码" />
+          </FormItem>
+          <div class="modal-actions">
+            <Button @click="forgotStep = 2">上一步</Button>
+            <Button type="primary" :loading="forgotLoading" @click="handleForgotResetPassword">完成</Button>
+          </div>
+        </template>
+      </Form>
+    </Modal>
+
+    <!-- 首次登录弹窗 -->
+    <Modal
+      v-model:open="firstLoginModalOpen"
+      title="首次登录 - 设置密码"
+      :footer="null"
+      :closable="true"
+      :mask-closable="false"
+      width="520px"
+      @cancel="handleFirstLoginCancel"
+    >
+      <Steps :current="firstLoginStep" class="first-login-steps">
+        <Steps.Step title="身份验证" />
+        <Steps.Step title="发送验证码" />
+        <Steps.Step title="设置密码" />
+      </Steps>
+
+      <Form ref="firstLoginFormRef" :model="firstLoginFormData" :rules="firstLoginRules" layout="vertical" class="first-login-form">
+        <!-- 步骤0：身份验证 -->
+        <template v-if="firstLoginStep === 0">
+          <FormItem label="账号" name="account">
+            <Input v-model:value="firstLoginFormData.account" placeholder="请输入账号" />
+          </FormItem>
+          <FormItem label="手机号" name="phone">
+            <Input v-model:value="firstLoginFormData.phone" placeholder="请输入手机号" @blur="handleFirstLoginPhoneBlur" />
+          </FormItem>
+          <FormItem v-if="firstLoginTenantLoaded && firstLoginTenants.length > 1" label="租户" name="tenantId">
+            <Select v-model:value="firstLoginFormData.tenantId" placeholder="请选择租户" :loading="firstLoginTenantLoading">
+              <SelectOption v-for="t in firstLoginTenants" :key="t.id" :value="t.id" :disabled="t.forbidden === 1">
+                {{ t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn }}
+              </SelectOption>
+            </Select>
+          </FormItem>
+          <div class="modal-actions">
+            <Button @click="handleFirstLoginCancel">取消</Button>
+            <Button type="primary" :loading="firstLoginLoading" @click="handleFirstLoginVerifyAccount">下一步</Button>
+          </div>
+        </template>
+
+        <!-- 步骤1：发送验证码 -->
+        <template v-else-if="firstLoginStep === 1">
+          <div class="step-info">
+            已向手机号 <strong>{{ firstLoginFormData.phone }}</strong> 发送验证码
+          </div>
+          <div class="modal-actions">
+            <Button @click="firstLoginStep = 0">上一步</Button>
+            <Button type="primary" :loading="firstLoginLoading" :disabled="firstLoginCountdown > 0" @click="handleFirstLoginSendCode">
+              {{ firstLoginCountdown > 0 ? `${firstLoginCountdown}s后重新获取` : '发送验证码' }}
+            </Button>
+          </div>
+        </template>
+
+        <!-- 步骤2：设置密码 -->
+        <template v-else-if="firstLoginStep === 2">
+          <FormItem label="验证码" name="smsCode">
+            <Input v-model:value="firstLoginFormData.smsCode" placeholder="请输入6位验证码" :maxlength="6" />
+          </FormItem>
+          <FormItem label="密码" name="password">
+            <InputPassword v-model:value="firstLoginFormData.password" placeholder="请输入密码" />
+          </FormItem>
+          <FormItem label="确认密码" name="confirmPassword">
+            <InputPassword v-model:value="firstLoginFormData.confirmPassword" placeholder="请再次输入密码" />
+          </FormItem>
+          <div class="modal-actions">
+            <Button @click="firstLoginStep = 1">上一步</Button>
+            <Button type="primary" :loading="firstLoginLoading" @click="handleFirstLoginSetPassword">完成</Button>
+          </div>
+        </template>
+      </Form>
+    </Modal>
   </div>
 </template>
 
@@ -1336,5 +1966,42 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
   max-width: 100% !important;
   width: 100%;
   margin-bottom: 16px;
+}
+
+// 忘记密码 / 首次登录弹窗样式
+.forgot-steps,
+.first-login-steps {
+  margin-bottom: 24px;
+
+  :deep(.ant-steps-item-title) {
+    font-size: 14px;
+  }
+}
+
+.forgot-form,
+.first-login-form {
+  :deep(.ant-form-item) {
+    margin-bottom: 16px;
+  }
+}
+
+.step-info {
+  padding: 12px 16px;
+  background: #f5f5f5;
+  border-radius: 4px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: #333;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+
+  .ant-btn {
+    min-width: 80px;
+  }
 }
 </style>
