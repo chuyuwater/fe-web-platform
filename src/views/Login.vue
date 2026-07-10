@@ -375,7 +375,7 @@ const captchaKey = ref('')
 const captchaLoading = ref(false)
 
 // ═══════════════════════════════════════════════════════════
-// 忘记密码流程（4 步）
+// 忘记密码流程（3 步）
 // ═══════════════════════════════════════════════════════════
 const forgotModalOpen = ref(false)
 const forgotStep = ref(0)
@@ -457,7 +457,9 @@ async function handleForgotVerifyAccount() {
       forgotTempToken.value = res.data.tempToken
       forgotExpireSeconds.value = res.data.expireSeconds || 300
       forgotStep.value = 1
-      message.success('账号验证通过，请发送短信验证码')
+      message.success('账号验证通过，正在发送验证码...')
+      // 自动发送验证码
+      await autoSendForgotCode()
     }
     else {
       message.error(res.msg || '账号验证失败')
@@ -479,17 +481,7 @@ async function handleForgotSendCode() {
   }
   forgotLoading.value = true
   try {
-    const res = await forgotSendCode({
-      tempToken: forgotTempToken.value,
-      phone: forgotFormData.value.phone,
-    })
-    if (res.status === 0) {
-      message.success('验证码已发送')
-      startForgotCountdown()
-    }
-    else {
-      message.error(res.msg || '发送失败')
-    }
+    await doSendForgotCode()
   }
   catch (error: any) {
     const errorMsg = error?.response?.data?.msg || error?.message || '发送失败'
@@ -497,6 +489,32 @@ async function handleForgotSendCode() {
   }
   finally {
     forgotLoading.value = false
+  }
+}
+
+/** 内部发送验证码方法（不控制 loading） */
+async function doSendForgotCode() {
+  const res = await forgotSendCode({
+    tempToken: forgotTempToken.value,
+    phone: forgotFormData.value.phone,
+  })
+  if (res.status === 0) {
+    message.success('验证码已发送')
+    startForgotCountdown()
+  }
+  else {
+    message.error(res.msg || '发送失败')
+  }
+}
+
+/** 验证账号后自动发送验证码 */
+async function autoSendForgotCode() {
+  try {
+    await doSendForgotCode()
+  }
+  catch (error: any) {
+    const errorMsg = error?.response?.data?.msg || error?.message || '验证码发送失败'
+    message.error(errorMsg)
   }
 }
 
@@ -532,7 +550,7 @@ async function handleForgotVerifyCode() {
       smsCode: forgotFormData.value.smsCode,
     })
     if (res.status === 0) {
-      forgotStep.value = 3
+      forgotStep.value = 2
       message.success('验证码校验通过，请设置新密码')
     }
     else {
@@ -1294,8 +1312,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
     >
       <Steps :current="forgotStep" class="forgot-steps">
         <Steps.Step title="验证账号" />
-        <Steps.Step title="发送验证码" />
-        <Steps.Step title="校验验证码" />
+        <Steps.Step title="验证码" />
         <Steps.Step title="设置密码" />
       </Steps>
 
@@ -1321,32 +1338,25 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           </div>
         </template>
 
-        <!-- 步骤1：发送验证码 -->
+        <!-- 步骤1：发送验证码 + 校验验证码 -->
         <template v-else-if="forgotStep === 1">
           <div class="step-info">
             已向手机号 <strong>{{ forgotFormData.phone }}</strong> 发送验证码
           </div>
-          <div class="modal-actions">
-            <Button @click="forgotStep = 0">上一步</Button>
-            <Button type="primary" :loading="forgotLoading" :disabled="forgotCountdown > 0" @click="handleForgotSendCode">
-              {{ forgotCountdown > 0 ? `${forgotCountdown}s后重新获取` : '发送验证码' }}
-            </Button>
-          </div>
-        </template>
-
-        <!-- 步骤2：校验验证码 -->
-        <template v-else-if="forgotStep === 2">
           <FormItem label="验证码" name="smsCode">
             <Input v-model:value="forgotFormData.smsCode" placeholder="请输入6位验证码" :maxlength="6" />
           </FormItem>
           <div class="modal-actions">
-            <Button @click="forgotStep = 1">上一步</Button>
+            <Button @click="forgotStep = 0">上一步</Button>
+            <Button type="primary" :loading="forgotLoading" :disabled="forgotCountdown > 0" @click="handleForgotSendCode">
+              {{ forgotCountdown > 0 ? `${forgotCountdown}s后重新获取` : '重新发送验证码' }}
+            </Button>
             <Button type="primary" :loading="forgotLoading" @click="handleForgotVerifyCode">下一步</Button>
           </div>
         </template>
 
-        <!-- 步骤3：设置密码 -->
-        <template v-else-if="forgotStep === 3">
+        <!-- 步骤2：设置密码 -->
+        <template v-else-if="forgotStep === 2">
           <FormItem label="新密码" name="password">
             <InputPassword v-model:value="forgotFormData.password" placeholder="请输入新密码" />
           </FormItem>
@@ -1354,7 +1364,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             <InputPassword v-model:value="forgotFormData.confirmPassword" placeholder="请再次输入新密码" />
           </FormItem>
           <div class="modal-actions">
-            <Button @click="forgotStep = 2">上一步</Button>
+            <Button @click="forgotStep = 1">上一步</Button>
             <Button type="primary" :loading="forgotLoading" @click="handleForgotResetPassword">完成</Button>
           </div>
         </template>
