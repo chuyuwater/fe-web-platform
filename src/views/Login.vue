@@ -653,7 +653,7 @@ const forgotPwdChecks = computed(() => {
   }
 })
 
-const _forgotPwdAllMet = computed(() => {
+const forgotPwdAllMet = computed(() => {
   const checks = forgotPwdChecks.value
   const policy = forgotPasswdPolicy.value
   return checks.length.met
@@ -1451,7 +1451,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           </FormItem>
           <div class="modal-actions">
             <Button @click="forgotStep = 1">上一步</Button>
-            <Button type="primary" :loading="forgotLoading" @click="handleForgotResetPassword">完成</Button>
+            <Button type="primary" :loading="forgotLoading" :disabled="!forgotPwdAllMet" @click="handleForgotResetPassword">完成</Button>
           </div>
         </template>
       </Form>
