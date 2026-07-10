@@ -1404,13 +1404,15 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             已向手机号 <strong>{{ forgotFormData.phone }}</strong> 发送验证码
           </div>
           <FormItem label="验证码" name="smsCode">
-            <Input v-model:value="forgotFormData.smsCode" placeholder="请输入6位验证码" :maxlength="6" />
+            <div class="sms-code-row">
+              <Input v-model:value="forgotFormData.smsCode" placeholder="请输入6位验证码" :maxlength="6" class="sms-code-input" />
+              <Button :loading="forgotLoading" :disabled="forgotCountdown > 0" @click="handleForgotSendCode">
+                {{ forgotCountdown > 0 ? `${forgotCountdown}s后重新获取` : '重新发送验证码' }}
+              </Button>
+            </div>
           </FormItem>
           <div class="modal-actions">
             <Button @click="forgotStep = 0">上一步</Button>
-            <Button type="primary" :loading="forgotLoading" :disabled="forgotCountdown > 0" @click="handleForgotSendCode">
-              {{ forgotCountdown > 0 ? `${forgotCountdown}s后重新获取` : '重新发送验证码' }}
-            </Button>
             <Button type="primary" :loading="forgotLoading" @click="handleForgotVerifyCode">下一步</Button>
           </div>
         </template>
@@ -2143,6 +2145,16 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 
   .ant-btn {
     min-width: 80px;
+  }
+}
+
+.sms-code-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+
+  .sms-code-input {
+    flex: 1;
   }
 }
 </style>
