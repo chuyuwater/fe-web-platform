@@ -24,30 +24,35 @@ export default defineConfig(({ mode }) => {
             // SSR 子应用 token 缓存：HTML 页从 URL 提取，静态资源复用缓存
             let cachedSsrToken = ''
             let cachedSsrAppId = ''
+            let cachedSsrOrgId = ''
             proxy.on('proxyReq', (proxyReq, req) => {
               const u = req.url || ''
               if (u.startsWith('/api/visual')) {
-                // 1. URL query 中的 token（HTML 页面首次请求）
                 const qm = u.match(/[?&]token=([^&]+)/)
-                // 2. Cookie 中的 token（备用）
                 const cookies = (proxyReq.getHeader('cookie') as string) || ''
                 const cm = cookies.match(/(?:^|;\s*)ssr_token=([^;]+)/)
                 const token = qm ? decodeURIComponent(qm[1]) : (cm ? decodeURIComponent(cm[1]) : cachedSsrToken)
                 if (token) {
-                  if (qm) {
+                  if (qm)
                     cachedSsrToken = token
-                  }
                   proxyReq.setHeader('X-AUTH-TOKEN', token)
                   proxyReq.setHeader('Authorization', `Bearer ${token}`)
                 }
-                // X-APP-ID 从 Cookie ssr_app_id 读取（MicroApp.vue 写入当前 appId）
                 const am = cookies.match(/(?:^|;\s*)ssr_app_id=([^;]+)/)
                 const appId = am ? decodeURIComponent(am[1]) : cachedSsrAppId
                 if (appId) {
-                  if (am) {
+                  if (am)
                     cachedSsrAppId = appId
-                  }
                   proxyReq.setHeader('X-APP-ID', appId)
+                }
+                const om = u.match(/[?&]orgId=([^&]+)/)
+                  || cookies.match(/(?:^|;\s*)ssr_org_id=([^;]+)/)
+                if (om) {
+                  cachedSsrOrgId = decodeURIComponent(om[1])
+                  proxyReq.setHeader('X-ORG-ID', cachedSsrOrgId)
+                }
+                else if (cachedSsrOrgId) {
+                  proxyReq.setHeader('X-ORG-ID', cachedSsrOrgId)
                 }
               }
             })

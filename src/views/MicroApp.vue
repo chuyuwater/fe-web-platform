@@ -101,6 +101,9 @@ const appUrl = computed(() => {
     if (token) {
       const separator = url.includes('?') ? '&' : '?'
       url = `${url}${separator}token=${encodeURIComponent(token)}`
+      const orgId = getUserInfo()?.orgId
+      if (orgId)
+        url = `${url}&orgId=${encodeURIComponent(orgId)}`
     }
   }
   return url
@@ -127,18 +130,21 @@ watch(appId, (id) => {
     if (token) {
       document.cookie = `ssr_token=${encodeURIComponent(token)}; path=/api`
       document.cookie = `ssr_app_id=${encodeURIComponent(id)}; path=/api`
+      document.cookie = `ssr_org_id=${encodeURIComponent(userInfo?.orgId || '')}; path=/api`
     }
     return
   }
   clearVisualHeaders()
   document.cookie = 'ssr_token=; path=/api; max-age=0'
   document.cookie = 'ssr_app_id=; path=/api; max-age=0'
+  document.cookie = 'ssr_org_id=; path=/api; max-age=0'
 }, { immediate: true })
 
 onUnmounted(() => {
   clearVisualHeaders()
   document.cookie = 'ssr_token=; path=/api; max-age=0'
   document.cookie = 'ssr_app_id=; path=/api; max-age=0'
+  document.cookie = 'ssr_org_id=; path=/api; max-age=0'
 })
 
 // 有 appUrl 时先显示 loading，避免从挂载到 beforeLoad 的短暂空白
