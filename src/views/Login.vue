@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Rule } from 'ant-design-vue/es/form'
+import type { PasswdPolicyDTO } from '@/servers/user'
 import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
 import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin, Steps } from 'ant-design-vue'
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -13,6 +14,7 @@ import {
   forgotVerifyAccount,
   forgotVerifyCode,
   getCaptcha,
+  getPasswdPolicyByTenant,
   listSmsTenants,
   login,
   loginBySms,
@@ -397,6 +399,7 @@ const forgotFormData = ref({
 const forgotTenants = ref<{ id: string, nameCn: string, forbidden: number }[]>([])
 const forgotTenantLoading = ref(false)
 const forgotTenantLoaded = ref(false)
+const forgotPasswdPolicy = ref<PasswdPolicyDTO | null>(null)
 
 const forgotRules: Record<string, Rule[]> = {
   account: [{ required: true, message: '请输入账号', trigger: 'blur' }],
@@ -437,6 +440,7 @@ function openForgotModal() {
   }
   forgotTenants.value = []
   forgotTenantLoaded.value = false
+  forgotPasswdPolicy.value = null
 }
 
 async function handleForgotVerifyAccount() {
@@ -602,6 +606,62 @@ function handleForgotCancel() {
   forgotModalOpen.value = false
   stopForgotCountdown()
 }
+
+/** 获取密码策略（免登录，按租户） */
+async function fetchForgotPasswdPolicy() {
+  const tenantId = forgotFormData.value.tenantId
+  if (!tenantId)
+    return
+  try {
+    const res = await getPasswdPolicyByTenant(tenantId)
+    if (res.status === 0 && res.data) {
+      forgotPasswdPolicy.value = res.data
+    }
+  }
+  catch {
+    // 策略获取失败不影响流程，使用默认校验
+  }
+}
+
+// 租户确定后自动获取密码策略
+watch(forgotTenantLoaded, (loaded) => {
+  if (loaded && forgotFormData.value.tenantId) {
+    void fetchForgotPasswdPolicy()
+  }
+})
+
+// 手动切换租户时也重新获取策略
+watch(() => forgotFormData.value.tenantId, (tenantId) => {
+  if (tenantId && forgotTenantLoaded.value) {
+    void fetchForgotPasswdPolicy()
+  }
+})
+
+// ═══════════════════════════════════════════════════════════
+// 密码策略实时校验
+// ═══════════════════════════════════════════════════════════
+const forgotPwdChecks = computed(() => {
+  const pwd = forgotFormData.value.password
+  const policy = forgotPasswdPolicy.value
+  const minLen = policy?.minLength ?? 8
+  return {
+    length: { label: `${minLen}-20位字符`, met: pwd.length >= minLen && pwd.length <= 20 },
+    upper: { label: '包含大写字母（A-Z）', met: /[A-Z]/.test(pwd) },
+    lower: { label: '包含小写字母（a-z）', met: /[a-z]/.test(pwd) },
+    digit: { label: '包含数字（0-9）', met: /\d/.test(pwd) },
+    special: { label: `包含特殊字符（如!@#$%^&*）`, met: policy?.specialEnabled ? new RegExp(`[${policy.specialChars.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}]`).test(pwd) : true },
+  }
+})
+
+const _forgotPwdAllMet = computed(() => {
+  const checks = forgotPwdChecks.value
+  const policy = forgotPasswdPolicy.value
+  return checks.length.met
+    && (policy?.upperEnabled ? checks.upper.met : true)
+    && (policy?.lowerEnabled ? checks.lower.met : true)
+    && (policy?.digitEnabled ? checks.digit.met : true)
+    && checks.special.met
+})
 
 // 手机号失焦时查询可选租户（忘记密码）
 async function handleForgotPhoneBlur() {
@@ -1360,6 +1420,32 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           <FormItem label="新密码" name="password">
             <InputPassword v-model:value="forgotFormData.password" placeholder="请输入新密码" />
           </FormItem>
+          <!-- 密码要求实时校验 -->
+          <div v-if="forgotPasswdPolicy" class="pwd-requirements">
+            <div class="pwd-req-title">密码需满足以下要求：</div>
+            <div class="pwd-req-list">
+              <div class="pwd-req-item" :class="{ met: forgotPwdChecks.length.met }">
+                <span class="pwd-req-icon">{{ forgotPwdChecks.length.met ? '✓' : '○' }}</span>
+                {{ forgotPwdChecks.length.label }}
+              </div>
+              <div v-if="forgotPasswdPolicy.upperEnabled" class="pwd-req-item" :class="{ met: forgotPwdChecks.upper.met }">
+                <span class="pwd-req-icon">{{ forgotPwdChecks.upper.met ? '✓' : '○' }}</span>
+                {{ forgotPwdChecks.upper.label }}
+              </div>
+              <div v-if="forgotPasswdPolicy.lowerEnabled" class="pwd-req-item" :class="{ met: forgotPwdChecks.lower.met }">
+                <span class="pwd-req-icon">{{ forgotPwdChecks.lower.met ? '✓' : '○' }}</span>
+                {{ forgotPwdChecks.lower.label }}
+              </div>
+              <div v-if="forgotPasswdPolicy.digitEnabled" class="pwd-req-item" :class="{ met: forgotPwdChecks.digit.met }">
+                <span class="pwd-req-icon">{{ forgotPwdChecks.digit.met ? '✓' : '○' }}</span>
+                {{ forgotPwdChecks.digit.label }}
+              </div>
+              <div v-if="forgotPasswdPolicy.specialEnabled" class="pwd-req-item" :class="{ met: forgotPwdChecks.special.met }">
+                <span class="pwd-req-icon">{{ forgotPwdChecks.special.met ? '✓' : '○' }}</span>
+                {{ forgotPwdChecks.special.label }}
+              </div>
+            </div>
+          </div>
           <FormItem label="确认密码" name="confirmPassword">
             <InputPassword v-model:value="forgotFormData.confirmPassword" placeholder="请再次输入新密码" />
           </FormItem>
@@ -2002,6 +2088,51 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
   margin-bottom: 16px;
   font-size: 14px;
   color: #333;
+}
+
+.pwd-requirements {
+  background: #f5f7fa;
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 16px;
+
+  .pwd-req-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 12px;
+  }
+
+  .pwd-req-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pwd-req-item {
+    font-size: 13px;
+    color: #999;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: color 0.2s;
+
+    &.met {
+      color: #52c41a;
+    }
+
+    .pwd-req-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+  }
 }
 
 .modal-actions {
