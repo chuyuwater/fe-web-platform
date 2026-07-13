@@ -837,9 +837,19 @@ function stopFirstLoginCountdown() {
   }
 }
 
+async function handleFirstLoginNext() {
+  try {
+    await firstLoginFormRef.value?.validateFields(['smsCode'])
+  }
+  catch {
+    return
+  }
+  firstLoginStep.value = 2
+}
+
 async function handleFirstLoginSetPassword() {
   try {
-    await firstLoginFormRef.value?.validateFields(['smsCode', 'password', 'confirmPassword'])
+    await firstLoginFormRef.value?.validateFields(['password', 'confirmPassword'])
   }
   catch {
     return
@@ -1505,19 +1515,21 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           <div class="step-info">
             已向手机号 <strong>{{ firstLoginFormData.phone }}</strong> 发送验证码
           </div>
+          <FormItem label="验证码" name="smsCode">
+            <div style="display: flex; gap: 8px; align-items: flex-start;">
+              <Input v-model:value="firstLoginFormData.smsCode" placeholder="请输入6位验证码" :maxlength="6" style="flex: 1;" />
+              <Button :loading="firstLoginLoading" :disabled="firstLoginCountdown > 0" @click="handleFirstLoginSendCode">
+                {{ firstLoginCountdown > 0 ? `${firstLoginCountdown}s后重新获取` : '发送验证码' }}
+              </Button>
+            </div>
+          </FormItem>
           <div class="modal-actions">
             <Button @click="firstLoginStep = 0">上一步</Button>
-            <Button type="primary" :loading="firstLoginLoading" :disabled="firstLoginCountdown > 0" @click="handleFirstLoginSendCode">
-              {{ firstLoginCountdown > 0 ? `${firstLoginCountdown}s后重新获取` : '发送验证码' }}
-            </Button>
+            <Button type="primary" @click="handleFirstLoginNext">下一步</Button>
           </div>
-        </template>
 
         <!-- 步骤2：设置密码 -->
         <template v-else-if="firstLoginStep === 2">
-          <FormItem label="验证码" name="smsCode">
-            <Input v-model:value="firstLoginFormData.smsCode" placeholder="请输入6位验证码" :maxlength="6" />
-          </FormItem>
           <FormItem label="密码" name="password">
             <InputPassword v-model:value="firstLoginFormData.password" placeholder="请输入密码" />
           </FormItem>
