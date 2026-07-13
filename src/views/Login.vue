@@ -1248,7 +1248,10 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
                 <Checkbox v-model:checked="formData.remember">
                   记住账号
                 </Checkbox>
-                <a class="forgot-password" @click.prevent="openForgotModal">忘记密码 ?</a>
+                <div class="form-links">
+                  <a class="forgot-password" @click.prevent="openFirstLoginModal('')">首次登录</a>
+                  <a class="forgot-password" @click.prevent="openForgotModal">忘记密码 ?</a>
+                </div>
               </div>
             </div>
           </Form>
@@ -1946,6 +1949,11 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             font-size: 14px;
             line-height: 22px;
             color: #212529;
+          }
+
+          .form-links {
+            display: flex;
+            gap: 12px;
           }
 
           .forgot-password {
