@@ -1527,6 +1527,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             <Button @click="firstLoginStep = 0">上一步</Button>
             <Button type="primary" @click="handleFirstLoginNext">下一步</Button>
           </div>
+        </template>
 
         <!-- 步骤2：设置密码 -->
         <template v-else-if="firstLoginStep === 2">
