@@ -720,6 +720,7 @@ const firstLoginFormData = ref({
 const firstLoginTenants = ref<{ id: string, nameCn: string, forbidden: number }[]>([])
 const firstLoginTenantLoading = ref(false)
 const firstLoginTenantLoaded = ref(false)
+const firstLoginPasswdPolicy = ref<PasswdPolicyDTO | null>(null)
 
 const firstLoginRules: Record<string, Rule[]> = {
   account: [{ required: true, message: '请输入账号', trigger: 'blur' }],
@@ -760,6 +761,7 @@ function openFirstLoginModal(account: string) {
   }
   firstLoginTenants.value = []
   firstLoginTenantLoaded.value = false
+  firstLoginPasswdPolicy.value = null
 }
 
 async function handleFirstLoginVerifyAccount() {
@@ -924,6 +926,59 @@ async function handleFirstLoginPhoneBlur() {
     firstLoginTenantLoading.value = false
   }
 }
+
+/** 获取密码策略（首次登录，按租户） */
+async function fetchFirstLoginPasswdPolicy() {
+  const tenantId = firstLoginFormData.value.tenantId
+  if (!tenantId)
+    return
+  try {
+    const res = await getPasswdPolicyByTenant(tenantId)
+    if (res.status === 0 && res.data) {
+      firstLoginPasswdPolicy.value = res.data
+    }
+  }
+  catch {
+    // 策略获取失败不影响流程，使用默认校验
+  }
+}
+
+// 租户确定后自动获取密码策略
+watch(firstLoginTenantLoaded, (loaded) => {
+  if (loaded && firstLoginFormData.value.tenantId) {
+    void fetchFirstLoginPasswdPolicy()
+  }
+})
+
+// 手动切换租户时也重新获取策略
+watch(() => firstLoginFormData.value.tenantId, (tenantId) => {
+  if (tenantId && firstLoginTenantLoaded.value) {
+    void fetchFirstLoginPasswdPolicy()
+  }
+})
+
+const firstLoginPwdChecks = computed(() => {
+  const pwd = firstLoginFormData.value.password
+  const policy = firstLoginPasswdPolicy.value
+  const minLen = policy?.minLength ?? 8
+  return {
+    length: { label: `${minLen}-20位字符`, met: pwd.length >= minLen && pwd.length <= 20 },
+    upper: { label: '包含大写字母（A-Z）', met: /[A-Z]/.test(pwd) },
+    lower: { label: '包含小写字母（a-z）', met: /[a-z]/.test(pwd) },
+    digit: { label: '包含数字（0-9）', met: /\d/.test(pwd) },
+    special: { label: `包含特殊字符（如!@#$%^&*）`, met: policy?.specialEnabled ? new RegExp(`[${policy.specialChars.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}]`).test(pwd) : true },
+  }
+})
+
+const firstLoginPwdAllMet = computed(() => {
+  const checks = firstLoginPwdChecks.value
+  const policy = firstLoginPasswdPolicy.value
+  return checks.length.met
+    && (policy?.upperEnabled ? checks.upper.met : true)
+    && (policy?.lowerEnabled ? checks.lower.met : true)
+    && (policy?.digitEnabled ? checks.digit.met : true)
+    && checks.special.met
+})
 
 // 表单校验规则
 const rules = computed<Record<string, Rule[]>>(() => {
@@ -1534,12 +1589,38 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           <FormItem label="密码" name="password">
             <InputPassword v-model:value="firstLoginFormData.password" placeholder="请输入密码" />
           </FormItem>
+          <!-- 密码要求实时校验 -->
+          <div v-if="firstLoginPasswdPolicy" class="pwd-requirements">
+            <div class="pwd-req-title">密码需满足以下要求：</div>
+            <div class="pwd-req-list">
+              <div class="pwd-req-item" :class="{ met: firstLoginPwdChecks.length.met }">
+                <span class="pwd-req-icon">{{ firstLoginPwdChecks.length.met ? '✓' : '○' }}</span>
+                {{ firstLoginPwdChecks.length.label }}
+              </div>
+              <div v-if="firstLoginPasswdPolicy.upperEnabled" class="pwd-req-item" :class="{ met: firstLoginPwdChecks.upper.met }">
+                <span class="pwd-req-icon">{{ firstLoginPwdChecks.upper.met ? '✓' : '○' }}</span>
+                {{ firstLoginPwdChecks.upper.label }}
+              </div>
+              <div v-if="firstLoginPasswdPolicy.lowerEnabled" class="pwd-req-item" :class="{ met: firstLoginPwdChecks.lower.met }">
+                <span class="pwd-req-icon">{{ firstLoginPwdChecks.lower.met ? '✓' : '○' }}</span>
+                {{ firstLoginPwdChecks.lower.label }}
+              </div>
+              <div v-if="firstLoginPasswdPolicy.digitEnabled" class="pwd-req-item" :class="{ met: firstLoginPwdChecks.digit.met }">
+                <span class="pwd-req-icon">{{ firstLoginPwdChecks.digit.met ? '✓' : '○' }}</span>
+                {{ firstLoginPwdChecks.digit.label }}
+              </div>
+              <div v-if="firstLoginPasswdPolicy.specialEnabled" class="pwd-req-item" :class="{ met: firstLoginPwdChecks.special.met }">
+                <span class="pwd-req-icon">{{ firstLoginPwdChecks.special.met ? '✓' : '○' }}</span>
+                {{ firstLoginPwdChecks.special.label }}
+              </div>
+            </div>
+          </div>
           <FormItem label="确认密码" name="confirmPassword">
             <InputPassword v-model:value="firstLoginFormData.confirmPassword" placeholder="请再次输入密码" />
           </FormItem>
           <div class="modal-actions">
             <Button @click="firstLoginStep = 1">上一步</Button>
-            <Button type="primary" :loading="firstLoginLoading" @click="handleFirstLoginSetPassword">完成</Button>
+            <Button type="primary" :loading="firstLoginLoading" :disabled="firstLoginPasswdPolicy !== null && !firstLoginPwdAllMet" @click="handleFirstLoginSetPassword">完成</Button>
           </div>
         </template>
       </Form>
