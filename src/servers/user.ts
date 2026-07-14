@@ -38,7 +38,7 @@ export interface LoginInfo {
 interface LoginResponse {
   status: number
   msg: string
-  data: LoginInfo | { nameCn: string, id: string }[]
+  data: LoginInfo | { nameCn: string, id: string }[] | { remainingAttempts: number }
   /** 后端控制：是否需要图形验证码（如连续输错短信验证码达到阈值） */
   needCaptcha?: boolean
 }

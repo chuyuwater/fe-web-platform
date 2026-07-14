@@ -1111,7 +1111,14 @@ async function handleLogin() {
     }
     else {
       // 登录失败，显示错误信息
-      const errorMsg = res.msg || '登录失败，请检查账号密码'
+      let errorMsg = res.msg || '登录失败，请检查账号密码'
+      // 检查是否有剩余尝试次数信息（防暴力破解）
+      if (res.data?.remainingAttempts != null && res.data.remainingAttempts > 0) {
+        errorMsg = `用户账号或密码存在错误，还剩${res.data.remainingAttempts}次机会`
+      }
+      else if (res.data?.remainingAttempts != null && res.data.remainingAttempts <= 0) {
+        errorMsg = '用户账号或密码存在错误，账号已被冻结，请联系管理员解冻'
+      }
       message.error(errorMsg)
       console.error('登录失败:', res)
       // 刷新验证码
@@ -1125,7 +1132,15 @@ async function handleLogin() {
     }
 
     // 处理网络错误、超时等真正的异常情况
-    const errorMsg = error?.response?.data?.msg || error?.message || '网络错误，请检查网络连接后重试'
+    const errorData = error?.response?.data
+    let errorMsg = errorData?.msg || error?.message || '网络错误，请检查网络连接后重试'
+    // 检查是否有剩余尝试次数信息（防暴力破解）
+    if (errorData?.data?.remainingAttempts != null && errorData.data.remainingAttempts > 0) {
+      errorMsg = `用户账号或密码存在错误，还剩${errorData.data.remainingAttempts}次机会`
+    }
+    else if (errorData?.data?.remainingAttempts != null && errorData.data.remainingAttempts <= 0) {
+      errorMsg = '用户账号或密码存在错误，账号已被冻结，请联系管理员解冻'
+    }
     message.error(errorMsg)
     console.error('登录异常:', error)
     // 刷新验证码
@@ -1190,7 +1205,13 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           router.push('/')
         }
         else {
-          const errorMsg = res.msg || '登录失败，请检查账号密码'
+          let errorMsg = res.msg || '登录失败，请检查账号密码'
+          if (res.data?.remainingAttempts != null && res.data.remainingAttempts > 0) {
+            errorMsg = `用户账号或密码存在错误，还剩${res.data.remainingAttempts}次机会`
+          }
+          else if (res.data?.remainingAttempts != null && res.data.remainingAttempts <= 0) {
+            errorMsg = '用户账号或密码存在错误，账号已被冻结，请联系管理员解冻'
+          }
           message.error(errorMsg)
           refreshCaptcha()
         }
@@ -1201,7 +1222,14 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           throw error
         }
 
-        const errorMsg = error?.message || '网络错误，请检查网络连接后重试'
+        const errorData = error?.response?.data
+        let errorMsg = errorData?.msg || error?.message || '网络错误，请检查网络连接后重试'
+        if (errorData?.data?.remainingAttempts != null && errorData.data.remainingAttempts > 0) {
+          errorMsg = `用户账号或密码存在错误，还剩${errorData.data.remainingAttempts}次机会`
+        }
+        else if (errorData?.data?.remainingAttempts != null && errorData.data.remainingAttempts <= 0) {
+          errorMsg = '用户账号或密码存在错误，账号已被冻结，请联系管理员解冻'
+        }
         message.error(errorMsg)
         refreshCaptcha()
         throw error
