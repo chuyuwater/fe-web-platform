@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { FormInstance } from 'ant-design-vue'
 import type { Rule } from 'ant-design-vue/es/form'
+import type { PasswdPolicyDTO } from '@/servers/user'
 import { Form, FormItem, InputPassword, message, Modal } from 'ant-design-vue'
 import { computed, reactive, ref, watch } from 'vue'
-import type { PasswdPolicyDTO } from '@/servers/user'
 import { getPasswdPolicy, updatePassword } from '@/servers/user'
 
 interface PasswordFormData {
@@ -196,7 +196,9 @@ defineExpose({
       </FormItem>
       <!-- 密码要求实时校验 -->
       <div v-if="passwdPolicy" class="pwd-requirements" :style="{ marginLeft: '25%' }">
-        <div class="pwd-req-title">密码需满足以下要求：</div>
+        <div class="pwd-req-title">
+          密码需满足以下要求：
+        </div>
         <div class="pwd-req-list">
           <div class="pwd-req-item" :class="{ met: pwdChecks.length.met }">
             <span class="pwd-req-icon">{{ pwdChecks.length.met ? '✓' : '○' }}</span>
