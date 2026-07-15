@@ -195,7 +195,7 @@ defineExpose({
         />
       </FormItem>
       <!-- 密码要求实时校验 -->
-      <div v-if="passwdPolicy" class="pwd-requirements" :style="{ marginLeft: '25%' }">
+      <div v-if="passwdPolicy" class="pwd-requirements">
         <div class="pwd-req-title">
           密码需满足以下要求：
         </div>
