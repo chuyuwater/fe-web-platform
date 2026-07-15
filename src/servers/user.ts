@@ -1,3 +1,4 @@
+import { getUserInfo as getCachedUserInfo } from '@/utils/storage'
 import request from './index'
 
 interface GetCaptchaResponse {
@@ -318,9 +319,11 @@ export interface SiteInfoDTO {
 
 /** 查询当前租户的密码策略（已登录） */
 export function getPasswdPolicy(): Promise<CommonResponse<PasswdPolicyDTO>> {
+  const userInfo = getCachedUserInfo()
   return request({
     url: '/api/portal/v1/auth/passwd-policy',
     method: 'get',
+    params: { tenantId: userInfo?.tenantId },
   })
 }
 
