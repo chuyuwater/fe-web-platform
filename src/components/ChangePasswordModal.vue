@@ -2,8 +2,9 @@
 import type { FormInstance } from 'ant-design-vue'
 import type { Rule } from 'ant-design-vue/es/form'
 import { Form, FormItem, InputPassword, message, Modal } from 'ant-design-vue'
-import { reactive, ref, watch } from 'vue'
-import { updatePassword } from '@/servers/user'
+import { computed, reactive, ref, watch } from 'vue'
+import type { PasswdPolicyDTO } from '@/servers/user'
+import { getPasswdPolicy, updatePassword } from '@/servers/user'
 
 interface PasswordFormData {
   oldPassword: string
@@ -20,19 +21,62 @@ const formState = reactive<PasswordFormData>({
 })
 
 const submitting = ref(false)
+const passwdPolicy = ref<PasswdPolicyDTO | null>(null)
 
-// 密码正则：大小写字母 + 数字 + 特殊符号，长度不低于8位
-const passwordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+=])[\w!@#$%^&*()+=]{8,}$/
+// ═══════════════════════════════════════════════════════════
+// 获取密码策略
+// ═══════════════════════════════════════════════════════════
+async function fetchPasswdPolicy() {
+  try {
+    const res = await getPasswdPolicy()
+    if (res.status === 0 && res.data) {
+      passwdPolicy.value = res.data
+    }
+  }
+  catch {
+    // 策略获取失败不影响流程，使用默认校验
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// 密码策略实时校验
+// ═══════════════════════════════════════════════════════════
+const pwdChecks = computed(() => {
+  const pwd = formState.newPassword
+  const policy = passwdPolicy.value
+  const minLen = policy?.minLength ?? 8
+  return {
+    length: { label: `${minLen}-20位字符`, met: pwd.length >= minLen && pwd.length <= 20 },
+    upper: { label: '包含大写字母（A-Z）', met: /[A-Z]/.test(pwd) },
+    lower: { label: '包含小写字母（a-z）', met: /[a-z]/.test(pwd) },
+    digit: { label: '包含数字（0-9）', met: /\d/.test(pwd) },
+    special: {
+      label: policy?.specialEnabled && policy?.specialChars
+        ? `包含特殊字符（${policy.specialChars.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}）`
+        : '包含特殊字符',
+      met: policy?.specialEnabled
+        ? new RegExp(`[${policy.specialChars.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}]`).test(pwd)
+        : true,
+    },
+  }
+})
+
+const pwdAllMet = computed(() => {
+  const checks = pwdChecks.value
+  const policy = passwdPolicy.value
+  return checks.length.met
+    && (policy?.upperEnabled ? checks.upper.met : true)
+    && (policy?.lowerEnabled ? checks.lower.met : true)
+    && (policy?.digitEnabled ? checks.digit.met : true)
+    && checks.special.met
+})
 
 function validateNewPassword(_rule: Rule, value: string) {
   if (!value) {
     return Promise.reject(new Error('请输入新密码'))
   }
-  if (value.length < 8) {
-    return Promise.reject(new Error('密码长度不能小于8位'))
-  }
-  if (!passwordPattern.test(value)) {
-    return Promise.reject(new Error('密码必须包含大小写字母、数字和特殊符号!@#$%^&*()_+-='))
+  if (!pwdAllMet.value) {
+    return Promise.reject(new Error('密码不满足安全策略要求'))
   }
   if (formState.confirmPassword) {
     formRef.value?.validateFields(['confirmPassword'])
@@ -60,10 +104,12 @@ function resetForm() {
   formState.oldPassword = ''
   formState.newPassword = ''
   formState.confirmPassword = ''
+  passwdPolicy.value = null
 }
 
 function open() {
   visible.value = true
+  void fetchPasswdPolicy()
 }
 
 async function handleOk() {
@@ -148,18 +194,75 @@ defineExpose({
           autocomplete="off"
         />
       </FormItem>
-      <FormItem :wrapper-col="{ span: 16, offset: 6 }">
-        <div class="password-tip">
-          密码需包含大/小写字母、数字、特殊符号（!@#$%^&*()_+-=），长度不少于8位
+      <!-- 密码要求实时校验 -->
+      <div v-if="passwdPolicy" class="pwd-requirements" :style="{ marginLeft: '25%' }">
+        <div class="pwd-req-title">密码需满足以下要求：</div>
+        <div class="pwd-req-list">
+          <div class="pwd-req-item" :class="{ met: pwdChecks.length.met }">
+            <span class="pwd-req-icon">{{ pwdChecks.length.met ? '✓' : '○' }}</span>
+            {{ pwdChecks.length.label }}
+          </div>
+          <div v-if="passwdPolicy.upperEnabled" class="pwd-req-item" :class="{ met: pwdChecks.upper.met }">
+            <span class="pwd-req-icon">{{ pwdChecks.upper.met ? '✓' : '○' }}</span>
+            {{ pwdChecks.upper.label }}
+          </div>
+          <div v-if="passwdPolicy.lowerEnabled" class="pwd-req-item" :class="{ met: pwdChecks.lower.met }">
+            <span class="pwd-req-icon">{{ pwdChecks.lower.met ? '✓' : '○' }}</span>
+            {{ pwdChecks.lower.label }}
+          </div>
+          <div v-if="passwdPolicy.digitEnabled" class="pwd-req-item" :class="{ met: pwdChecks.digit.met }">
+            <span class="pwd-req-icon">{{ pwdChecks.digit.met ? '✓' : '○' }}</span>
+            {{ pwdChecks.digit.label }}
+          </div>
+          <div v-if="passwdPolicy.specialEnabled" class="pwd-req-item" :class="{ met: pwdChecks.special.met }">
+            <span class="pwd-req-icon">{{ pwdChecks.special.met ? '✓' : '○' }}</span>
+            {{ pwdChecks.special.label }}
+          </div>
         </div>
-      </FormItem>
+      </div>
     </Form>
   </Modal>
 </template>
 
 <style scoped lang="less">
-.password-tip {
-  font-size: 12px;
-  color: #999;
+.pwd-requirements {
+  background: #f5f7fa;
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 16px;
+
+  .pwd-req-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 12px;
+  }
+
+  .pwd-req-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pwd-req-item {
+    font-size: 13px;
+    color: #999;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: color 0.2s;
+
+    &.met {
+      color: #52c41a;
+    }
+
+    .pwd-req-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      font-size: 14px;
+    }
+  }
 }
 </style>

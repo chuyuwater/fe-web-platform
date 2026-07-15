@@ -316,6 +316,14 @@ export interface SiteInfoDTO {
   showHomepage: number
 }
 
+/** 查询当前租户的密码策略（已登录） */
+export function getPasswdPolicy(): Promise<CommonResponse<PasswdPolicyDTO>> {
+  return request({
+    url: '/api/portal/v1/auth/passwd-policy',
+    method: 'get',
+  })
+}
+
 /** 查询指定租户的密码策略（免登录） */
 export function getPasswdPolicyByTenant(tenantId: string): Promise<CommonResponse<PasswdPolicyDTO>> {
   return request({
