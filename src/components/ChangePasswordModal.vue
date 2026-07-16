@@ -168,6 +168,7 @@ defineExpose({
   >
     <Form
       ref="formRef"
+      layout="vertical"
       :model="formState"
       :rules="rules"
       :label-col="{ span: 6 }"
