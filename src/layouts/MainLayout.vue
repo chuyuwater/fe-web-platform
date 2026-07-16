@@ -148,11 +148,17 @@ function updateVisibleCount() {
       visibleCount.value = total
       return
     }
-    // children[0] 为「首页」，children[1..n] 为应用项或入口根节点
-    const homeWidth = (children[0] as HTMLElement).offsetWidth
-    let used = homeWidth + MENU_GAP + MORE_BUTTON_WIDTH
+    // siteShowHomepage 不为 0 时 children[0] 为「首页」，否则 children[0..n] 均为应用项或入口根节点
+    const hasHome = siteShowHomepage.value !== 0
+    let used = MORE_BUTTON_WIDTH
+    let startIdx = 0
+    if (hasHome && children.length > 0) {
+      const homeWidth = (children[0] as HTMLElement).offsetWidth
+      used += homeWidth + MENU_GAP
+      startIdx = 1
+    }
     let count = 0
-    for (let i = 1; i < children.length; i++) {
+    for (let i = startIdx; i < children.length; i++) {
       const itemWidth = (children[i] as HTMLElement).offsetWidth + MENU_GAP
       if (used + itemWidth <= containerWidth) {
         used += itemWidth
@@ -1004,7 +1010,7 @@ function getAppIconSrc(icon: string | undefined): string {
           <div ref="menuContainerRef" class="header-right-menu">
             <!-- 测量层：与菜单项同款样式，用于根据容器宽度计算可见数量 -->
             <div ref="measureRef" class="header-right-menu-measure" aria-hidden="true">
-              <div class="header-right-menu-item header-right-menu-item-nowrap header-right-menu-item-with-icon">
+              <div v-if="siteShowHomepage" class="header-right-menu-item header-right-menu-item-nowrap header-right-menu-item-with-icon">
                 <img :src="homeNavIcon" class="nav-app-icon" alt="">
                 首页
               </div>
@@ -1030,6 +1036,7 @@ function getAppIconSrc(icon: string | undefined): string {
               </template>
             </div>
             <div
+              v-if="siteShowHomepage"
               class="header-right-menu-item header-right-menu-item-nowrap header-right-menu-item-with-icon"
               :class="{ 'header-right-menu-item-active': selectApplication === 'home' }"
               @click="handleNavHome($event)"
