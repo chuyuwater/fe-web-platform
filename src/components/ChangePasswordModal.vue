@@ -171,8 +171,6 @@ defineExpose({
       layout="vertical"
       :model="formState"
       :rules="rules"
-      :label-col="{ span: 6 }"
-      :wrapper-col="{ span: 16 }"
     >
       <FormItem label="原密码" name="oldPassword">
         <InputPassword
@@ -228,15 +226,6 @@ defineExpose({
 </template>
 
 <style scoped lang="less">
-.ant-form-item {
-  width: 100%;
-}
-
-:deep(.ant-form-item-control-input),
-:deep(.ant-form-item-control-input-content) {
-  width: 100%;
-}
-
 .pwd-requirements {
   background: #f5f7fa;
   border-radius: 6px;
