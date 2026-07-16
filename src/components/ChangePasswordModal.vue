@@ -187,13 +187,6 @@ defineExpose({
           autocomplete="off"
         />
       </FormItem>
-      <FormItem label="确认新密码" name="confirmPassword">
-        <InputPassword
-          v-model:value="formState.confirmPassword"
-          placeholder="请再次输入新密码"
-          autocomplete="off"
-        />
-      </FormItem>
       <!-- 密码要求实时校验 -->
       <div v-if="passwdPolicy" class="pwd-requirements">
         <div class="pwd-req-title">
@@ -222,6 +215,13 @@ defineExpose({
           </div>
         </div>
       </div>
+      <FormItem label="确认新密码" name="confirmPassword">
+        <InputPassword
+          v-model:value="formState.confirmPassword"
+          placeholder="请再次输入新密码"
+          autocomplete="off"
+        />
+      </FormItem>
     </Form>
   </Modal>
 </template>
