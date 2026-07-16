@@ -12,7 +12,7 @@ import OrgSwitcher from '@/components/OrgSwitcher.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
 import { getMicroRoutePrefix, isLegacySsrApp, joinPath } from '@/config/apps'
 import { getResFromNode, listAppMenuTree, listApps, listClientEntry, RES_TYPE_EXTERNAL_PAGE } from '@/servers/client'
-import { logout } from '@/servers/user'
+import { getSiteInfo, logout } from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { isAbsoluteHttpUrl, resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
 import { clearVisualHeaders } from '@/utils/jimuHeaders'
@@ -39,6 +39,32 @@ const { userInfo } = storeToRefs(globalStore)
 
 const userInfoModalRef = ref<InstanceType<typeof UserInfoModal> | null>(null)
 const changePasswordModalRef = ref<InstanceType<typeof ChangePasswordModal> | null>(null)
+
+// 页面配置（平台名称 & Logo）
+const siteName = ref('数字平台')
+const siteLogo = ref('/logo-badge.png')
+const siteShowHomepage = ref(0)
+
+async function fetchSiteInfo() {
+  const tenantId = userInfo.value?.tenantId
+  if (!tenantId) {
+    return
+  }
+  try {
+    const res = await getSiteInfo(tenantId)
+    if (res.status === 0 && res.data) {
+      siteName.value = res.data.platformName || '数字平台'
+      if (res.data.platformLogo) {
+        siteLogo.value = res.data.platformLogo
+      }
+      siteShowHomepage.value = res.data.showHomepage ?? 0
+      document.title = siteName.value
+    }
+  }
+  catch {
+    // 获取失败使用默认值
+  }
+}
 
 const navMode = ref<NavLayoutMode>(readNavMode())
 
@@ -880,6 +906,7 @@ watch(currentAppId, (appId) => {
 
 let resizeObserver: ResizeObserver | null = null
 onMounted(async () => {
+  fetchSiteInfo()
   if (navMode.value === 'entry')
     await fetchEntryTree()
   else
@@ -970,8 +997,8 @@ function getAppIconSrc(icon: string | undefined): string {
     <header class="header">
       <div class="header-content">
         <div class="logo">
-          <img src="/logo-badge.png" alt="logo" class="logo-image">
-          <span class="logo-text">数字平台</span>
+          <img :src="siteLogo" alt="logo" class="logo-image">
+          <span class="logo-text">{{ siteName }}</span>
         </div>
         <div class="header-right">
           <div ref="menuContainerRef" class="header-right-menu">

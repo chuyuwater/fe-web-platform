@@ -15,6 +15,7 @@ import {
   forgotVerifyCode,
   getCaptcha,
   getPasswdPolicyByTenant,
+  getSiteInfo,
   listSmsTenants,
   login,
   loginBySms,
@@ -69,6 +70,11 @@ const smsTenants = ref<{ id: string, nameCn: string, forbidden: number }[]>([])
 const smsTenantLoading = ref(false)
 const smsTenantLoaded = ref(false) // 是否已加载过租户列表
 const smsLoading = ref(false)
+
+// 页面配置（平台名称 & Logo）
+const siteName = ref('数字平台')
+const siteLogo = ref('/logo-badge.png')
+const siteShowHomepage = ref(0)
 const smsCodeSending = ref(false)
 const smsCountdown = ref(0)
 let smsTimer: ReturnType<typeof setInterval> | null = null
@@ -258,6 +264,29 @@ watch(() => smsFormData.value.phone, () => {
   smsTenantLoaded.value = false
   smsCaptchaRequired.value = false
   smsCaptchaVerified.value = false
+  // 重置页面配置为默认值
+  siteName.value = '数字平台'
+  siteLogo.value = '/logo-badge.png'
+})
+
+// 选择租户后获取页面配置（平台名称/Logo）
+watch(smsTenantId, async (tenantId) => {
+  if (!tenantId) {
+    return
+  }
+  try {
+    const res = await getSiteInfo(tenantId)
+    if (res.status === 0 && res.data) {
+      siteName.value = res.data.platformName || '数字平台'
+      if (res.data.platformLogo) {
+        siteLogo.value = res.data.platformLogo
+      }
+      siteShowHomepage.value = res.data.showHomepage ?? 0
+    }
+  }
+  catch {
+    // 获取失败使用默认值
+  }
 })
 
 // 短信验证码登录
@@ -1253,7 +1282,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 
     <!-- 左上角公司Logo -->
     <div class="company-logo">
-      <img src="/logo-badge.png" alt="logo" class="logo-box">
+      <img :src="siteLogo" alt="logo" class="logo-box">
     </div>
 
     <!-- 右侧登录表单 -->
@@ -1266,7 +1295,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
               欢迎登录
             </h3>
             <h2 class="system-title">
-              <img src="/login-banner.png" alt="楚禹数字平台" class="logo-box">
+              {{ siteName }}
             </h2>
           </div>
         </div>
