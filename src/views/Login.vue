@@ -1066,6 +1066,23 @@ onMounted(() => {
       accountType.value = rememberedAccount.accountType
     }
   }
+
+  // OAuth2 授权回跳场景：URL 带 redirect（授权页地址）且 localStorage 已有有效 token 时，
+  // 说明用户在本平台已经登录过，无需再输用户名/密码，直接携带 token 回跳授权页由后端恢复登录态。
+  // 用 sessionStorage 标记拦截“token 失效仍被后端退回 /login”的死循环：一旦自动回跳过一次，
+  // 再次落到本页就清空标记并展示登录表单，让用户手动登录。
+  const redirect = router.currentRoute.value.query.redirect as string | undefined
+  if (redirect) {
+    const autoLoginTriedKey = 'oauth2_auto_login_tried'
+    const existingToken = getToken()
+    if (existingToken && !sessionStorage.getItem(autoLoginTriedKey)) {
+      sessionStorage.setItem(autoLoginTriedKey, '1')
+      goAfterLogin()
+    }
+    else {
+      sessionStorage.removeItem(autoLoginTriedKey)
+    }
+  }
 })
 
 // 处理登录
