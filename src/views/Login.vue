@@ -21,7 +21,7 @@ import {
   sendSmsCode,
 } from '@/servers/user'
 import useGlobalStore from '@/store/global'
-import { getRememberAccount, removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
+import { getRememberAccount, getToken, removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
 
 const router = useRouter()
 const globalStore = useGlobalStore()
@@ -31,8 +31,17 @@ function goAfterLogin() {
   const redirect = router.currentRoute.value.query.redirect as string | undefined
   if (redirect) {
     // redirect 为完整 URL（同域，如 /api/portal/v1/oauth2/authorize?...），
-    // 需整页跳转交由后端继续处理授权流程，vue-router 无法匹配该后端路径
-    window.location.href = redirect
+    // 需整页跳转交由后端继续处理授权流程，vue-router 无法匹配该后端路径。
+    // 浏览器整页跳转无法携带 Authorization 头，故把 token 拼到 URL 上，
+    // 由后端 OAuth2Controller 通过 token 参数 loginByToken 恢复登录态
+    const token = getToken()
+    if (token) {
+      const sep = redirect.includes('?') ? '&' : '?'
+      window.location.href = `${redirect}${sep}token=${encodeURIComponent(token)}`
+    }
+    else {
+      window.location.href = redirect
+    }
     return
   }
   router.push('/')
