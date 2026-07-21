@@ -25,6 +25,18 @@ import { getRememberAccount, removeRememberAccount, setRememberAccount, setUserI
 
 const router = useRouter()
 const globalStore = useGlobalStore()
+// 登录成功后跳转：若 URL 上带有 redirect 参数（OAuth2 授权流程未登录时由后端写入），
+// 则整页回跳到该地址以继续授权；否则回首页
+function goAfterLogin() {
+  const redirect = router.currentRoute.value.query.redirect as string | undefined
+  if (redirect) {
+    // redirect 为完整 URL（同域，如 /api/portal/v1/oauth2/authorize?...），
+    // 需整页跳转交由后端继续处理授权流程，vue-router 无法匹配该后端路径
+    window.location.href = redirect
+    return
+  }
+  router.push('/')
+}
 // 账号类型（账号/手机号/邮箱）
 const accountType = ref<'account' | 'phone' | 'email'>('account')
 
@@ -283,7 +295,7 @@ async function handleSmsLogin() {
       // 登录成功，重置图形验证码状态
       smsCaptchaRequired.value = false
       smsCaptchaVerified.value = false
-      router.push('/')
+      goAfterLogin()
     }
     else if (res.status === 100 && Array.isArray(res.data)) {
       // 多租户场景
@@ -355,7 +367,7 @@ async function showSmsTenantModal(tenants: { nameCn: string, id: string, forbidd
             globalStore.setToken(res.data.token)
           }
           message.success('登录成功')
-          router.push('/')
+          goAfterLogin()
         }
         else {
           message.error(res.msg || '登录失败')
@@ -872,7 +884,7 @@ async function handleFirstLoginSetPassword() {
       message.success('密码设置成功，已自动登录')
       firstLoginModalOpen.value = false
       stopFirstLoginCountdown()
-      router.push('/')
+      goAfterLogin()
     }
     else {
       message.error(res.msg || '密码设置失败')
@@ -1102,8 +1114,8 @@ async function handleLogin() {
       // 显示登录成功提示
       message.success('登录成功')
 
-      // 跳转到首页
-      router.push('/')
+      // 跳转到首页 / 回跳授权页
+      goAfterLogin()
     }
     else if (res.status === 100 && Array.isArray(res.data)) {
       // 多租户场景：弹出租户选择弹窗
@@ -1204,7 +1216,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             removeRememberAccount()
           }
           message.success('登录成功')
-          router.push('/')
+          goAfterLogin()
         }
         else {
           let errorMsg = res.msg || '登录失败，请检查账号密码'
