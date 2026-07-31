@@ -661,6 +661,11 @@ watch(() => forgotFormData.value.tenantId, (tenantId) => {
 // ═══════════════════════════════════════════════════════════
 // 密码策略实时校验
 // ═══════════════════════════════════════════════════════════
+/** 转义正则关键字；额外转义 -，避免其位于字符类 [...] 内时被当作范围运算符 */
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')
+}
+
 const forgotPwdChecks = computed(() => {
   const pwd = forgotFormData.value.password
   const policy = forgotPasswdPolicy.value
@@ -670,7 +675,7 @@ const forgotPwdChecks = computed(() => {
     upper: { label: '包含大写字母（A-Z）', met: /[A-Z]/.test(pwd) },
     lower: { label: '包含小写字母（a-z）', met: /[a-z]/.test(pwd) },
     digit: { label: '包含数字（0-9）', met: /\d/.test(pwd) },
-    special: { label: `包含特殊字符（如!@#$%^&*）`, met: policy?.specialEnabled ? new RegExp(`[${policy.specialChars.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}]`).test(pwd) : true },
+    special: { label: `包含特殊字符（如!@#$%^&*）`, met: policy?.specialEnabled ? new RegExp(`[${escapeRegExp(policy.specialChars)}]`).test(pwd) : true },
   }
 })
 
@@ -987,7 +992,7 @@ const firstLoginPwdChecks = computed(() => {
     upper: { label: '包含大写字母（A-Z）', met: /[A-Z]/.test(pwd) },
     lower: { label: '包含小写字母（a-z）', met: /[a-z]/.test(pwd) },
     digit: { label: '包含数字（0-9）', met: /\d/.test(pwd) },
-    special: { label: `包含特殊字符（如!@#$%^&*）`, met: policy?.specialEnabled ? new RegExp(`[${policy.specialChars.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}]`).test(pwd) : true },
+    special: { label: `包含特殊字符（如!@#$%^&*）`, met: policy?.specialEnabled ? new RegExp(`[${escapeRegExp(policy.specialChars)}]`).test(pwd) : true },
   }
 })
 
