@@ -23,6 +23,11 @@ const formState = reactive<PasswordFormData>({
 const submitting = ref(false)
 const passwdPolicy = ref<PasswdPolicyDTO | null>(null)
 
+/** 转义正则关键字；额外转义 -，避免其位于字符类 [...] 内时被当作范围运算符 */
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')
+}
+
 // ═══════════════════════════════════════════════════════════
 // 获取密码策略
 // ═══════════════════════════════════════════════════════════
@@ -52,10 +57,10 @@ const pwdChecks = computed(() => {
     digit: { label: '包含数字（0-9）', met: /\d/.test(pwd) },
     special: {
       label: policy?.specialEnabled && policy?.specialChars
-        ? `包含特殊字符（${policy.specialChars.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}）`
+        ? `包含特殊字符（${escapeRegExp(policy.specialChars)}）`
         : '包含特殊字符',
       met: policy?.specialEnabled
-        ? new RegExp(`[${policy.specialChars.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}]`).test(pwd)
+        ? new RegExp(`[${escapeRegExp(policy.specialChars)}]`).test(pwd)
         : true,
     },
   }
