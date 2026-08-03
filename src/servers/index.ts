@@ -95,6 +95,7 @@ interface UnauthorizedResponse {
 
 interface HandledAxiosError {
   __messageHandled?: boolean
+  config?: InternalAxiosRequestConfig
   response?: {
     status?: number
     data?: UnauthorizedResponse
@@ -125,6 +126,12 @@ request.interceptors.response.use(
   (error: HandledAxiosError) => {
     // 处理 401 未授权
     if (error.response?.status === 401) {
+      // 主动退出（logout）请求即便返回 401 也属于正常登出，不应当作 token 失效处理，
+      // 由 logout 自身负责清本地态，这里直接放行避免误报"登录已过期"。
+      const reqUrl = (error.config?.url || '')
+      if (reqUrl.includes('/api/portal/v1/auth/logout')) {
+        return Promise.reject(error)
+      }
       handleUnauthorized(error.response?.data)
       error.__messageHandled = true
       return Promise.reject(error)

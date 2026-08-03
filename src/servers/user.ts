@@ -60,11 +60,23 @@ export function login(data: {
   })
 }
 
-export function logout() {
-  return request({
-    url: '/api/portal/v1/auth/logout',
-    method: 'post',
-  })
+/**
+ * 退出登录
+ * 主动退出语义：无论后端返回成功还是 401（token 已失效），本地登录态都会被主动清除，
+ * 因此这里吞掉异常，避免被响应拦截器当作 token 失效处理而误报"登录已过期"。
+ * 建议调用方在调本方法前后自行 removeToken/removeUserInfo/clearVisualHeaders 并跳登录页，
+ * 本方法仅负责尽力通知后端作废 token。
+ */
+export async function logout() {
+  try {
+    await request({
+      url: '/api/portal/v1/auth/logout',
+      method: 'post',
+    })
+  }
+  catch {
+    // 后端 logout 失败（含 401）不影响前端主动登出，忽略即可
+  }
 }
 
 /**
