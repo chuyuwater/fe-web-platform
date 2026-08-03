@@ -57,7 +57,7 @@ const pwdChecks = computed(() => {
     digit: { label: '包含数字（0-9）', met: /\d/.test(pwd) },
     special: {
       label: policy?.specialEnabled && policy?.specialChars
-        ? `包含特殊字符（${escapeRegExp(policy.specialChars)}）`
+        ? `包含特殊字符（${policy.specialChars}）`
         : '包含特殊字符',
       met: policy?.specialEnabled
         ? new RegExp(`[${escapeRegExp(policy.specialChars)}]`).test(pwd)

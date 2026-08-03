@@ -675,7 +675,7 @@ const forgotPwdChecks = computed(() => {
     upper: { label: '包含大写字母（A-Z）', met: /[A-Z]/.test(pwd) },
     lower: { label: '包含小写字母（a-z）', met: /[a-z]/.test(pwd) },
     digit: { label: '包含数字（0-9）', met: /\d/.test(pwd) },
-    special: { label: `包含特殊字符（如!@#$%^&*）`, met: policy?.specialEnabled ? new RegExp(`[${escapeRegExp(policy.specialChars)}]`).test(pwd) : true },
+    special: { label: policy?.specialEnabled && policy?.specialChars ? `包含特殊字符（${policy.specialChars}）` : '包含特殊字符', met: policy?.specialEnabled ? new RegExp(`[${escapeRegExp(policy.specialChars)}]`).test(pwd) : true },
   }
 })
 
@@ -992,7 +992,7 @@ const firstLoginPwdChecks = computed(() => {
     upper: { label: '包含大写字母（A-Z）', met: /[A-Z]/.test(pwd) },
     lower: { label: '包含小写字母（a-z）', met: /[a-z]/.test(pwd) },
     digit: { label: '包含数字（0-9）', met: /\d/.test(pwd) },
-    special: { label: `包含特殊字符（如!@#$%^&*）`, met: policy?.specialEnabled ? new RegExp(`[${escapeRegExp(policy.specialChars)}]`).test(pwd) : true },
+    special: { label: policy?.specialEnabled && policy?.specialChars ? `包含特殊字符（${policy.specialChars}）` : '包含特殊字符', met: policy?.specialEnabled ? new RegExp(`[${escapeRegExp(policy.specialChars)}]`).test(pwd) : true },
   }
 })
 
