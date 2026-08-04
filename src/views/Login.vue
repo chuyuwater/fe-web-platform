@@ -875,6 +875,11 @@ async function handleFirstLoginVerifyAccount() {
   catch {
     return
   }
+  // 没有可用租户时不直接提交，提示账号未注册
+  if (firstLoginTenantLoaded.value && firstLoginTenants.value.length === 0) {
+    message.error('账号未注册')
+    return
+  }
   firstLoginLoading.value = true
   try {
     const res = await firstLoginVerifyAccount({
@@ -2408,7 +2413,6 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      border: 1.5px solid currentColor;
       font-size: 11px;
       flex-shrink: 0;
     }
