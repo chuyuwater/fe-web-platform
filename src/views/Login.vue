@@ -15,6 +15,7 @@ import {
   forgotVerifyCode,
   getCaptcha,
   getPasswdPolicyByTenant,
+  listAccountTenants,
   listSmsTenants,
   login,
   loginBySms,
@@ -74,9 +75,86 @@ const formData = ref({
   remember: false,
 })
 
-// 切换账号类型时清除 username 校验
+// ===== 密码登录租户选择相关状态 =====
+// 用户输入账号/手机号/邮箱后查询其关联的租户，登录时一并提交 tenantId，
+// 便于登录失败时后端把错误日志记录到正确的租户下
+const loginTenantId = ref('')
+const loginTenants = ref<{ id: string, nameCn: string, forbidden: number }[]>([])
+const loginTenantLoading = ref(false)
+const loginTenantLoaded = ref(false) // 是否已加载过租户列表
+
+// 重置密码登录的租户选择
+function resetLoginTenants() {
+  loginTenants.value = []
+  loginTenantId.value = ''
+  loginTenantLoaded.value = false
+}
+
+// 校验当前输入的账号是否达到可查询租户的条件
+function isUsernameQueryable(username: string) {
+  if (!username)
+    return false
+  if (accountType.value === 'phone')
+    return /^1\d{10}$/.test(username)
+  if (accountType.value === 'email')
+    return /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(username)
+  return true
+}
+
+// 账号输入框失焦时查询可选租户
+async function handleUsernameBlur() {
+  const username = formData.value.username?.trim()
+  if (!isUsernameQueryable(username)) {
+    resetLoginTenants()
+    return
+  }
+  const params
+    = accountType.value === 'phone'
+      ? { phone: username }
+      : accountType.value === 'email'
+        ? { email: username }
+        : { account: username }
+
+  loginTenantLoading.value = true
+  loginTenantLoaded.value = false
+  try {
+    const res = await listAccountTenants(params)
+    if (res.status === 0 && res.data) {
+      loginTenants.value = res.data
+      loginTenantLoaded.value = true
+      if (res.data.length === 1) {
+        // 仅一个租户时自动选中，已禁用的也选中（后端登录时会提示）
+        loginTenantId.value = res.data[0]!.id
+      }
+      else if (res.data.length === 0) {
+        loginTenantId.value = ''
+      }
+      else {
+        // 多租户时保持之前的选择或清空
+        const exists = res.data.find(t => t.id === loginTenantId.value)
+        if (!exists)
+          loginTenantId.value = ''
+      }
+    }
+  }
+  catch {
+    loginTenants.value = []
+    loginTenantId.value = ''
+  }
+  finally {
+    loginTenantLoading.value = false
+  }
+}
+
+// 切换账号类型时清除 username 校验，并重置租户选择
 watch(accountType, () => {
   formRef.value?.clearValidate('username')
+  resetLoginTenants()
+})
+
+// 账号变更时重置租户选择
+watch(() => formData.value.username, () => {
+  resetLoginTenants()
 })
 
 // ===== 短信验证码登录相关状态 =====
@@ -1117,6 +1195,10 @@ async function handleLogin() {
     else {
       loginParams.account = formData.value.username
     }
+    // 携带已选租户，便于后端在登录失败时把错误日志记录到正确的租户下
+    if (loginTenantId.value) {
+      loginParams.tenantId = loginTenantId.value
+    }
     const res = await login(loginParams)
 
     // 检查返回的状态码，判断是否成功
@@ -1343,12 +1425,31 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
                       邮箱
                     </SelectOption>
                   </Select>
-                  <Input v-model:value="formData.username" class="login-input account-input" :placeholder="accountTypePlaceholder" size="large">
+                  <Input v-model:value="formData.username" class="login-input account-input" :placeholder="accountTypePlaceholder" size="large" @blur="handleUsernameBlur">
                     <template #prefix>
                       <UserOutlined />
                     </template>
                   </Input>
                 </InputGroup>
+              </FormItem>
+
+              <!-- 租户选择（输入账号/手机号/邮箱后自动查询） -->
+              <FormItem v-if="loginTenantLoaded && loginTenants.length > 1" class="form-item-no-margin">
+                <div class="select-prefix-wrapper">
+                  <ApartmentOutlined class="select-prefix-icon" />
+                  <Select
+                    v-model:value="loginTenantId"
+                    class="login-input select-with-prefix"
+                    placeholder="请选择租户"
+                    size="large"
+                    :loading="loginTenantLoading"
+                    :options="loginTenants.map(t => ({
+                      label: t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn,
+                      value: t.id,
+                      disabled: t.forbidden === 1,
+                    }))"
+                  />
+                </div>
               </FormItem>
 
               <!-- 密码输入框 -->

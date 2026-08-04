@@ -117,6 +117,24 @@ export function listSmsTenants(phone: string): Promise<CommonResponse<SmsTenantD
 }
 
 /**
+ * 查询账号 / 手机号 / 邮箱关联的租户列表（密码登录前选择租户）
+ *
+ * 三个参数只需传其一。登录时携带选中的 tenantId，
+ * 便于登录失败时后端把错误日志记录到正确的租户下。
+ */
+export function listAccountTenants(params: {
+  account?: string
+  phone?: string
+  email?: string
+}): Promise<CommonResponse<SmsTenantDTO[]>> {
+  return request({
+    url: '/api/portal/v1/auth/account-tenants',
+    method: 'get',
+    params,
+  })
+}
+
+/**
  * 短信验证码登录
  * @param phone 手机号
  * @param smsCode 短信验证码
