@@ -66,6 +66,16 @@ function renderMenuIcon(iconValue: string | undefined) {
   return h(Component)
 }
 
+/** 无 icon 时用带 data-first 的 label；折叠靠 CSS 只露首字，避免造假 icon 出现「租 租户列表」 */
+function renderMenuLabel(nameCn: string, useFirstCharFallback: boolean) {
+  if (!useFirstCharFallback)
+    return nameCn
+  const ch = nameCn.trim().charAt(0)
+  if (!ch)
+    return nameCn
+  return h('span', { 'class': 'menu-item-label-fallback', 'data-first': ch }, nameCn)
+}
+
 function isHiddenMenu(hidden: number | undefined): boolean {
   return hidden === 1
 }
@@ -77,6 +87,8 @@ function buildMenuItemsAndPathMap(
   pathMap: Map<string, string>,
   externalUrlMap: Map<string, string>,
   microRouteLinkQueryMap: Map<string, string>,
+  /** 仅顶层无图标做首字；子级进悬浮层不加 */
+  allowFirstCharFallback: boolean,
 ): MenuProps['items'] {
   if (!nodes?.length)
     return []
@@ -89,6 +101,7 @@ function buildMenuItemsAndPathMap(
     const nameCn = res?.nameCn ?? ''
     /** 图标来自接口 /api/portal/v1/client/res 的 res.icon 字段 */
     const icon = renderMenuIcon(res?.icon)
+    const label = renderMenuLabel(nameCn, allowFirstCharFallback && !icon)
     /** 用菜单的 customId 作为 subPath，无则用 routeLink */
     const subPath = res?.customId ?? res?.routeLink ?? ''
     const key = res?.id ?? subPath ?? String(Math.random())
@@ -97,13 +110,20 @@ function buildMenuItemsAndPathMap(
     const hasChildren = Array.isArray(children) && children.length > 0
 
     if (hasChildren) {
-      const childItems = buildMenuItemsAndPathMap(children, prefix, pathMap, externalUrlMap, microRouteLinkQueryMap)
+      const childItems = buildMenuItemsAndPathMap(
+        children,
+        prefix,
+        pathMap,
+        externalUrlMap,
+        microRouteLinkQueryMap,
+        false,
+      )
       if (!childItems?.length)
         return []
       return {
         key,
         icon,
-        label: nameCn,
+        label,
         children: childItems,
       }
     }
@@ -116,7 +136,7 @@ function buildMenuItemsAndPathMap(
       return {
         key,
         icon,
-        label: nameCn,
+        label,
       }
     }
 
@@ -130,7 +150,7 @@ function buildMenuItemsAndPathMap(
     return {
       key,
       icon,
-      label: nameCn,
+      label,
     }
   })
 }
@@ -147,6 +167,7 @@ const menuState = computed(() => {
     pathMap,
     externalUrlMap,
     microRouteLinkQueryMap,
+    true,
   ) ?? []
   return { menuItems: items, pathMap, externalUrlMap, microRouteLinkQueryMap }
 })
@@ -334,6 +355,32 @@ const handleMenuClick: MenuProps['onClick'] = async ({ key }) => {
 
   &.menu-collapsed {
     width: 50px;
+
+    /* 折叠宽与侧栏 50px 对齐，悬浮窗/ tooltip 才会贴着侧栏（ant 默认按 80px 算位置） */
+    :deep(.ant-menu-inline-collapsed) {
+      width: 100% !important;
+    }
+
+    /* 仅菜单风格无 icon：折叠只显示首字加粗 */
+    :deep(.menu-item-label-fallback) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      overflow: hidden;
+      font-size: 0;
+      line-height: 1;
+      vertical-align: middle;
+
+      &::before {
+        content: attr(data-first);
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1;
+        color: inherit;
+      }
+    }
   }
 
   &::-webkit-scrollbar {
