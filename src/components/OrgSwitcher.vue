@@ -39,6 +39,18 @@ function buildTreeData(nodes: ApiTreeNode<UserOrgDTO>[]): OrgTreeDataNode[] {
         isLeaf: !children?.length,
       }
     })
+    // 同一层级按 orgId 去重：相同链路（如主职/兼职重复返回）只保留一份，
+    // 主职(mainJob=1)优先于兼职，避免重复的叶子节点。
+    .reduce<OrgTreeDataNode[]>((acc, cur) => {
+      const idx = acc.findIndex(n => n.orgId === cur.orgId)
+      if (idx === -1) {
+        acc.push(cur)
+      }
+      else if (cur.mainJob === 1 && acc[idx].mainJob !== 1) {
+        acc[idx] = cur
+      }
+      return acc
+    }, [])
 }
 
 const treeData = computed(() => buildTreeData(orgTree.value))
