@@ -102,7 +102,7 @@ function isUsernameQueryable(username: string) {
 }
 
 // 账号输入框失焦时查询可选租户
-async function handleUsernameBlur() {
+async function fetchLoginTenantsByUsername() {
   const username = formData.value.username?.trim()
   if (!isUsernameQueryable(username)) {
     resetLoginTenants()
@@ -146,10 +146,31 @@ async function handleUsernameBlur() {
   }
 }
 
+// 失焦时触发（保留显式交互入口）
+function handleUsernameBlur() {
+  void fetchLoginTenantsByUsername()
+}
+
+// 浏览器自动填充/回填记住账号时不会触发 input/blur 事件，
+// 通过监听 username 变化（含程序赋值）来兜底查询租户，避免漏查
+let usernameQueryTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => formData.value.username,
+  () => {
+    if (usernameQueryTimer)
+      clearTimeout(usernameQueryTimer)
+    usernameQueryTimer = setTimeout(() => {
+      void fetchLoginTenantsByUsername()
+    }, 300)
+  },
+)
+
 // 切换账号类型时清除 username 校验，并重置租户选择
 watch(accountType, () => {
   formRef.value?.clearValidate('username')
   resetLoginTenants()
+  // 同一账号切换类型后需按新类型重新查询租户
+  void fetchLoginTenantsByUsername()
 })
 
 // 账号变更时重置租户选择
@@ -1153,6 +1174,8 @@ onMounted(() => {
     if (rememberedAccount.accountType) {
       accountType.value = rememberedAccount.accountType
     }
+    // 回填的账号不会触发 input/blur，主动查询其关联租户
+    void fetchLoginTenantsByUsername()
   }
 
   // OAuth2 授权回跳场景：URL 带 redirect（授权页地址）且 localStorage 已有有效 token 时，
