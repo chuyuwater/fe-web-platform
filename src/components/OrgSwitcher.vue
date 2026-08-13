@@ -46,7 +46,7 @@ function buildTreeData(nodes: ApiTreeNode<UserOrgDTO>[]): OrgTreeDataNode[] {
       if (idx === -1) {
         acc.push(cur)
       }
-      else if (cur.mainJob === 1 && acc[idx].mainJob !== 1) {
+      else if (cur.mainJob === 1 && acc[idx]!.mainJob !== 1) {
         acc[idx] = cur
       }
       return acc
