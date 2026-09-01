@@ -12,7 +12,7 @@ import OrgSwitcher from '@/components/OrgSwitcher.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
 import { getMicroRoutePrefix, isLegacySsrApp, joinPath } from '@/config/apps'
 import { getResFromNode, listAppMenuTree, listApps, listClientEntry, RES_TYPE_EXTERNAL_PAGE } from '@/servers/client'
-import { getSiteInfo, logout } from '@/servers/user'
+import { getSelfStaff, getSiteInfo, logout } from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { isAbsoluteHttpUrl, resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
 import { clearVisualHeaders } from '@/utils/jimuHeaders'
@@ -36,6 +36,25 @@ const router = useRouter()
 const route = useRoute()
 const globalStore = useGlobalStore()
 const { userInfo } = storeToRefs(globalStore)
+
+// 用户头像（从 staff 接口获取）
+const userAvatar = ref('')
+async function loadUserAvatar() {
+  try {
+    const res = await getSelfStaff()
+    if (res.status === 0 && res.data?.avatar) {
+      userAvatar.value = res.data.avatar
+    }
+    else {
+      userAvatar.value = ''
+    }
+  }
+  catch {
+    userAvatar.value = ''
+  }
+}
+// 供 UserInfoModal 保存头像后刷新
+provide('refreshUserAvatar', loadUserAvatar)
 
 const userInfoModalRef = ref<InstanceType<typeof UserInfoModal> | null>(null)
 const changePasswordModalRef = ref<InstanceType<typeof ChangePasswordModal> | null>(null)
@@ -913,6 +932,7 @@ watch(currentAppId, (appId) => {
 let resizeObserver: ResizeObserver | null = null
 onMounted(async () => {
   fetchSiteInfo()
+  loadUserAvatar()
   if (navMode.value === 'entry')
     await fetchEntryTree()
   else
@@ -1168,7 +1188,7 @@ function getAppIconSrc(icon: string | undefined): string {
             <Dropdown :trigger="['hover']">
               <div class="header-right-user">
                 <img
-                  :src="userInfo?.avatar || defaultAvatar"
+                  :src="userAvatar || defaultAvatar"
                   alt="用户头像"
                   class="header-right-user-avatar"
                   draggable="false"

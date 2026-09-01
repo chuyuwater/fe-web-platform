@@ -27,7 +27,6 @@ export function getCaptcha(): Promise<GetCaptchaResponse> {
 
 export interface LoginInfo {
   adminFlag: number
-  avatar: string
   lastLoginTime: string
   orgId: string | null
   realName: string
@@ -155,7 +154,6 @@ export function loginBySms(phone: string, smsCode: string, tenantId?: string): P
 export interface SelfProfile {
   id: string
   realName: string
-  avatar?: string
   account?: string
   phone?: string
   email?: string
@@ -181,7 +179,6 @@ export interface UpdateProfileParams {
   realName: string
   phone: string
   email?: string
-  avatar?: string
 }
 
 export function updateProfile(data: UpdateProfileParams): Promise<CommonResponse> {
@@ -189,6 +186,32 @@ export function updateProfile(data: UpdateProfileParams): Promise<CommonResponse
     url: '/api/portal/v1/self/profile',
     method: 'put',
     data,
+  })
+}
+
+/** 当前用户关联的人员信息（含头像） */
+export interface SelfStaffInfo {
+  id: string
+  realName: string
+  avatar?: string
+  phone?: string
+  email?: string
+}
+
+/** 查询当前用户关联的人员信息 */
+export function getSelfStaff(): Promise<CommonResponse<SelfStaffInfo>> {
+  return request({
+    url: '/api/portal/v1/self/staff',
+    method: 'get',
+  })
+}
+
+/** 修改当前用户头像（通过关联的人员记录） */
+export function updateSelfAvatar(avatar: string): Promise<CommonResponse> {
+  return request({
+    url: '/api/portal/v1/self/staff/avatar',
+    method: 'put',
+    data: { avatar },
   })
 }
 

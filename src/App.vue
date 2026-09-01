@@ -26,10 +26,9 @@ onMounted(() => {
   if (route.path !== '/login' && token) {
     getUserInfo().then((res) => {
       if (res.status === 0 && res.data) {
-        const { realName, avatar } = res.data
+        const { realName } = res.data
         const userInfo = {
           realName,
-          avatar,
         }
         globalStore.updateUserInfo(userInfo)
         updateUserInfo(userInfo)

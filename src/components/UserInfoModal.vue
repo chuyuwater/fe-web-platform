@@ -5,9 +5,9 @@ import type { UploadResponse, UploadResult } from '@/servers/upload'
 import type { SelfProfile } from '@/servers/user'
 import { UserOutlined } from '@ant-design/icons-vue'
 import { Button, Form, FormItem, Input, message, Modal, Spin, Upload } from 'ant-design-vue'
-import { reactive, ref, watch } from 'vue'
+import { inject, reactive, ref, watch } from 'vue'
 import { uploadFile } from '@/servers/upload'
-import { getUserInfo, updateProfile } from '@/servers/user'
+import { getSelfStaff, getUserInfo, updateProfile, updateSelfAvatar } from '@/servers/user'
 import useGlobalStore from '@/store/global'
 import { updateUserInfo as updateLocalUserInfo } from '@/utils/storage'
 
@@ -17,7 +17,12 @@ const editing = ref(false)
 const submitting = ref(false)
 const globalStore = useGlobalStore()
 
+const refreshUserAvatar = inject<() => Promise<void>>('refreshUserAvatar')
+
 const profile = reactive<Partial<SelfProfile>>({})
+
+// 头像从关联的 staff 记录查询
+const staffAvatar = ref('')
 
 const formRef = ref<FormInstance>()
 const formState = reactive({
@@ -50,9 +55,15 @@ function isUploadResponse(res: UploadResult | UploadResponse): res is UploadResp
 async function loadProfile() {
   loading.value = true
   try {
-    const res = await getUserInfo()
+    const [res, staffRes] = await Promise.all([
+      getUserInfo(),
+      getSelfStaff(),
+    ])
     if (res.status === 0 && res.data) {
       Object.assign(profile, res.data)
+    }
+    if (staffRes.status === 0 && staffRes.data) {
+      staffAvatar.value = staffRes.data.avatar || ''
     }
   }
   finally {
@@ -70,7 +81,7 @@ function enterEdit() {
   formState.realName = profile.realName || ''
   formState.phone = profile.phone || ''
   formState.email = profile.email || ''
-  formState.avatar = profile.avatar || ''
+  formState.avatar = staffAvatar.value
   editing.value = true
 }
 
@@ -89,26 +100,37 @@ async function handleSave() {
 
   submitting.value = true
   try {
+    // 更新基本资料（不含头像）
     const res = await updateProfile({
       realName: formState.realName,
       phone: formState.phone,
       email: formState.email || undefined,
-      avatar: formState.avatar || undefined,
     })
-    if (res.status === 0) {
-      message.success('资料修改成功')
-      editing.value = false
-      await loadProfile()
-      const latestUserInfo = {
-        realName: profile.realName || formState.realName,
-        avatar: profile.avatar || formState.avatar,
-      }
-      globalStore.updateUserInfo(latestUserInfo)
-      updateLocalUserInfo(latestUserInfo)
-    }
-    else {
+    if (res.status !== 0) {
       message.error(res.msg || '修改失败')
+      return
     }
+
+    // 头像有变化时，通过 staff 接口单独更新
+    if (formState.avatar !== staffAvatar.value) {
+      const avatarRes = await updateSelfAvatar(formState.avatar || '')
+      if (avatarRes.status !== 0) {
+        message.error(avatarRes.msg || '头像更新失败')
+        return
+      }
+      staffAvatar.value = formState.avatar
+    }
+
+    message.success('资料修改成功')
+    editing.value = false
+    await loadProfile()
+    const latestUserInfo = {
+      realName: profile.realName || formState.realName,
+    }
+    globalStore.updateUserInfo(latestUserInfo)
+    updateLocalUserInfo(latestUserInfo)
+    // 通知 MainLayout 刷新头像
+    await refreshUserAvatar?.()
   }
   finally {
     submitting.value = false
@@ -187,7 +209,7 @@ defineExpose({
 
         <div class="user-info-avatar">
           <img
-            :src="profile.avatar || ''"
+            :src="staffAvatar || ''"
             alt="用户头像"
             class="avatar-image"
           >

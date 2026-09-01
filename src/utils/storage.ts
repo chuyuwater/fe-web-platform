@@ -13,7 +13,6 @@ export const CHUYU_PLATFORM_REMEMBER_ACCOUNT = 'chuyu-platform-remember-account'
  */
 export interface UserInfo {
   adminFlag: number
-  avatar: string
   lastLoginTime: string
   orgId: string | null
   orgName?: string

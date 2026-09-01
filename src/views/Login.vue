@@ -1665,8 +1665,12 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             </Select>
           </FormItem>
           <div class="modal-actions">
-            <Button @click="handleForgotCancel">取消</Button>
-            <Button type="primary" :loading="forgotLoading" @click="handleForgotVerifyAccount">下一步</Button>
+            <Button @click="handleForgotCancel">
+              取消
+            </Button>
+            <Button type="primary" :loading="forgotLoading" @click="handleForgotVerifyAccount">
+              下一步
+            </Button>
           </div>
         </template>
 
@@ -1684,8 +1688,12 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             </div>
           </FormItem>
           <div class="modal-actions">
-            <Button @click="forgotStep = 0">上一步</Button>
-            <Button type="primary" :loading="forgotLoading" @click="handleForgotVerifyCode">下一步</Button>
+            <Button @click="forgotStep = 0">
+              上一步
+            </Button>
+            <Button type="primary" :loading="forgotLoading" @click="handleForgotVerifyCode">
+              下一步
+            </Button>
           </div>
         </template>
 
@@ -1696,7 +1704,9 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           </FormItem>
           <!-- 密码要求实时校验 -->
           <div v-if="forgotPasswdPolicy" class="pwd-requirements">
-            <div class="pwd-req-title">密码需满足以下要求：</div>
+            <div class="pwd-req-title">
+              密码需满足以下要求：
+            </div>
             <div class="pwd-req-list">
               <div class="pwd-req-item" :class="{ met: forgotPwdChecks.length.met }">
                 <span class="pwd-req-icon">{{ forgotPwdChecks.length.met ? '✓' : '○' }}</span>
@@ -1724,8 +1734,12 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             <InputPassword v-model:value="forgotFormData.confirmPassword" placeholder="请再次输入新密码" />
           </FormItem>
           <div class="modal-actions">
-            <Button @click="forgotStep = 1">上一步</Button>
-            <Button type="primary" :loading="forgotLoading" :disabled="!forgotPwdAllMet" @click="handleForgotResetPassword">完成</Button>
+            <Button @click="forgotStep = 1">
+              上一步
+            </Button>
+            <Button type="primary" :loading="forgotLoading" :disabled="!forgotPwdAllMet" @click="handleForgotResetPassword">
+              完成
+            </Button>
           </div>
         </template>
       </Form>
@@ -1764,8 +1778,12 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             </Select>
           </FormItem>
           <div class="modal-actions">
-            <Button @click="handleFirstLoginCancel">取消</Button>
-            <Button type="primary" :loading="firstLoginLoading" @click="handleFirstLoginVerifyAccount">下一步</Button>
+            <Button @click="handleFirstLoginCancel">
+              取消
+            </Button>
+            <Button type="primary" :loading="firstLoginLoading" @click="handleFirstLoginVerifyAccount">
+              下一步
+            </Button>
           </div>
         </template>
 
@@ -1783,8 +1801,12 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             </div>
           </FormItem>
           <div class="modal-actions">
-            <Button @click="firstLoginStep = 0">上一步</Button>
-            <Button type="primary" @click="handleFirstLoginNext">下一步</Button>
+            <Button @click="firstLoginStep = 0">
+              上一步
+            </Button>
+            <Button type="primary" @click="handleFirstLoginNext">
+              下一步
+            </Button>
           </div>
         </template>
 
@@ -1795,7 +1817,9 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           </FormItem>
           <!-- 密码要求实时校验 -->
           <div v-if="firstLoginPasswdPolicy" class="pwd-requirements">
-            <div class="pwd-req-title">密码需满足以下要求：</div>
+            <div class="pwd-req-title">
+              密码需满足以下要求：
+            </div>
             <div class="pwd-req-list">
               <div class="pwd-req-item" :class="{ met: firstLoginPwdChecks.length.met }">
                 <span class="pwd-req-icon">{{ firstLoginPwdChecks.length.met ? '✓' : '○' }}</span>
@@ -1823,8 +1847,12 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             <InputPassword v-model:value="firstLoginFormData.confirmPassword" placeholder="请再次输入密码" />
           </FormItem>
           <div class="modal-actions">
-            <Button @click="firstLoginStep = 1">上一步</Button>
-            <Button type="primary" :loading="firstLoginLoading" :disabled="firstLoginPasswdPolicy !== null && !firstLoginPwdAllMet" @click="handleFirstLoginSetPassword">完成</Button>
+            <Button @click="firstLoginStep = 1">
+              上一步
+            </Button>
+            <Button type="primary" :loading="firstLoginLoading" :disabled="firstLoginPasswdPolicy !== null && !firstLoginPwdAllMet" @click="handleFirstLoginSetPassword">
+              完成
+            </Button>
           </div>
         </template>
       </Form>
