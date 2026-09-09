@@ -3,7 +3,7 @@ import type { UserItem } from '@chuyu/component'
 import { UserModal } from '@chuyu/component'
 import { Form, FormItem, Input, message, Modal, Select, Tag } from 'ant-design-vue'
 import { computed, ref, watch } from 'vue'
-import { addActorFlowTask, completeFlowTask, delegateFlowTask, forceCompleteFlowTask, rejectFlowTask, transferFlowTask } from '@/servers/flowTask'
+import { addActorFlowTask, completeFlowTask, delegateFlowTask, forceCompleteFlowTask, getFlowTaskById, rejectFlowTask, transferFlowTask } from '@/servers/flowTask'
 import useGlobalStore from '@/store/global'
 
 export interface ApprovalHistoryNodeOption {
@@ -32,6 +32,26 @@ type ResubmitMode = 'sequential' | 'back_to_reject'
 /** 前加签 before / 后加签 after */
 type AddSignMode = 'before' | 'after'
 
+/** 弹窗操作 → 设计器 actionPerms 字段 */
+const OP_TO_ACTION_PERM: Record<ApprovalOp, string> = {
+  agree: 'agree',
+  transfer: 'transfer',
+  reject: 'returnBack',
+  countersign: 'addSign',
+  delegate: 'delegate',
+  refuse: 'reject',
+}
+
+/** 与设计器默认一致：同意意见非必填，其余必填 */
+const DEFAULT_OPINION_REQUIRED: Record<ApprovalOp, boolean> = {
+  agree: false,
+  transfer: true,
+  reject: true,
+  countersign: true,
+  delegate: true,
+  refuse: true,
+}
+
 const globalStore = useGlobalStore()
 const submitting = ref(false)
 const operation = ref<ApprovalOp>('agree')
@@ -43,6 +63,8 @@ const rejectTarget = ref<RejectTarget>('initiator')
 const resubmitMode = ref<ResubmitMode>('sequential')
 const historyNodeKey = ref<string | undefined>()
 const addSignMode = ref<AddSignMode | undefined>()
+/** 任务 variable 中的节点操作权限 */
+const actionPerms = ref<Record<string, any> | null>(null)
 
 const opOptions: { key: ApprovalOp, label: string }[] = [
   { key: 'agree', label: '同意' },
@@ -84,6 +106,16 @@ const showCountersignConfig = computed(() => operation.value === 'countersign')
 /** 委派：委派对象（单选用户） */
 const showDelegateTarget = computed(() => operation.value === 'delegate')
 
+/** 当前操作是否要求填写审批意见（读节点 actionPerms.opinionRequired） */
+const commentRequired = computed(() => {
+  const op = operation.value
+  const permKey = OP_TO_ACTION_PERM[op]
+  const perm = actionPerms.value?.[permKey]
+  if (perm && typeof perm === 'object' && 'opinionRequired' in perm)
+    return Boolean(perm.opinionRequired)
+  return DEFAULT_OPINION_REQUIRED[op]
+})
+
 const displayNodeName = computed(() => String(props.nodeName || '').trim() || '当前节点')
 
 /** 转办/委派单选；加签可多选 */
@@ -112,15 +144,62 @@ function resetCountersignConfig() {
   addSignMode.value = undefined
 }
 
-watch(() => props.open, (open) => {
-  if (!open)
+function parseActionPermsFromVariable(variable?: string | Record<string, unknown> | null) {
+  if (!variable) {
+    return null
+  }
+  let obj: Record<string, unknown> | null = null
+  if (typeof variable === 'object') {
+    obj = variable as Record<string, unknown>
+  }
+  else {
+    try {
+      const parsed = JSON.parse(variable)
+      obj = parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : null
+    }
+    catch {
+      return null
+    }
+  }
+  if (!obj) {
+    return null
+  }
+  const perms = obj.actionPerms
+  return perms && typeof perms === 'object' ? perms as Record<string, any> : null
+}
+
+async function loadNodeActionPerms() {
+  actionPerms.value = null
+  const taskId = String(props.taskId || '').trim()
+  if (!taskId) {
     return
+  }
+  try {
+    const task = await getFlowTaskById(taskId)
+    actionPerms.value = parseActionPermsFromVariable(task?.variable)
+  }
+  catch {
+    actionPerms.value = null
+  }
+}
+
+watch(() => props.open, (open) => {
+  if (!open) {
+    return
+  }
   operation.value = 'agree'
   comment.value = ''
   selectedUsers.value = []
   userModalValue.value = []
   resetRejectConfig()
   resetCountersignConfig()
+  void loadNodeActionPerms()
+})
+
+watch(() => props.taskId, () => {
+  if (props.open) {
+    void loadNodeActionPerms()
+  }
 })
 
 watch(operation, () => {
@@ -249,7 +328,7 @@ async function handleOk() {
     message.warning('缺少任务 ID')
     return
   }
-  if (!comment.value.trim()) {
+  if (commentRequired.value && !comment.value.trim()) {
     message.warning('请填写审批意见')
     return
   }
@@ -542,7 +621,7 @@ async function handleOk() {
           </div>
         </FormItem>
 
-        <FormItem required>
+        <FormItem :required="commentRequired">
           <template #label>
             审批意见
           </template>

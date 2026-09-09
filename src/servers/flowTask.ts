@@ -58,6 +58,28 @@ export function resolveTaskIdFromTodo(item: TodoItem): string | undefined {
   return fromSrc.taskId
 }
 
+function unwrapEntity<T extends Record<string, any>>(res: any): T | null {
+  if (!res || typeof res !== 'object')
+    return null
+  if (res.data && typeof res.data === 'object' && !Array.isArray(res.data))
+    return res.data as T
+  return res as T
+}
+
+/** GET /api/flowlong/task/{taskId} */
+export async function getFlowTaskById(taskId: number | string) {
+  try {
+    const res = await request({
+      url: `/api/flowlong/task/${taskId}`,
+      method: 'get',
+    })
+    return unwrapEntity<Record<string, any>>(res)
+  }
+  catch {
+    return null
+  }
+}
+
 /** POST /api/flowlong/task/{taskId}/complete */
 export function completeFlowTask(
   taskId: number | string,
