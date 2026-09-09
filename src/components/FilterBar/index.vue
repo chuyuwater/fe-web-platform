@@ -147,8 +147,8 @@ export default defineComponent({
       border-color: var(--primary-color);
 
       &:hover {
-        background-color: #4096ff;
-        border-color: #4096ff;
+        background-color: #3d68a8;
+        border-color: #3d68a8;
       }
     }
 

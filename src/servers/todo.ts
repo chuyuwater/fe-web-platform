@@ -24,10 +24,10 @@ export interface TodoItem {
   urgeFlag?: number
 }
 
-/** 待办来源应用（下拉选项） */
+/** 待办来源应用（下拉选项，与任务中心 / 后端 SourceAppDTO 一致） */
 export interface TodoSourceApp {
-  appId: string
-  appName: string
+  srcApp: string
+  srcAppName: string
 }
 
 /** 待办分页结果 */
@@ -188,15 +188,19 @@ export async function resolveTodoRelateLink(relateLink: string | undefined, todo
 
 /**
  * 已推送待办的应用列表（待办来源下拉，调用 /api/portal/v1/todo/source-apps）
+ * 字段与任务中心一致：srcApp / srcAppName
  */
 export function getTodoSourceApps(): Promise<{ list?: TodoSourceApp[] } & Record<string, unknown>> {
   return request({
     url: '/api/portal/v1/todo/source-apps',
     method: 'get',
   }).then((res: any) => {
-    const data = res?.data ?? res
-    if (Array.isArray(data))
-      return { list: data }
-    return { list: data?.list ?? [] }
+    const raw = res?.data ?? res
+    const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.list) ? raw.list : [])
+    const normalized: TodoSourceApp[] = list.map((item: any) => ({
+      srcApp: String(item?.srcApp ?? item?.appId ?? ''),
+      srcAppName: String(item?.srcAppName ?? item?.appName ?? item?.srcApp ?? item?.appId ?? ''),
+    })).filter((item: TodoSourceApp) => item.srcApp)
+    return { list: normalized }
   })
 }

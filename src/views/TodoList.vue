@@ -271,7 +271,7 @@ onMounted(() => {
             mode="multiple"
             placeholder="请选择"
             allow-clear
-            :options="sourceAppOptions.map(a => ({ label: a.appName, value: a.appId }))"
+            :options="sourceAppOptions.map(a => ({ label: a.srcAppName || a.srcApp, value: a.srcApp }))"
             class="filter-input"
             :max-tag-count="2"
           />
