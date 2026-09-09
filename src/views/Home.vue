@@ -36,6 +36,7 @@ import { resolveTaskIdFromTodo } from '@/servers/flowTask'
 import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageList, getUnreadInboxCount, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink } from '@/servers/todo'
+import { appendRelateLinkQuery } from '@/utils/relateLink'
 
 /** 待办中心 / 消息中心 顶层 Tab */
 const activeMainTab = ref<'todo' | 'message'>('todo')
@@ -241,7 +242,14 @@ async function openTodoDetail(item: TodoItem) {
   if (item.relateLink) {
     const url = await resolveTodoRelateLink(item.relateLink, item.id)
     if (url) {
-      window.open(url, '_blank')
+      const taskId = resolveTaskIdFromTodo(item)
+      window.open(
+        appendRelateLinkQuery(url, {
+          from: 'home',
+          taskId: taskId || undefined,
+        }),
+        '_blank',
+      )
       return
     }
   }
