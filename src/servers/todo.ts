@@ -8,6 +8,9 @@ export interface TodoItem {
   id?: string
   srcApp?: string
   srcAppName?: string
+  srcId?: string
+  originJson?: string
+  bizKey?: string | number
   todoTitle?: string
   todoContent?: string
   /** 发起人 */

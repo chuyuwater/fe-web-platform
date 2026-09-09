@@ -1,0 +1,725 @@
+<script setup lang="ts">
+import type { UserItem } from '@chuyu/component'
+import { UserModal } from '@chuyu/component'
+import { Form, FormItem, Input, message, Modal, Select, Tag } from 'ant-design-vue'
+import { computed, ref, watch } from 'vue'
+import { addActorFlowTask, completeFlowTask, delegateFlowTask, forceCompleteFlowTask, rejectFlowTask, transferFlowTask } from '@/servers/flowTask'
+import useGlobalStore from '@/store/global'
+
+export interface ApprovalHistoryNodeOption {
+  label: string
+  value: string
+}
+
+const props = defineProps<{
+  open: boolean
+  taskId?: string
+  durationText?: string
+  /** 当前/下一节点名称（指定审批人左侧只读展示） */
+  nodeName?: string
+  /** 驳回到任意历史节点时的可选列表 */
+  historyNodes?: ApprovalHistoryNodeOption[]
+}>()
+
+const emit = defineEmits<{
+  'update:open': [value: boolean]
+  'success': []
+}>()
+
+type ApprovalOp = 'agree' | 'transfer' | 'reject' | 'countersign' | 'delegate' | 'refuse'
+type RejectTarget = 'previous' | 'initiator' | 'history'
+type ResubmitMode = 'sequential' | 'back_to_reject'
+/** 前加签 before / 后加签 after */
+type AddSignMode = 'before' | 'after'
+
+const globalStore = useGlobalStore()
+const submitting = ref(false)
+const operation = ref<ApprovalOp>('agree')
+const comment = ref('')
+const selectedUsers = ref<{ id: string, name: string }[]>([])
+const userModalOpen = ref(false)
+const userModalValue = ref<UserItem[]>([])
+const rejectTarget = ref<RejectTarget>('initiator')
+const resubmitMode = ref<ResubmitMode>('sequential')
+const historyNodeKey = ref<string | undefined>()
+const addSignMode = ref<AddSignMode | undefined>()
+
+const opOptions: { key: ApprovalOp, label: string }[] = [
+  { key: 'agree', label: '同意' },
+  { key: 'transfer', label: '转办' },
+  { key: 'reject', label: '驳回' },
+  { key: 'countersign', label: '加签' },
+  { key: 'delegate', label: '委派' },
+  { key: 'refuse', label: '拒绝' },
+]
+
+const rejectTargetOptions = [
+  { label: '驳回到上一步', value: 'previous' as const },
+  { label: '驳回到发起人', value: 'initiator' as const },
+  { label: '驳回到任意历史节点', value: 'history' as const },
+]
+
+const resubmitModeOptions = [
+  { label: '按顺序审批', value: 'sequential' as const },
+  { label: '回到驳回节点', value: 'back_to_reject' as const },
+]
+
+const addSignModeOptions = [
+  { label: '前加签', value: 'before' as const },
+  { label: '后加签', value: 'after' as const },
+]
+
+/** 同意：暂不展示指定审批人（后续再做） */
+const showAgreeAssignee = computed(() => false)
+
+/** 转办：转办对象（单选用户） */
+const showTransferTarget = computed(() => operation.value === 'transfer')
+
+/** 驳回：驳回位置 + 流转方式 */
+const showRejectConfig = computed(() => operation.value === 'reject')
+
+/** 加签：加签方式 + 加签对象 */
+const showCountersignConfig = computed(() => operation.value === 'countersign')
+
+/** 委派：委派对象（单选用户） */
+const showDelegateTarget = computed(() => operation.value === 'delegate')
+
+const displayNodeName = computed(() => String(props.nodeName || '').trim() || '当前节点')
+
+/** 转办/委派单选；加签可多选 */
+const userSelectMultiple = computed(() => operation.value === 'countersign')
+
+const historyNodeOptions = computed(() =>
+  (props.historyNodes || []).map(item => ({
+    label: item.label,
+    value: item.value,
+  })),
+)
+
+const userModalTreeParams = computed(() => {
+  return globalStore.userInfo?.orgId
+    ? { parentId: globalStore.userInfo.orgId }
+    : {}
+})
+
+function resetRejectConfig() {
+  rejectTarget.value = 'initiator'
+  resubmitMode.value = 'sequential'
+  historyNodeKey.value = undefined
+}
+
+function resetCountersignConfig() {
+  addSignMode.value = undefined
+}
+
+watch(() => props.open, (open) => {
+  if (!open)
+    return
+  operation.value = 'agree'
+  comment.value = ''
+  selectedUsers.value = []
+  userModalValue.value = []
+  resetRejectConfig()
+  resetCountersignConfig()
+})
+
+watch(operation, () => {
+  selectedUsers.value = []
+  userModalValue.value = []
+  resetRejectConfig()
+  resetCountersignConfig()
+})
+
+watch(rejectTarget, (val) => {
+  if (val !== 'history')
+    historyNodeKey.value = undefined
+})
+
+function isBizFailStatus(status: unknown) {
+  if (status === undefined || status === null || status === '')
+    return false
+  const n = Number(status)
+  if (Number.isFinite(n) && n !== 0 && n !== 200)
+    return true
+  if (typeof status === 'string' && status !== '0' && status !== '200' && status.toLowerCase() !== 'ok')
+    return true
+  return false
+}
+
+/**
+ * 网关/壳层可能把引擎错误包成 { status:0, data:{ status:400, msg } }，
+ * 需同时识别外层与 data 内层业务失败。
+ */
+function isApiError(res: any) {
+  if (res == null || res === false)
+    return true
+  if (typeof res !== 'object')
+    return false
+  if (res.success === false || res.data === false)
+    return true
+  if (isBizFailStatus(res.status ?? res.code))
+    return true
+  const inner = res.data
+  if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+    if (inner.success === false)
+      return true
+    if (isBizFailStatus(inner.status ?? inner.code))
+      return true
+  }
+  return false
+}
+
+function resolveApiErrorMsg(res: any, fallback = '提交失败') {
+  const inner = res?.data
+  if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+    const innerMsg = inner.msg || inner.message || inner.error
+    if (innerMsg)
+      return String(innerMsg)
+  }
+  return res?.msg || res?.message || res?.error || fallback
+}
+
+function resetForm() {
+  operation.value = 'agree'
+  comment.value = ''
+  selectedUsers.value = []
+  userModalValue.value = []
+  resetRejectConfig()
+  resetCountersignConfig()
+}
+
+function handleCancel() {
+  emit('update:open', false)
+  resetForm()
+}
+
+function openUserSelect() {
+  userModalValue.value = selectedUsers.value.map(item => ({
+    id: item.id,
+    realName: item.name,
+  }) as UserItem)
+  userModalOpen.value = true
+}
+
+function handleUserModalOk(value: UserItem[] | UserItem | null) {
+  const list = !value ? [] : Array.isArray(value) ? value : [value]
+  let next = list
+    .map(item => ({
+      id: String(item.id || ''),
+      name: String(item.realName || item.account || ''),
+    }))
+    .filter(item => item.id)
+  // 转办 / 委派只保留一人
+  if ((operation.value === 'transfer' || operation.value === 'delegate') && next.length > 1)
+    next = [next[next.length - 1]!]
+  selectedUsers.value = next
+  userModalOpen.value = false
+}
+
+function removeUser(id: string) {
+  selectedUsers.value = selectedUsers.value.filter(item => item.id !== id)
+}
+
+/** 审批意见 + 指定审批人 / 驳回参数写入任务参数 Map */
+function buildArgs(): Record<string, any> {
+  const args: Record<string, any> = {
+    opinion: comment.value.trim(),
+  }
+  if (selectedUsers.value.length && operation.value !== 'transfer' && operation.value !== 'delegate') {
+    args.nodeAssigneeList = selectedUsers.value.map(u => ({
+      id: u.id,
+      name: u.name,
+    }))
+  }
+  if (operation.value === 'reject') {
+    args.rejectTarget = rejectTarget.value
+    args.resubmitMode = resubmitMode.value
+    if (rejectTarget.value === 'history' && historyNodeKey.value)
+      args.targetNodeKey = historyNodeKey.value
+  }
+  return args
+}
+
+async function handleOk() {
+  if (!operation.value) {
+    message.warning('请选择操作')
+    return
+  }
+  if (!props.taskId) {
+    message.warning('缺少任务 ID')
+    return
+  }
+  if (!comment.value.trim()) {
+    message.warning('请填写审批意见')
+    return
+  }
+  if (operation.value === 'transfer' && !selectedUsers.value.length) {
+    message.warning('请选择转办对象')
+    return
+  }
+  if (operation.value === 'delegate' && !selectedUsers.value.length) {
+    message.warning('请选择委派对象')
+    return
+  }
+  if (operation.value === 'countersign') {
+    if (!addSignMode.value) {
+      message.warning('请选择加签方式')
+      return
+    }
+    if (!selectedUsers.value.length) {
+      message.warning('请选择加签对象')
+      return
+    }
+  }
+  if (operation.value === 'reject') {
+    if (!rejectTarget.value) {
+      message.warning('请选择驳回位置')
+      return
+    }
+    if (!resubmitMode.value) {
+      message.warning('请选择流转方式')
+      return
+    }
+    if (rejectTarget.value === 'history' && !historyNodeKey.value) {
+      message.warning('请选择历史节点')
+      return
+    }
+  }
+
+  submitting.value = true
+  try {
+    const args = buildArgs()
+    let res: any
+
+    if (operation.value === 'agree') {
+      res = await completeFlowTask(props.taskId, args)
+    }
+    else if (operation.value === 'transfer') {
+      const first = selectedUsers.value[0]
+      if (!first) {
+        message.warning('请选择转办对象')
+        return
+      }
+      res = await transferFlowTask(props.taskId, first.id, first.name, args)
+    }
+    else if (operation.value === 'delegate') {
+      const first = selectedUsers.value[0]
+      if (!first) {
+        message.warning('请选择委派对象')
+        return
+      }
+      res = await delegateFlowTask(props.taskId, first.id, first.name, args)
+    }
+    else if (operation.value === 'reject') {
+      res = await rejectFlowTask(props.taskId, args)
+    }
+    else if (operation.value === 'refuse') {
+      res = await forceCompleteFlowTask(props.taskId)
+    }
+    else if (operation.value === 'countersign') {
+      res = await addActorFlowTask(
+        props.taskId,
+        selectedUsers.value.map(u => ({
+          actorId: u.id,
+          actorName: u.name,
+          actorType: 0,
+        })),
+        {
+          addSignMode: addSignMode.value,
+          opinion: comment.value.trim(),
+        },
+      )
+    }
+    else {
+      message.warning('暂不支持该操作')
+      return
+    }
+
+    if (isApiError(res)) {
+      message.error(resolveApiErrorMsg(res))
+      return
+    }
+    message.success('提交成功')
+    emit('success')
+    handleCancel()
+  }
+  catch (e: any) {
+    message.error(resolveApiErrorMsg(e, e?.message || '提交失败'))
+  }
+  finally {
+    submitting.value = false
+  }
+}
+</script>
+
+<template>
+  <Modal
+    :open="open"
+    title="流程审批"
+    :confirm-loading="submitting"
+    ok-text="确定"
+    cancel-text="取消"
+    width="640px"
+    destroy-on-close
+    wrap-class-name="approval-action-modal-wrap"
+    @ok="handleOk"
+    @cancel="handleCancel"
+  >
+    <div class="approval-body">
+      <div v-if="durationText" class="approval-banner">
+        {{ durationText }}
+      </div>
+
+      <Form
+        layout="horizontal"
+        :label-col="{ flex: '110px' }"
+        :wrapper-col="{ flex: '1' }"
+        class="approval-form"
+        :colon="true"
+      >
+        <FormItem required>
+          <template #label>
+            操作
+          </template>
+          <div class="op-grid">
+            <button
+              v-for="item in opOptions"
+              :key="item.key"
+              type="button"
+              class="op-btn"
+              :class="{ 'is-selected': operation === item.key }"
+              @click="operation = item.key"
+            >
+              {{ item.label }}
+            </button>
+          </div>
+        </FormItem>
+
+        <FormItem v-if="showAgreeAssignee">
+          <template #label>
+            指定审批人
+          </template>
+          <div class="assignee-row">
+            <Input
+              class="assignee-node"
+              :value="displayNodeName"
+              readonly
+              :title="displayNodeName"
+            />
+            <div class="assignee-picker" @click="openUserSelect">
+              <div v-if="selectedUsers.length" class="assignee-picker__tags">
+                <Tag
+                  v-for="user in selectedUsers"
+                  :key="user.id"
+                  closable
+                  @click.stop
+                  @close="removeUser(user.id)"
+                >
+                  {{ user.name }}
+                </Tag>
+              </div>
+              <span v-else class="assignee-picker__placeholder">请选择</span>
+            </div>
+          </div>
+        </FormItem>
+
+        <FormItem v-if="showTransferTarget" required>
+          <template #label>
+            转办对象
+          </template>
+          <div class="transfer-field">
+            <div class="assignee-picker assignee-picker--full" @click="openUserSelect">
+              <div v-if="selectedUsers.length" class="assignee-picker__tags">
+                <Tag
+                  v-for="user in selectedUsers"
+                  :key="user.id"
+                  closable
+                  @click.stop
+                  @close="removeUser(user.id)"
+                >
+                  {{ user.name }}
+                </Tag>
+              </div>
+              <span v-else class="assignee-picker__placeholder">请选择</span>
+            </div>
+            <div class="transfer-hint">
+              流程重新流经时，不会转办
+            </div>
+          </div>
+        </FormItem>
+
+        <FormItem v-if="showRejectConfig" required>
+          <template #label>
+            驳回位置
+          </template>
+          <Select
+            v-model:value="rejectTarget"
+            :options="rejectTargetOptions"
+            placeholder="请选择"
+            style="width: 100%"
+          />
+        </FormItem>
+        <FormItem v-if="showRejectConfig && rejectTarget === 'history'" required>
+          <template #label>
+            历史节点
+          </template>
+          <Select
+            v-model:value="historyNodeKey"
+            :options="historyNodeOptions"
+            placeholder="请选择历史节点"
+            allow-clear
+            show-search
+            option-filter-prop="label"
+            style="width: 100%"
+          />
+        </FormItem>
+        <FormItem v-if="showRejectConfig" required>
+          <template #label>
+            流转方式
+          </template>
+          <Select
+            v-model:value="resubmitMode"
+            :options="resubmitModeOptions"
+            placeholder="请选择"
+            style="width: 100%"
+          />
+        </FormItem>
+
+        <FormItem v-if="showCountersignConfig" required>
+          <template #label>
+            加签方式
+          </template>
+          <div class="countersign-field">
+            <Select
+              v-model:value="addSignMode"
+              :options="addSignModeOptions"
+              placeholder="请选择"
+              allow-clear
+              style="width: 100%"
+            />
+            <div class="countersign-hint">
+              前加签后，流程先经过被加签人，再由当前审批人处理；后加签后，流程会执行同意并加签
+            </div>
+          </div>
+        </FormItem>
+        <FormItem v-if="showCountersignConfig" required>
+          <template #label>
+            加签对象
+          </template>
+          <div class="assignee-picker assignee-picker--full" @click="openUserSelect">
+            <div v-if="selectedUsers.length" class="assignee-picker__tags">
+              <Tag
+                v-for="user in selectedUsers"
+                :key="user.id"
+                closable
+                @click.stop
+                @close="removeUser(user.id)"
+              >
+                {{ user.name }}
+              </Tag>
+            </div>
+            <span v-else class="assignee-picker__placeholder">请选择</span>
+          </div>
+        </FormItem>
+
+        <FormItem v-if="showDelegateTarget" required>
+          <template #label>
+            委派对象
+          </template>
+          <div class="assignee-picker assignee-picker--full" @click="openUserSelect">
+            <div v-if="selectedUsers.length" class="assignee-picker__tags">
+              <Tag
+                v-for="user in selectedUsers"
+                :key="user.id"
+                closable
+                @click.stop
+                @close="removeUser(user.id)"
+              >
+                {{ user.name }}
+              </Tag>
+            </div>
+            <span v-else class="assignee-picker__placeholder">请选择</span>
+          </div>
+        </FormItem>
+
+        <FormItem required>
+          <template #label>
+            审批意见
+          </template>
+          <div class="comment-field">
+            <Input.TextArea
+              v-model:value="comment"
+              :rows="4"
+              :maxlength="200"
+              show-count
+              placeholder="请输入"
+            />
+          </div>
+        </FormItem>
+      </Form>
+    </div>
+  </Modal>
+
+  <UserModal
+    v-if="userModalOpen"
+    v-model:open="userModalOpen"
+    v-model:value="userModalValue"
+    :multiple="userSelectMultiple"
+    :tree-params="userModalTreeParams"
+    @ok="handleUserModalOk"
+  />
+</template>
+
+<style scoped lang="less">
+.approval-body {
+  padding-bottom: 8px;
+}
+
+.approval-banner {
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--primary-color, #1f4c9c);
+  background: rgb(31 76 156 / 6%);
+  border-left: 3px solid var(--primary-color, #1f4c9c);
+  border-radius: 0 4px 4px 0;
+}
+
+.approval-form {
+  :deep(.ant-form-item) {
+    margin-bottom: 16px;
+  }
+
+  :deep(.ant-form-item-label) {
+    width: 110px;
+    text-align: right;
+
+    > label {
+      height: auto;
+      white-space: normal;
+    }
+  }
+}
+
+.op-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.op-btn {
+  height: 32px;
+  font-size: 14px;
+  color: rgb(0 0 0 / 88%);
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  transition: all 0.2s;
+
+  &:hover {
+    color: var(--primary-color, #1f4c9c);
+    border-color: var(--primary-color, #1f4c9c);
+  }
+
+  &.is-selected {
+    color: #fff;
+    background: var(--primary-color, #1f4c9c);
+    border-color: var(--primary-color, #1f4c9c);
+  }
+}
+
+.assignee-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.assignee-node {
+  flex: 0 0 42%;
+  max-width: 200px;
+  color: rgb(0 0 0 / 65%);
+  cursor: default;
+  background: #f5f5f5;
+}
+
+.assignee-picker {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  padding: 2px 11px;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  transition: border-color 0.2s;
+
+  &:hover {
+    border-color: var(--primary-color, #1f4c9c);
+  }
+
+  &--full {
+    flex: none;
+    width: 100%;
+  }
+}
+
+.assignee-picker__placeholder {
+  color: rgb(0 0 0 / 25%);
+}
+
+.assignee-picker__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.transfer-field {
+  width: 100%;
+}
+
+.transfer-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgb(0 0 0 / 45%);
+}
+
+.countersign-field {
+  width: 100%;
+}
+
+.countersign-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgb(0 0 0 / 45%);
+}
+
+.comment-field {
+  width: 100%;
+
+  :deep(.ant-input-textarea-show-count::after) {
+    position: relative;
+    bottom: 0;
+    margin-top: 4px;
+  }
+}
+</style>
+
+<style lang="less">
+.approval-action-modal-wrap {
+  .ant-modal-body {
+    padding-bottom: 8px;
+  }
+
+  .ant-modal-footer {
+    padding-top: 16px;
+  }
+}
+</style>

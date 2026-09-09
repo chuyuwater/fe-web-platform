@@ -28,9 +28,11 @@ import yanQiIcon from '@/assets/svg/延期.svg'
 import wangNianProjectIcon from '@/assets/svg/往年总数.svg'
 import junGongYanShouIcon from '@/assets/svg/竣工验收.svg'
 import yuQiProjectIcon from '@/assets/svg/逾期项目.svg'
+import ApprovalActionModal from '@/components/ApprovalActionModal/index.vue'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import request from '@/servers'
 import { CLIENT_TYPE_PC, getResFromNode, listAppMenuTree, listGrantedApps, listQuickLinks, overwriteQuickLinks } from '@/servers/client'
+import { resolveTaskIdFromTodo } from '@/servers/flowTask'
 import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageList, getUnreadInboxCount, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink } from '@/servers/todo'
@@ -60,6 +62,10 @@ const todoCountByTab = ref<Record<TodoListType, number>>({
   sendToMe: 0,
 })
 const todoLoading = ref(false)
+const approveOpen = ref(false)
+const approveTaskId = ref('')
+const approveDurationText = ref('')
+const approveNodeName = ref('')
 const messageList = ref<MsgItem[]>([])
 /** 消息中心 Tab 角标：未读普通消息数（非列表总条数） */
 const messageUnreadCount = ref(0)
@@ -240,6 +246,37 @@ async function openTodoDetail(item: TodoItem) {
     }
   }
   window.open(`/todo-list/detail/${item.id}`, '_blank')
+}
+
+/** 操作列「审批」：与任务中心「处理」相同，弹出流程审批弹窗 */
+async function openTodoApprove(item: TodoItem) {
+  // 非流程待办仍走原来的详情 / 外链
+  if (item.todoType != null && item.todoType !== 0) {
+    await openTodoDetail(item)
+    return
+  }
+  const taskId = resolveTaskIdFromTodo(item)
+  if (!taskId) {
+    // 无 taskId 时兜底：有外链则打开，否则提示
+    if (item.relateLink) {
+      await openTodoDetail(item)
+      return
+    }
+    message.warning('无法处理：待办未关联流程任务（缺少 srcId / 任务信息）')
+    return
+  }
+  approveTaskId.value = String(taskId)
+  approveNodeName.value = ''
+  const arrive = item.createTime || item.sendTime || ''
+  approveDurationText.value = arrive
+    ? `任务到达时间：${String(arrive).replace('T', ' ').substring(0, 19)}`
+    : ''
+  approveOpen.value = true
+}
+
+function onTodoApproveSuccess() {
+  fetchTodoList()
+  refreshTodoCounts()
 }
 
 async function openMessageDetail(item: MsgItem) {
@@ -1335,7 +1372,12 @@ function pieStyle(data: { percent: number, color: string }[]) {
                       {{ record.initiatorName ?? record.initiatorId ?? '-' }}
                     </template>
                     <template v-else-if="column.key === 'action'">
-                      <a class="action-link" @click="openTodoDetail(record)">审批</a>
+                      <a
+                        v-if="activeTodoTab === 'myTodo'"
+                        class="action-link"
+                        @click="openTodoApprove(record)"
+                      >审批</a>
+                      <span v-else class="action-empty">-</span>
                     </template>
                   </template>
                 </Table>
@@ -1906,6 +1948,14 @@ function pieStyle(data: { percent: number, color: string }[]) {
         </div>
       </Spin>
     </Modal>
+
+    <ApprovalActionModal
+      v-model:open="approveOpen"
+      :task-id="approveTaskId"
+      :duration-text="approveDurationText"
+      :node-name="approveNodeName"
+      @success="onTodoApproveSuccess"
+    />
   </div>
 </template>
 
@@ -2123,11 +2173,19 @@ function pieStyle(data: { percent: number, color: string }[]) {
 
 .todo-title-link,
 .action-link {
+  font-size: 13px;
   color: var(--primary-color);
   cursor: pointer;
-  &:hover { text-decoration: underline; }
+
+  &:hover {
+    color: #4096ff;
+    text-decoration: underline;
+  }
 }
-.action-link { font-size: 13px; }
+
+.action-empty {
+  color: rgb(0 0 0 / 25%);
+}
 .urge-icon {
   display: inline-block;
   margin-right: 4px;
