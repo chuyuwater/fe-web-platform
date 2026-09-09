@@ -275,7 +275,7 @@ async function openTodoApprove(item: TodoItem) {
   }
   approveTaskId.value = String(taskId)
   approveNodeName.value = ''
-  const arrive = item.createTime || item.sendTime || ''
+  const arrive = item.sendTime || item.createTime || ''
   approveDurationText.value = arrive
     ? `任务到达时间：${String(arrive).replace('T', ' ').substring(0, 19)}`
     : ''
@@ -1359,8 +1359,8 @@ function pieStyle(data: { percent: number, color: string }[]) {
                     { title: '待办标题', dataIndex: 'todoTitle', key: 'todoTitle', ellipsis: true },
                     { title: '待办来源', dataIndex: 'srcAppName', key: 'srcAppName', width: 100, ellipsis: true },
                     { title: '发起人', dataIndex: 'initiatorName', key: 'initiatorName', width: 90, ellipsis: true },
-                    { title: '发起时间', dataIndex: 'sendTime', key: 'sendTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
-                    { title: '接收时间', dataIndex: 'createTime', key: 'createTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
+                    { title: '发起时间', dataIndex: 'createTime', key: 'createTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
+                    { title: '接收时间', dataIndex: 'sendTime', key: 'sendTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
                     { title: '操作', key: 'action', width: 72 },
                   ]"
                   :data-source="todoList"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { UserItem } from '@chuyu/component'
 import { UserModal } from '@chuyu/component'
-import { Form, FormItem, Input, message, Modal, Select, Tag } from 'ant-design-vue'
+import { Form, FormItem, Input, message, Modal, Select, Tag, Tooltip } from 'ant-design-vue'
 import { computed, ref, watch } from 'vue'
 import { addActorFlowTask, completeFlowTask, delegateFlowTask, forceCompleteFlowTask, getFlowTaskById, rejectFlowTask, transferFlowTask } from '@/servers/flowTask'
 import useGlobalStore from '@/store/global'
@@ -49,6 +49,16 @@ const DEFAULT_OPINION_REQUIRED: Record<ApprovalOp, boolean> = {
   reject: true,
   countersign: true,
   delegate: true,
+  refuse: true,
+}
+
+/** 与设计器默认一致：同意/拒绝锁定开启，委派默认关 */
+const DEFAULT_OP_ENABLED: Record<ApprovalOp, boolean> = {
+  agree: true,
+  transfer: true,
+  reject: true,
+  countersign: true,
+  delegate: false,
   refuse: true,
 }
 
@@ -116,6 +126,32 @@ const commentRequired = computed(() => {
   return DEFAULT_OPINION_REQUIRED[op]
 })
 
+function isOpEnabled(op: ApprovalOp) {
+  const permKey = OP_TO_ACTION_PERM[op]
+  const perm = actionPerms.value?.[permKey]
+  if (perm && typeof perm === 'object' && 'enabled' in perm)
+    return Boolean(perm.enabled)
+  return DEFAULT_OP_ENABLED[op]
+}
+
+function ensureOperationEnabled() {
+  if (isOpEnabled(operation.value)) {
+    return
+  }
+  const first = opOptions.find(item => isOpEnabled(item.key))
+  if (first) {
+    operation.value = first.key
+  }
+}
+
+function selectOperation(op: ApprovalOp) {
+  if (!isOpEnabled(op)) {
+    message.warning('没有权限')
+    return
+  }
+  operation.value = op
+}
+
 const displayNodeName = computed(() => String(props.nodeName || '').trim() || '当前节点')
 
 /** 转办/委派单选；加签可多选 */
@@ -172,6 +208,7 @@ async function loadNodeActionPerms() {
   actionPerms.value = null
   const taskId = String(props.taskId || '').trim()
   if (!taskId) {
+    ensureOperationEnabled()
     return
   }
   try {
@@ -181,6 +218,7 @@ async function loadNodeActionPerms() {
   catch {
     actionPerms.value = null
   }
+  ensureOperationEnabled()
 }
 
 watch(() => props.open, (open) => {
@@ -324,6 +362,10 @@ async function handleOk() {
     message.warning('请选择操作')
     return
   }
+  if (!isOpEnabled(operation.value)) {
+    message.warning('没有权限')
+    return
+  }
   if (!props.taskId) {
     message.warning('缺少任务 ID')
     return
@@ -461,16 +503,26 @@ async function handleOk() {
             操作
           </template>
           <div class="op-grid">
-            <button
+            <Tooltip
               v-for="item in opOptions"
               :key="item.key"
-              type="button"
-              class="op-btn"
-              :class="{ 'is-selected': operation === item.key }"
-              @click="operation = item.key"
+              :title="isOpEnabled(item.key) ? undefined : '没有权限'"
             >
-              {{ item.label }}
-            </button>
+              <span class="op-btn-wrap">
+                <button
+                  type="button"
+                  class="op-btn"
+                  :class="{
+                    'is-selected': operation === item.key,
+                    'is-disabled': !isOpEnabled(item.key),
+                  }"
+                  :disabled="!isOpEnabled(item.key)"
+                  @click="selectOperation(item.key)"
+                >
+                  {{ item.label }}
+                </button>
+              </span>
+            </Tooltip>
           </div>
         </FormItem>
 
@@ -687,7 +739,13 @@ async function handleOk() {
   width: 100%;
 }
 
+.op-btn-wrap {
+  display: block;
+  width: 100%;
+}
+
 .op-btn {
+  width: 100%;
   height: 32px;
   font-size: 14px;
   color: rgb(0 0 0 / 88%);
@@ -697,7 +755,7 @@ async function handleOk() {
   border-radius: 4px;
   transition: all 0.2s;
 
-  &:hover {
+  &:hover:not(:disabled) {
     color: var(--primary-color, #1f4c9c);
     border-color: var(--primary-color, #1f4c9c);
   }
@@ -706,6 +764,14 @@ async function handleOk() {
     color: #fff;
     background: var(--primary-color, #1f4c9c);
     border-color: var(--primary-color, #1f4c9c);
+  }
+
+  &.is-disabled,
+  &:disabled {
+    color: rgb(0 0 0 / 25%);
+    cursor: not-allowed;
+    background: #f5f5f5;
+    border-color: #d9d9d9;
   }
 }
 

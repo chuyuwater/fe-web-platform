@@ -142,8 +142,8 @@ const columns: TableColumnsType = [
   },
   {
     title: '接收时间',
-    dataIndex: 'createTime',
-    key: 'createTime',
+    dataIndex: 'sendTime',
+    key: 'sendTime',
     width: 160,
     align: 'center',
   },
@@ -169,8 +169,8 @@ const columns: TableColumnsType = [
   },
   {
     title: '发起时间',
-    dataIndex: 'sendTime',
-    key: 'sendTime',
+    dataIndex: 'createTime',
+    key: 'createTime',
     width: 160,
     align: 'center',
   },
@@ -301,7 +301,7 @@ onMounted(() => {
             <span v-else>-</span>
           </template>
           <template v-else-if="column.key === 'createTime'">
-            {{ formatDateTime(record.createTime || record.sendTime) }}
+            {{ formatDateTime(record.createTime) }}
           </template>
           <template v-else-if="column.key === 'initiatorName'">
             {{ record.initiatorName ?? record.initiatorId ?? '-' }}
