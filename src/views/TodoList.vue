@@ -13,7 +13,9 @@ import {
 } from 'ant-design-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import ApprovalActionModal from '@/components/ApprovalActionModal/index.vue'
 import FilterBar, { FilterItem } from '@/components/FilterBar/index.vue'
+import { resolveTaskIdFromTodo } from '@/servers/flowTask'
 import { getTodoList, getTodoQueryByTab, getTodoSourceApps, resolveTodoRelateLink } from '@/servers/todo'
 
 const router = useRouter()
@@ -39,6 +41,11 @@ const pagination = ref({
   pageSize: 10,
   total: 0,
 })
+
+const approveOpen = ref(false)
+const approveTaskId = ref('')
+const approveDurationText = ref('')
+const approveNodeName = ref('')
 
 async function fetchSourceApps() {
   try {
@@ -120,82 +127,122 @@ async function goToDetail(record: TodoItem) {
   window.open(`/todo-list/detail/${record.id}`, '_blank')
 }
 
+/** 与首页待办中心「审批」一致：弹出流程审批弹窗 */
+async function openTodoApprove(item: TodoItem) {
+  if (item.todoType != null && item.todoType !== 0) {
+    await goToDetail(item)
+    return
+  }
+  const taskId = resolveTaskIdFromTodo(item)
+  if (!taskId) {
+    if (item.relateLink) {
+      await goToDetail(item)
+      return
+    }
+    message.warning('无法处理：待办未关联流程任务（缺少 srcId / 任务信息）')
+    return
+  }
+  approveTaskId.value = String(taskId)
+  approveNodeName.value = ''
+  const arrive = item.sendTime || item.createTime || ''
+  approveDurationText.value = arrive
+    ? `任务到达时间：${String(arrive).replace('T', ' ').substring(0, 19)}`
+    : ''
+  approveOpen.value = true
+}
+
+function onTodoApproveSuccess() {
+  fetchTodoList()
+}
+
 function goBack() {
   router.push('/')
 }
 
-const columns: TableColumnsType = [
-  {
-    title: '序号',
-    key: 'index',
-    width: 64,
-    align: 'center',
-    customRender: ({ index }: any) =>
-      (pagination.value.current - 1) * pagination.value.pageSize + (index ?? 0) + 1,
-  },
-  {
-    title: '待办标题',
-    dataIndex: 'todoTitle',
-    key: 'todoTitle',
-    width: 200,
-    ellipsis: true,
-  },
-  {
-    title: '接收时间',
-    dataIndex: 'sendTime',
-    key: 'sendTime',
-    width: 160,
-    align: 'center',
-  },
-  {
-    title: '待办内容',
-    dataIndex: 'todoContent',
-    key: 'todoContent',
-    width: 160,
-    ellipsis: true,
-  },
-  {
-    title: '待办来源',
-    key: 'srcAppName',
-    width: 140,
-    ellipsis: true,
-  },
-  {
-    title: '发起人',
-    dataIndex: 'initiatorName',
-    key: 'initiatorName',
-    width: 100,
-    ellipsis: true,
-  },
-  {
-    title: '发起时间',
-    dataIndex: 'createTime',
-    key: 'createTime',
-    width: 160,
-    align: 'center',
-  },
-  {
-    title: '查看状态',
-    dataIndex: 'viewState',
-    key: 'viewState',
-    width: 90,
-    align: 'center',
-  },
-  {
-    title: '处理状态',
-    dataIndex: 'processState',
-    key: 'processState',
-    width: 90,
-    align: 'center',
-  },
-  {
-    title: '待办类型',
-    dataIndex: 'todoType',
-    key: 'todoType',
-    width: 100,
-    align: 'center',
-  },
-]
+const columns = computed<TableColumnsType>(() => {
+  const cols: TableColumnsType = [
+    {
+      title: '序号',
+      key: 'index',
+      width: 64,
+      align: 'center',
+      customRender: ({ index }: any) =>
+        (pagination.value.current - 1) * pagination.value.pageSize + (index ?? 0) + 1,
+    },
+    {
+      title: '待办标题',
+      dataIndex: 'todoTitle',
+      key: 'todoTitle',
+      width: 200,
+      ellipsis: true,
+    },
+    {
+      title: '接收时间',
+      dataIndex: 'sendTime',
+      key: 'sendTime',
+      width: 160,
+      align: 'center',
+    },
+    {
+      title: '待办内容',
+      dataIndex: 'todoContent',
+      key: 'todoContent',
+      width: 160,
+      ellipsis: true,
+    },
+    {
+      title: '待办来源',
+      key: 'srcAppName',
+      width: 140,
+      ellipsis: true,
+    },
+    {
+      title: '发起人',
+      dataIndex: 'initiatorName',
+      key: 'initiatorName',
+      width: 100,
+      ellipsis: true,
+    },
+    {
+      title: '发起时间',
+      dataIndex: 'createTime',
+      key: 'createTime',
+      width: 160,
+      align: 'center',
+    },
+    {
+      title: '查看状态',
+      dataIndex: 'viewState',
+      key: 'viewState',
+      width: 90,
+      align: 'center',
+    },
+    {
+      title: '处理状态',
+      dataIndex: 'processState',
+      key: 'processState',
+      width: 90,
+      align: 'center',
+    },
+    {
+      title: '待办类型',
+      dataIndex: 'todoType',
+      key: 'todoType',
+      width: 100,
+      align: 'center',
+    },
+  ]
+  if (activeTodoTab.value === 'myTodo') {
+    cols.push({
+      title: '操作',
+      key: 'action',
+      width: 88,
+      align: 'center',
+      fixed: 'right',
+    })
+  }
+  return cols
+})
 
 const tablePagination = computed(() => ({
   current: pagination.value.current,
@@ -339,9 +386,20 @@ onMounted(() => {
           <template v-else-if="column.key === 'todoType'">
             {{ todoTypeLabel(record.todoType) }}
           </template>
+          <template v-else-if="column.key === 'action'">
+            <a class="action-link" @click="openTodoApprove(record)">审批</a>
+          </template>
         </template>
       </Table>
     </div>
+
+    <ApprovalActionModal
+      v-model:open="approveOpen"
+      :task-id="approveTaskId"
+      :duration-text="approveDurationText"
+      :node-name="approveNodeName"
+      @success="onTodoApproveSuccess"
+    />
   </div>
 </template>
 
@@ -412,12 +470,14 @@ onMounted(() => {
     height: 100%;
   }
 
-  .todo-title-link {
+  .todo-title-link,
+  .action-link {
     color: var(--primary-color);
     cursor: pointer;
 
     &:hover {
       color: #4096ff;
+      text-decoration: underline;
     }
   }
 

@@ -78,7 +78,8 @@ export function getTodoQueryByTab(tab: TodoListType): {
       return {
         scope: TODO_QUERY_SCOPE.TARGET_ME,
         processState: TODO_PROCESS_STATE.TODO,
-        orderBy: '-urgeFlag,createTime', // 催办优先，接收时间正序（最新排最后）
+        // 与基础平台任务中心一致：催办优先，再按创建/接收时间倒序（最新在前）
+        orderBy: '-urge_flag,-create_time',
       }
     case 'my_done':
     case 'initiate_by_me':
