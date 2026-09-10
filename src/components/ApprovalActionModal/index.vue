@@ -755,7 +755,7 @@ async function handleOk() {
   border-radius: 4px;
   transition: all 0.2s;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled):not(.is-selected) {
     color: var(--primary-color, #1f4c9c);
     border-color: var(--primary-color, #1f4c9c);
   }
@@ -764,6 +764,12 @@ async function handleOk() {
     color: #fff;
     background: var(--primary-color, #1f4c9c);
     border-color: var(--primary-color, #1f4c9c);
+
+    &:hover:not(:disabled) {
+      color: #fff;
+      background: #3d68a8;
+      border-color: #3d68a8;
+    }
   }
 
   &.is-disabled,
