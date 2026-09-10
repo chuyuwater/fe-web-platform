@@ -1,12 +1,15 @@
 // import Antd from 'ant-design-vue'
+import { setupCyComponent } from '@chuyu/component'
 import { message } from 'ant-design-vue'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import WujieVue from 'wujie-vue3'
 import App from './App.vue'
 import router from './router'
+import request from './servers'
 import { clearVisualHeaders } from './utils/jimuHeaders'
 import { removeToken, removeUserInfo } from './utils/storage'
+import '@chuyu/component/dist/index.css'
 import 'ant-design-vue/dist/reset.css'
 import './style.css'
 import './styles/scrollbar.less'
@@ -45,6 +48,8 @@ WujieVue.bus.$on('navigateToHome', () => {
 })
 
 // 微应用由后端配置，按需加载，不再做静态预加载
+
+setupCyComponent({ request })
 
 app.mount('#app')
 
