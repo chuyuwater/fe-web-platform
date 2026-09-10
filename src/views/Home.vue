@@ -291,7 +291,10 @@ async function openMessageDetail(item: MsgItem) {
   if (item.relateLink) {
     const url = await resolveMessageRelateLink(item.relateLink, item.id)
     if (url) {
-      window.open(url, '_blank')
+      window.open(
+        appendRelateLinkQuery(url, { from: 'home' }),
+        '_blank',
+      )
       return
     }
   }

@@ -4,6 +4,7 @@ import { Button } from 'ant-design-vue'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getMessageDetail, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
+import { appendRelateLinkQuery } from '@/utils/relateLink'
 
 const route = useRoute()
 const router = useRouter()
@@ -43,8 +44,12 @@ async function openRelateLink(relateLink: string | undefined, msgId: string | un
   if (!relateLink)
     return
   const url = await resolveMessageRelateLink(relateLink, msgId)
-  if (url)
-    window.open(url, '_blank', 'noopener,noreferrer')
+  if (url) {
+    window.open(
+      appendRelateLinkQuery(url, { from: 'home' }),
+      '_blank',
+    )
+  }
 }
 
 onMounted(() => {

@@ -14,6 +14,7 @@ import {
   markMessageAsRead,
   resolveMessageRelateLink,
 } from '@/servers/message'
+import { appendRelateLinkQuery } from '@/utils/relateLink'
 
 const router = useRouter()
 const route = useRoute()
@@ -167,8 +168,12 @@ async function openRelateLink(relateLink: string | undefined, msgId: string | un
   if (!relateLink)
     return
   const url = await resolveMessageRelateLink(relateLink, msgId)
-  if (url)
-    window.open(url, '_blank', 'noopener,noreferrer')
+  if (url) {
+    window.open(
+      appendRelateLinkQuery(url, { from: 'home' }),
+      '_blank',
+    )
+  }
 }
 
 const columns = computed<TableColumnsType>(() => [
