@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { UserItem } from '@chuyu/component'
+import type { NodeActionPerms } from './actionPerms'
 import { UserModal } from '@chuyu/component'
-import { Form, FormItem, Input, message, Modal, Select, Tag, Tooltip } from 'ant-design-vue'
+import { Form, FormItem, Input, message, Modal, Select, Tag } from 'ant-design-vue'
 import { computed, ref, watch } from 'vue'
-import { addActorFlowTask, completeFlowTask, delegateFlowTask, forceCompleteFlowTask, getFlowTaskById, rejectFlowTask, transferFlowTask } from '@/servers/flowTask'
+import { addActorFlowTask, completeFlowTask, delegateFlowTask, forceCompleteFlowTask, rejectFlowTask, transferFlowTask } from '@/servers/flowTask'
 import useGlobalStore from '@/store/global'
+import { resolveNodeActionPerms } from './actionPerms'
 
 export interface ApprovalHistoryNodeOption {
   label: string
@@ -19,6 +21,12 @@ const props = defineProps<{
   nodeName?: string
   /** 驳回到任意历史节点时的可选列表 */
   historyNodes?: ApprovalHistoryNodeOption[]
+  /** 详情页可直接传入当前节点操作权限（优先于任务 variable） */
+  actionPerms?: NodeActionPerms | null
+  /** 流程模型（variable 无权限时按 nodeKey 回退） */
+  modelContent?: string | Record<string, unknown> | null
+  /** 当前节点 key，配合 modelContent 回退解析 */
+  nodeKey?: string
 }>()
 
 const emit = defineEmits<{
@@ -52,15 +60,21 @@ const DEFAULT_OPINION_REQUIRED: Record<ApprovalOp, boolean> = {
   refuse: true,
 }
 
-/** 与设计器默认一致：同意/拒绝锁定开启，委派默认关 */
+/**
+ * 解析不到节点权限时的兜底：仅保留设计器锁定项（同意/拒绝）。
+ * 可选操作（驳回/转办/加签/委派）默认隐藏，避免「未勾选仍出现」。
+ */
 const DEFAULT_OP_ENABLED: Record<ApprovalOp, boolean> = {
   agree: true,
-  transfer: true,
-  reject: true,
-  countersign: true,
+  transfer: false,
+  reject: false,
+  countersign: false,
   delegate: false,
   refuse: true,
 }
+
+/** 设计器锁定：同意 / 拒绝始终可用 */
+const LOCKED_ALWAYS_ON = new Set<ApprovalOp>(['agree', 'refuse'])
 
 const globalStore = useGlobalStore()
 const submitting = ref(false)
@@ -84,6 +98,11 @@ const opOptions: { key: ApprovalOp, label: string }[] = [
   { key: 'delegate', label: '委派' },
   { key: 'refuse', label: '拒绝' },
 ]
+
+/** 仅展示节点允许的操作（未勾选的不出现在按钮组） */
+const visibleOpOptions = computed(() =>
+  opOptions.filter(item => isOpEnabled(item.key)),
+)
 
 const rejectTargetOptions = [
   { label: '驳回到上一步', value: 'previous' as const },
@@ -127,18 +146,22 @@ const commentRequired = computed(() => {
 })
 
 function isOpEnabled(op: ApprovalOp) {
+  if (LOCKED_ALWAYS_ON.has(op))
+    return true
   const permKey = OP_TO_ACTION_PERM[op]
-  const perm = actionPerms.value?.[permKey]
+  if (!actionPerms.value)
+    return DEFAULT_OP_ENABLED[op]
+  const perm = actionPerms.value[permKey]
   if (perm && typeof perm === 'object' && 'enabled' in perm)
     return Boolean(perm.enabled)
-  return DEFAULT_OP_ENABLED[op]
+  return false
 }
 
 function ensureOperationEnabled() {
   if (isOpEnabled(operation.value)) {
     return
   }
-  const first = opOptions.find(item => isOpEnabled(item.key))
+  const first = visibleOpOptions.value[0] || opOptions.find(item => isOpEnabled(item.key))
   if (first) {
     operation.value = first.key
   }
@@ -180,40 +203,14 @@ function resetCountersignConfig() {
   addSignMode.value = undefined
 }
 
-function parseActionPermsFromVariable(variable?: string | Record<string, unknown> | null) {
-  if (!variable) {
-    return null
-  }
-  let obj: Record<string, unknown> | null = null
-  if (typeof variable === 'object') {
-    obj = variable as Record<string, unknown>
-  }
-  else {
-    try {
-      const parsed = JSON.parse(variable)
-      obj = parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : null
-    }
-    catch {
-      return null
-    }
-  }
-  if (!obj) {
-    return null
-  }
-  const perms = obj.actionPerms
-  return perms && typeof perms === 'object' ? perms as Record<string, any> : null
-}
-
 async function loadNodeActionPerms() {
-  actionPerms.value = null
-  const taskId = String(props.taskId || '').trim()
-  if (!taskId) {
-    ensureOperationEnabled()
-    return
-  }
   try {
-    const task = await getFlowTaskById(taskId)
-    actionPerms.value = parseActionPermsFromVariable(task?.variable)
+    actionPerms.value = await resolveNodeActionPerms({
+      taskId: props.taskId,
+      actionPerms: props.actionPerms,
+      modelContent: props.modelContent,
+      nodeKey: props.nodeKey,
+    })
   }
   catch {
     actionPerms.value = null
@@ -234,11 +231,13 @@ watch(() => props.open, (open) => {
   void loadNodeActionPerms()
 })
 
-watch(() => props.taskId, () => {
-  if (props.open) {
-    void loadNodeActionPerms()
-  }
-})
+watch(
+  () => [props.taskId, props.actionPerms, props.modelContent, props.nodeKey] as const,
+  () => {
+    if (props.open)
+      void loadNodeActionPerms()
+  },
+)
 
 watch(operation, () => {
   selectedUsers.value = []
@@ -503,26 +502,20 @@ async function handleOk() {
             操作
           </template>
           <div class="op-grid">
-            <Tooltip
-              v-for="item in opOptions"
+            <span
+              v-for="item in visibleOpOptions"
               :key="item.key"
-              :title="isOpEnabled(item.key) ? undefined : '没有权限'"
+              class="op-btn-wrap"
             >
-              <span class="op-btn-wrap">
-                <button
-                  type="button"
-                  class="op-btn"
-                  :class="{
-                    'is-selected': operation === item.key,
-                    'is-disabled': !isOpEnabled(item.key),
-                  }"
-                  :disabled="!isOpEnabled(item.key)"
-                  @click="selectOperation(item.key)"
-                >
-                  {{ item.label }}
-                </button>
-              </span>
-            </Tooltip>
+              <button
+                type="button"
+                class="op-btn"
+                :class="{ 'is-selected': operation === item.key }"
+                @click="selectOperation(item.key)"
+              >
+                {{ item.label }}
+              </button>
+            </span>
           </div>
         </FormItem>
 

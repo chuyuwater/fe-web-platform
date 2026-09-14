@@ -5,29 +5,16 @@ import type { ApiResponse } from './index'
 import type { TodoItem } from './todo'
 import request from './index'
 
-function isLikelyFlowId(value?: string | number | null) {
-  const text = String(value ?? '').trim()
-  return /^\d+$/.test(text)
-}
-
 /**
- * 解析待办 srcId 分段。
- * 新格式：instanceId:taskId:actorId
+ * 解析待办 srcId：固定格式 instanceId:taskId:actorId
  */
 export function parseSrcIdParts(srcId?: string) {
   if (!srcId)
     return { instanceId: undefined as string | undefined, taskId: undefined as string | undefined }
   const parts = String(srcId).split(':').map(p => p.trim()).filter(Boolean)
-  if (parts.length >= 3) {
-    return { instanceId: parts[0], taskId: parts[1] }
-  }
-  if (parts.length === 2) {
-    const [a, b] = parts
-    if (isLikelyFlowId(a) && isLikelyFlowId(b))
-      return { instanceId: a, taskId: b }
-    return { instanceId: undefined, taskId: a }
-  }
-  return { instanceId: undefined, taskId: parts[0] || undefined }
+  if (parts.length < 3)
+    return { instanceId: undefined, taskId: undefined }
+  return { instanceId: parts[0], taskId: parts[1] }
 }
 
 export function parseTodoOrigin(originJson?: string) {
