@@ -154,7 +154,7 @@ export function getDoneTaskStatusLabel(status?: number, processState?: number) {
     return '已撤回'
   if (status != null && TODO_INSTANCE_EVENT_STATE_LABEL[status] != null)
     return TODO_INSTANCE_EVENT_STATE_LABEL[status]
-  if (processState === TODO_PROCESS_STATE.DONE || processState === TODO_PROCESS_STATE.FINISHED)
+  if (processState === TODO_PROCESS_STATE.DONE)
     return '已完成'
   return '-'
 }

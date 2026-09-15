@@ -12,9 +12,7 @@ import {
   getMsgSourceApps,
   markAllMessagesAsRead,
   markMessageAsRead,
-  resolveMessageRelateLink,
 } from '@/servers/message'
-import { appendRelateLinkQuery } from '@/utils/relateLink'
 
 const router = useRouter()
 const route = useRoute()
@@ -162,18 +160,6 @@ function formatDateTime(val: string | undefined) {
   const d = new Date(val)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-}
-
-async function openRelateLink(relateLink: string | undefined, msgId: string | undefined) {
-  if (!relateLink)
-    return
-  const url = await resolveMessageRelateLink(relateLink, msgId)
-  if (url) {
-    window.open(
-      appendRelateLinkQuery(url, { from: 'home' }),
-      '_blank',
-    )
-  }
 }
 
 const columns = computed<TableColumnsType>(() => [
@@ -372,16 +358,8 @@ onMounted(() => {
               {{ detail.srcAppName || detail.srcApp || '-' }}
             </div>
             <div>
-              <span class="meta-label">接收人：</span>
-              {{ detail.targetUserName || detail.targetUser || '-' }}
-            </div>
-            <div>
               <span class="meta-label">接收时间：</span>
               {{ formatDateTime(detail.sendTime) }}
-            </div>
-            <div v-if="detail.relateLink">
-              <span class="meta-label">链接：</span>
-              <a href="#" class="link-like" @click.prevent="openRelateLink(detail.relateLink, detail.id)">{{ detail.relateLink }}</a>
             </div>
           </div>
         </div>
@@ -462,13 +440,15 @@ onMounted(() => {
 
   &.has-detail {
     .table-wrap {
-      flex: 0 0 42%;
-      min-width: 320px;
+      flex: 1;
+      min-width: 0;
     }
     .detail-panel {
       display: flex;
-      flex: 1;
-      min-width: 0;
+      flex: 0 0 320px;
+      width: 320px;
+      max-width: 36%;
+      min-width: 280px;
       flex-direction: column;
       border-left: 1px solid #f0f0f0;
       background: #fafafa;
@@ -545,17 +525,6 @@ onMounted(() => {
 
   div {
     margin-bottom: 6px;
-  }
-
-  a {
-    color: var(--primary-color);
-  }
-
-  .link-like {
-    cursor: pointer;
-  }
-  .link-like:hover {
-    text-decoration: underline;
   }
 }
 

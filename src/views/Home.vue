@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AppCardDTO, QuickLinkItem, ResTreeDTO, TreeNode } from '@/servers/client'
 import type { ItsmMasterData, WorkOrderTypeRow } from '@/servers/itsm'
-import type { MsgItem } from '@/servers/message'
+import type { MsgDetailItem, MsgItem } from '@/servers/message'
 import type { TodoItem, TodoListType } from '@/servers/todo'
 import {
   AppstoreOutlined,
@@ -35,7 +35,7 @@ import { CLIENT_TYPE_PC, getResFromNode, listAppMenuTree, listGrantedApps, listQ
 import { revokeFlowInstance } from '@/servers/flowInstance'
 import { enrichTodosCurrentApprover, resolveInstanceIdFromTodo, resolveTaskIdFromTodo } from '@/servers/flowTask'
 import { getItsmMasterData } from '@/servers/itsm'
-import { getMessageList, getUnreadInboxCount, resolveMessageRelateLink } from '@/servers/message'
+import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink, urgeUserTodo } from '@/servers/todo'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
 import { getToken } from '@/utils/storage'
@@ -164,6 +164,10 @@ const messageList = ref<MsgItem[]>([])
 /** 消息中心 Tab 角标：未读普通消息数（非列表总条数） */
 const messageUnreadCount = ref(0)
 const messageLoading = ref(false)
+/** 首页消息中心：无外链时弹窗预览 */
+const msgPreviewOpen = ref(false)
+const msgPreviewLoading = ref(false)
+const msgPreview = ref<MsgDetailItem | null>(null)
 interface AlarmDisplayItem {
   id: string
   level: 'high' | 'medium' | 'low'
@@ -446,8 +450,9 @@ async function handleTodoRecall(item: TodoItem) {
 }
 
 async function openMessageDetail(item: MsgItem) {
-  if (item.relateLink) {
-    const url = await resolveMessageRelateLink(item.relateLink, item.id)
+  const rawLink = String(item.relateLink || '').trim()
+  if (rawLink) {
+    const url = await resolveMessageRelateLink(rawLink, item.id)
     if (url) {
       window.open(
         appendRelateLinkQuery(url, {
@@ -459,7 +464,49 @@ async function openMessageDetail(item: MsgItem) {
       return
     }
   }
-  router.push(`/message-list/details/${item.id}`)
+
+  // 非链接业务单据：弹窗展示消息内容
+  const id = item.id ? String(item.id) : ''
+  msgPreviewOpen.value = true
+  msgPreviewLoading.value = true
+  msgPreview.value = {
+    id: item.id,
+    msgTitle: item.msgTitle,
+    msgContent: item.msgContent,
+    srcApp: item.srcApp,
+    sendTime: item.sendTime,
+    msgType: item.msgType,
+    viewStatus: item.viewStatus,
+  }
+  try {
+    if (id) {
+      const data = await getMessageDetail(id)
+      if (data)
+        msgPreview.value = data
+      if (item.viewStatus === 0) {
+        await markMessageAsRead([id]).catch(() => {})
+        item.viewStatus = 1
+        void refreshMessageCount()
+        void fetchMessageList()
+        if (item.msgType === 1)
+          void fetchAlarmList()
+      }
+    }
+  }
+  finally {
+    msgPreviewLoading.value = false
+  }
+}
+
+function msgTypeLabel(msgType?: number) {
+  if (msgType === 1)
+    return '告警消息'
+  return '流程消息'
+}
+
+function closeMsgPreview() {
+  msgPreviewOpen.value = false
+  msgPreview.value = null
 }
 
 const quickIconComponents: Record<string, any> = {
@@ -2139,6 +2186,30 @@ function pieStyle(data: { percent: number, color: string }[]) {
       :node-name="approveNodeName"
       @success="onTodoApproveSuccess"
     />
+
+    <Modal
+      v-model:open="msgPreviewOpen"
+      :footer="null"
+      :width="640"
+      destroy-on-close
+      centered
+      class="home-msg-preview-modal"
+      @cancel="closeMsgPreview"
+    >
+      <Spin :spinning="msgPreviewLoading">
+        <div v-if="msgPreview" class="home-msg-preview">
+          <h3 class="home-msg-preview__title">
+            {{ msgPreview.msgTitle || '消息详情' }}
+          </h3>
+          <div class="home-msg-preview__meta">
+            <span>消息类型：{{ msgTypeLabel(msgPreview.msgType) }}</span>
+            <span>消息来源：{{ msgPreview.srcAppName || msgPreview.srcApp || '-' }}</span>
+            <span>接收时间：{{ formatDateFull(msgPreview.sendTime) }}</span>
+          </div>
+          <div class="home-msg-preview__content" v-html="msgPreview.msgContent || '-'" />
+        </div>
+      </Spin>
+    </Modal>
   </div>
 </template>
 
@@ -2152,6 +2223,40 @@ function pieStyle(data: { percent: number, color: string }[]) {
   background: #f5f7fa;
   display: flex;
   flex-direction: column;
+}
+
+.home-msg-preview {
+  padding: 8px 4px 4px;
+
+  &__title {
+    margin: 0 0 12px;
+    font-size: 18px;
+    font-weight: 600;
+    text-align: center;
+    color: rgb(0 0 0 / 88%);
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    padding: 10px 0 14px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    color: rgb(0 0 0 / 45%);
+    border-top: 1px solid #f0f0f0;
+    border-bottom: 1px solid #f0f0f0;
+  }
+
+  &__content {
+    max-height: 360px;
+    overflow: auto;
+    font-size: 14px;
+    line-height: 1.7;
+    color: rgb(0 0 0 / 75%);
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
 }
 
 .dashboard-rows {
