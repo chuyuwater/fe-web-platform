@@ -1,0 +1,142 @@
+/**
+ * 水发租户登录页皮肤
+ *
+ * 作用域严格限定在 .login-page[data-skin='shuifa'] 内，默认租户样式零影响。
+ * 版式差异：右侧全高毛玻璃面板 -> 居中白色圆角卡片；无标签表单 -> 控件左侧标签的行式表单。
+ * 新增租户皮肤时优先复用下列 CSS 变量，避免散落魔法数字。
+ */
+
+.login-page[data-skin='shuifa'] {
+  // ===== 可调视觉参数 =====
+  --login-card-width: 460px;
+  --login-card-padding: 40px;
+  --login-card-radius: 12px;
+  --login-card-shadow: 0 12px 40px rgb(31 76 156 / 12%);
+  // 卡片背景：顶部半透明 -> 底部纯白
+  --login-card-bg-top: rgb(255 255 255 / 70%);
+  --login-card-bg-mid: rgb(255 255 255 / 97%);
+  --login-card-bg-bottom: #fff;
+  --login-content-gap: 24px;
+  // 卡片距视口右边界的距离
+  --login-card-offset-right: 160px;
+  // 品牌 Logo 与系统标题图尺寸
+  --login-brand-logo-width: 200px;
+  --login-brand-logo-gap: 40px;
+  --login-banner-width: 90px;
+  --login-row-gap: 20px;
+  // 账号类型下拉宽度（默认皮肤为 105px）
+  --login-account-select-width: 110px;
+
+  // 卡片贴右并留出右边距（默认皮肤为贴右侧全高面板）
+  justify-content: flex-end;
+  padding: 32px var(--login-card-offset-right) 32px 32px;
+
+  // 品牌 Logo：由页面右上角浮标改为卡片顶部内联元素
+  .company-logo {
+    position: static;
+    right: auto;
+    top: auto;
+    margin-bottom: var(--login-brand-logo-gap);
+
+    .logo-box {
+      width: var(--login-brand-logo-width);
+      height: auto;
+    }
+  }
+
+  .login-form-panel {
+    width: var(--login-card-width);
+    height: auto;
+    max-height: 100%;
+    padding: var(--login-card-padding);
+    overflow-y: auto;
+    background: linear-gradient(180deg, var(--login-card-bg-top) 0%, var(--login-card-bg-mid) 50%, var(--login-card-bg-bottom) 100%);
+    border-radius: var(--login-card-radius);
+    box-shadow: var(--login-card-shadow);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    align-items: stretch;
+
+    // 默认皮肤用于营造玻璃质感的渐变层，卡片式皮肤不需要
+    &::before {
+      display: none;
+    }
+
+    .login-form-content {
+      gap: var(--login-content-gap);
+    }
+
+    // 标题与系统标题图同行排列
+    .title-section .title {
+      flex-direction: row;
+      align-items: top;
+      gap: 8px;
+      margin-bottom: calc(-1 * var(--login-content-gap));
+
+      .welcome-text {
+        font-size: 24px;
+      }
+
+      .system-title {
+        display: flex;
+        align-items: center;
+
+        .logo-box {
+          width: var(--login-banner-width);
+          height: auto;
+        }
+      }
+    }
+
+    // 登录方式切换：选中项增加下划线
+    .login-type-tabs {
+      gap: 32px;
+
+      .tab-item {
+        position: relative;
+        padding-bottom: 8px;
+
+        &.active {
+          color: var(--primary-color);
+
+          &::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            height: 2px;
+            background: var(--primary-color);
+            border-radius: 1px;
+          }
+        }
+      }
+    }
+
+    .form-inputs {
+      gap: var(--login-row-gap);
+
+      // 设计稿为纯输入框，不带前置图标
+      :deep(.ant-input-prefix) {
+        display: none;
+      }
+
+      // 账号类型下拉宽度需容纳最长选项「用户账号」
+      .account-input-group .account-type-select {
+        width: var(--login-account-select-width);
+      }
+
+      // 设计稿未包含「点击刷新」浮层
+      .captcha-refresh-hint {
+        display: none;
+      }
+    }
+
+    .login-button {
+      height: 44px;
+      margin-top: 4px;
+      border-radius: 4px;
+      font-size: 16px;
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, Safety
 import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin, Steps } from 'ant-design-vue'
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { APP_TITLE, LOGIN_BANNER, LOGIN_BG, LOGIN_LOGO, LOGIN_SKIN } from '@/config/site'
 import {
   firstLoginSendCode,
   firstLoginSetPassword,
@@ -26,6 +27,10 @@ import { getRememberAccount, getToken, removeRememberAccount, setRememberAccount
 
 const router = useRouter()
 const globalStore = useGlobalStore()
+
+// ===== 租户皮肤 =====
+// 版式由构建 mode 决定（VITE_LOGIN_SKIN），样式统一收敛在 src/styles/tenants/<skin>.less
+
 // 登录成功后跳转：若 URL 上带有 redirect 参数（OAuth2 授权流程未登录时由后端写入），
 // 则整页回跳到该地址以继续授权；否则回首页
 function goAfterLogin() {
@@ -1400,17 +1405,17 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 </script>
 
 <template>
-  <div class="login-page">
+  <div class="login-page" :data-skin="LOGIN_SKIN">
     <!-- 背景图片 -->
-    <img src="/login-bg.png" class="login-bg">
-
-    <!-- 左上角公司Logo -->
-    <div class="company-logo">
-      <img src="/logo-badge.png" alt="logo" class="logo-box">
-    </div>
+    <img :src="LOGIN_BG" class="login-bg">
 
     <!-- 右侧登录表单 -->
     <div class="login-form-panel">
+      <!-- 品牌 Logo：默认皮肤绝对定位于页面右上角，卡片式皮肤随文档流排在卡片顶部 -->
+      <div class="company-logo">
+        <img :src="LOGIN_LOGO" :alt="APP_TITLE" class="logo-box">
+      </div>
+
       <div class="login-form-content">
         <!-- 标题区域 -->
         <div class="title-section">
@@ -1419,7 +1424,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
               欢迎登录
             </h3>
             <h2 class="system-title">
-              <img src="/login-banner.png" alt="楚禹数字平台" class="logo-box">
+              <img :src="LOGIN_BANNER" :alt="APP_TITLE" class="logo-box">
             </h2>
           </div>
         </div>
@@ -2491,3 +2496,6 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
   }
 }
 </style>
+
+<!-- 租户皮肤样式，作用域限定在 .login-page[data-skin='<skin>'] 内 -->
+<style scoped lang="less" src="../styles/tenants/shuifa.less"></style>

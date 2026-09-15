@@ -1,14 +1,29 @@
+import type { Plugin } from 'vite'
 import path from 'node:path'
 import process from 'node:process'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, loadEnv } from 'vite'
+
+/**
+ * index.html 中 %VITE_APP_TITLE% 的替换兜底
+ * Vite 对未定义的环境变量会原样保留 %XXX% 字面量，这里统一按「租户配置 -> 楚禹数字平台」回退
+ */
+function htmlTitlePlugin(title: string): Plugin {
+  return {
+    name: 'html-title-replace',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: html => html.replace(/%VITE_APP_TITLE%/g, title),
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   // 加载环境变量
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    plugins: [vue()],
+    plugins: [vue(), htmlTitlePlugin(env.VITE_APP_TITLE || '楚禹数字平台')],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
