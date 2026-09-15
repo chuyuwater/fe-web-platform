@@ -6,6 +6,7 @@ import { Button, Checkbox, DatePicker, Input, message, Select, Space, Table } fr
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FilterBar, { FilterItem } from '@/components/FilterBar/index.vue'
+import { useTableAreaScroll } from '@/composables/useTableAreaScroll'
 import {
   getMessageDetail,
   getMessageList,
@@ -50,6 +51,7 @@ const selectedId = ref<string | null>(null)
 const detail = ref<MsgDetailItem | null>(null)
 const detailLoading = ref(false)
 const markReadLoading = ref(false)
+const listScroll = useTableAreaScroll({ scrollX: 760 })
 
 async function fetchSourceApps() {
   try {
@@ -84,6 +86,7 @@ async function fetchList() {
     const res = await getMessageList(params)
     dataSource.value = res.list ?? []
     pagination.value.total = res.total ?? 0
+    listScroll.recalcTableScrollAfterUpdate()
   }
   catch {
     dataSource.value = []
@@ -220,6 +223,10 @@ function onTableChange(pag: TablePaginationConfig) {
   fetchList()
 }
 
+watch(selectedId, () => {
+  listScroll.recalcTableScrollAfterUpdate()
+})
+
 watch([onlyUnread, onlyNormalMsg], () => {
   pagination.value.current = 1
   fetchList()
@@ -242,129 +249,134 @@ onMounted(() => {
 
 <template>
   <div class="message-list-page">
-    <div class="page-header">
-      <div class="page-title-row">
-        <h1 class="page-title">
-          {{ isAlertMode ? '告警中心' : '消息中心' }}
-        </h1>
-        <Button class="back-btn" @click="goBack">
-          <template #icon>
-            <LeftOutlined />
-          </template>
-          返回首页
-        </Button>
-      </div>
-    </div>
-
-    <div class="message-filter-card">
-      <FilterBar @search="handleSearch" @reset="handleReset">
-        <FilterItem label="关键字">
-          <Input
-            v-model:value="searchForm.keyword"
-            placeholder="请输入"
-            allow-clear
-            class="filter-input"
-            @press-enter="handleSearch"
-          >
-            <template #suffix>
-              <SearchOutlined style="color: rgb(0 0 0 / 45%)" />
+    <div class="page-wrapper">
+      <div class="page-header">
+        <div class="page-title-row">
+          <h1 class="page-title">
+            {{ isAlertMode ? '告警中心' : '消息中心' }}
+          </h1>
+          <Button class="back-btn" @click="goBack">
+            <template #icon>
+              <LeftOutlined />
             </template>
-          </Input>
-        </FilterItem>
-        <FilterItem :label="isAlertMode ? '告警来源' : '消息来源'">
-          <Select
-            v-model:value="searchForm.srcApp"
-            :options="sourceAppOptions"
-            placeholder="请选择"
-            allow-clear
-            class="filter-input"
-          />
-        </FilterItem>
-        <FilterItem label="接收时间">
-          <DatePicker.RangePicker
-            v-model:value="searchForm.sendTimeRange"
-            show-time
-            format="YYYY-MM-DD HH:mm"
-            value-format="YYYY-MM-DDTHH:mm:ss"
-            :placeholder="['开始时间', '结束时间']"
-            class="filter-input filter-date"
-          />
-        </FilterItem>
-      </FilterBar>
-    </div>
-
-    <div class="list-toolbar">
-      <span class="total-tip">共 {{ pagination.total }} 条信息</span>
-      <Space>
-        <Checkbox v-model:checked="onlyUnread">
-          只看未读
-        </Checkbox>
-        <Button :loading="markReadLoading" @click="handleMarkAllRead">
-          全部标记为已读
-        </Button>
-      </Space>
-    </div>
-
-    <div class="split-layout" :class="{ 'has-detail': !!selectedId }">
-      <div class="table-wrap">
-        <Table
-          :columns="columns"
-          :data-source="dataSource"
-          :loading="loading"
-          :pagination="tablePagination"
-          :row-class-name="(_record: MsgItem, index: number) => (dataSource[index]?.id === selectedId ? 'row-selected' : '')"
-          :custom-row="(record: MsgItem) => ({ onClick: () => onRowClick(record) })"
-          row-key="id"
-          size="middle"
-          @change="onTableChange"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'msgTitle'">
-              <a class="msg-title-link" @click.stop="onRowClick(record)">
-                {{ record.msgTitle || '-' }}
-              </a>
-            </template>
-            <template v-else-if="column.key === 'viewStatus'">
-              <span
-                class="view-status-dot"
-                :class="record.viewStatus === 1 ? 'read' : 'unread'"
-              />
-              {{ record.viewStatus === 1 ? '已读' : '未读' }}
-            </template>
-            <template v-else-if="column.key === 'sendTime'">
-              {{ formatDateTime(record.sendTime) }}
-            </template>
-          </template>
-        </Table>
-      </div>
-      <div v-if="selectedId" class="detail-panel">
-        <div class="detail-header">
-          <span>{{ isAlertMode ? '告警详情' : '消息详情' }}</span>
-          <Button type="text" size="small" @click="closeDetail">
-            <CloseOutlined />
+            返回首页
           </Button>
         </div>
-        <div v-if="detailLoading" class="detail-loading">
-          加载中...
+      </div>
+      <div class="page-content">
+        <div class="message-filter">
+          <FilterBar :show-collapse="false" @search="handleSearch" @reset="handleReset">
+            <FilterItem label="关键字">
+              <Input
+                v-model:value="searchForm.keyword"
+                placeholder="请输入"
+                allow-clear
+                class="filter-input"
+                @press-enter="handleSearch"
+              >
+                <template #suffix>
+                  <SearchOutlined style="color: rgb(0 0 0 / 45%)" />
+                </template>
+              </Input>
+            </FilterItem>
+            <FilterItem :label="isAlertMode ? '告警来源' : '消息来源'">
+              <Select
+                v-model:value="searchForm.srcApp"
+                :options="sourceAppOptions"
+                placeholder="请选择"
+                allow-clear
+                class="filter-input"
+              />
+            </FilterItem>
+            <FilterItem label="接收时间">
+              <DatePicker.RangePicker
+                v-model:value="searchForm.sendTimeRange"
+                show-time
+                format="YYYY-MM-DD HH:mm"
+                value-format="YYYY-MM-DDTHH:mm:ss"
+                :placeholder="['开始时间', '结束时间']"
+                class="filter-input filter-date"
+              />
+            </FilterItem>
+          </FilterBar>
         </div>
-        <div v-else-if="detail" class="detail-body">
-          <div class="detail-title">
-            {{ detail.msgTitle || '-' }}
-          </div>
-          <div class="detail-content" v-html="detail.msgContent || '-'" />
-          <div class="detail-meta">
-            <div>
-              <span class="meta-label">{{ isAlertMode ? '告警来源：' : '消息来源：' }}</span>
-              {{ detail.srcAppName || detail.srcApp || '-' }}
+
+        <div class="split-layout" :class="{ 'has-detail': !!selectedId }">
+          <div class="list-main">
+            <div class="list-toolbar">
+              <span class="total-tip">共 {{ pagination.total }} 条信息</span>
+              <Space>
+                <Checkbox v-model:checked="onlyUnread">
+                  只看未读
+                </Checkbox>
+                <Button :loading="markReadLoading" @click="handleMarkAllRead">
+                  全部标记为已读
+                </Button>
+              </Space>
             </div>
-            <div>
-              <span class="meta-label">接收时间：</span>
-              {{ formatDateTime(detail.sendTime) }}
+            <div :ref="listScroll.bindTableAreaEl" class="table-area">
+              <Table
+                :columns="columns"
+                :data-source="dataSource"
+                :loading="loading"
+                :pagination="tablePagination"
+                :scroll="listScroll.tableScroll"
+                :row-class-name="(_record: MsgItem, index: number) => (dataSource[index]?.id === selectedId ? 'row-selected' : '')"
+                :custom-row="(record: MsgItem) => ({ onClick: () => onRowClick(record) })"
+                row-key="id"
+                size="middle"
+                @change="onTableChange"
+              >
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'msgTitle'">
+                    <a class="msg-title-link" @click.stop="onRowClick(record)">
+                      {{ record.msgTitle || '-' }}
+                    </a>
+                  </template>
+                  <template v-else-if="column.key === 'viewStatus'">
+                    <span
+                      class="view-status-dot"
+                      :class="record.viewStatus === 1 ? 'read' : 'unread'"
+                    />
+                    {{ record.viewStatus === 1 ? '已读' : '未读' }}
+                  </template>
+                  <template v-else-if="column.key === 'sendTime'">
+                    {{ formatDateTime(record.sendTime) }}
+                  </template>
+                </template>
+              </Table>
             </div>
           </div>
-        </div>
-        <div v-else class="detail-empty">
-          暂无内容
+          <div v-if="selectedId" class="detail-panel">
+            <div class="detail-header">
+              <span>{{ isAlertMode ? '告警详情' : '消息详情' }}</span>
+              <Button type="text" size="small" @click="closeDetail">
+                <CloseOutlined />
+              </Button>
+            </div>
+            <div v-if="detailLoading" class="detail-loading">
+              加载中...
+            </div>
+            <div v-else-if="detail" class="detail-body">
+              <div class="detail-title">
+                {{ detail.msgTitle || '-' }}
+              </div>
+              <div class="detail-content" v-html="detail.msgContent || '-'" />
+              <div class="detail-meta">
+                <div>
+                  <span class="meta-label">{{ isAlertMode ? '告警来源：' : '消息来源：' }}</span>
+                  {{ detail.srcAppName || detail.srcApp || '-' }}
+                </div>
+                <div>
+                  <span class="meta-label">接收时间：</span>
+                  {{ formatDateTime(detail.sendTime) }}
+                </div>
+              </div>
+            </div>
+            <div v-else class="detail-empty">
+              暂无内容
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -372,24 +384,40 @@ onMounted(() => {
 </template>
 
 <style scoped lang="less">
+/* 对齐子应用 PageContainer：外层 6px 留白 + 白卡片铺满内容区 */
 .message-list-page {
   display: flex;
   flex-direction: column;
+  width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 16px;
-  background: #f5f7fa;
+  padding: 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #edf1f5;
+}
+
+.page-wrapper {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 6px;
 }
 
 .page-header {
   flex-shrink: 0;
-  margin-bottom: 16px;
+  padding: 12px 20px 0;
+  margin-bottom: 8px;
 }
 
 .page-title-row {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-height: 40px;
 }
 
 .page-title {
@@ -402,81 +430,125 @@ onMounted(() => {
   margin-left: auto;
 }
 
-.message-filter-card {
+.page-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  /* 与 page-header 同为 20px，保证侧栏右边框与按钮右缘对齐 */
+  padding: 16px 20px;
+  overflow: hidden;
+}
+
+.message-filter {
   flex-shrink: 0;
-  padding: 16px;
   margin-bottom: 12px;
-  background: #fff;
-  border-radius: 6px;
 
   :deep(.filter-bar) {
     margin-bottom: 0;
   }
 }
 
-.list-toolbar {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  padding: 0 4px;
+.filter-input {
+  width: 200px;
+}
 
-  .total-tip {
-    color: #666;
-    font-size: 13px;
-  }
+.filter-date {
+  width: 280px;
 }
 
 .split-layout {
-  flex: 1;
-  min-height: 0;
   display: flex;
-  gap: 0;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
   background: #fff;
-  border-radius: 6px;
-  padding: 16px;
 
   &.has-detail {
-    .table-wrap {
-      flex: 1;
-      min-width: 0;
-    }
-    .detail-panel {
-      display: flex;
-      flex: 0 0 320px;
-      width: 320px;
-      max-width: 36%;
-      min-width: 280px;
-      flex-direction: column;
-      border-left: 1px solid #f0f0f0;
-      background: #fafafa;
-      margin: -16px -16px -16px 0;
-      padding-left: 16px;
-    }
-  }
-
-  .table-wrap {
-    flex: 1;
-    min-width: 0;
-    overflow: auto;
-  }
-
-  .detail-panel {
-    display: none;
+    gap: 16px;
   }
 }
 
-.detail-header {
-  flex-shrink: 0;
+.list-main {
   display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.list-toolbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+
+  .total-tip {
+    font-size: 13px;
+    color: #666;
+  }
+}
+
+.table-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+
+  :deep(.ant-table-wrapper),
+  :deep(.ant-spin-nested-loading),
+  :deep(.ant-spin-container),
+  :deep(.ant-table),
+  :deep(.ant-table-container) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  :deep(.ant-table-pagination) {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+    margin: 16px 0 0;
+  }
+
+  :deep(.ant-table-tbody tr.row-selected) {
+    background: #e6f4ff;
+  }
+
+  :deep(.ant-table-tbody tr) {
+    cursor: pointer;
+  }
+}
+
+.detail-panel {
+  display: flex;
+  flex: 0 0 320px;
+  flex-direction: column;
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 320px;
+  min-width: 280px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e5e8eb;
+}
+
+.detail-header {
+  display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fff;
   font-weight: 500;
+  border-bottom: 1px solid #f0f0f0;
 }
 
 .detail-loading,
@@ -488,8 +560,8 @@ onMounted(() => {
 
 .detail-body {
   flex: 1;
-  overflow: auto;
   padding: 16px;
+  overflow: auto;
 }
 
 .detail-title {
@@ -500,10 +572,10 @@ onMounted(() => {
 
 .detail-content {
   margin-bottom: 16px;
-  padding: 12px;
-  background: #fff;
-  border-radius: 4px;
   word-break: break-word;
+  white-space: pre-wrap;
+  line-height: 1.7;
+  color: rgb(0 0 0 / 75%);
 
   :deep(a) {
     color: var(--primary-color);
@@ -515,12 +587,14 @@ onMounted(() => {
 }
 
 .detail-meta {
+  padding-top: 12px;
   font-size: 13px;
   color: #666;
+  border-top: 1px solid #f0f0f0;
 
   .meta-label {
-    color: #999;
     margin-right: 4px;
+    color: #999;
   }
 
   div {
@@ -532,6 +606,7 @@ onMounted(() => {
   color: var(--primary-color);
   cursor: pointer;
 }
+
 .msg-title-link:hover {
   color: #4096ff;
   text-decoration: underline;
@@ -542,21 +617,15 @@ onMounted(() => {
   width: 6px;
   height: 6px;
   margin-right: 6px;
-  border-radius: 50%;
   vertical-align: middle;
+  border-radius: 50%;
 
   &.unread {
     background: var(--primary-color);
   }
+
   &.read {
     background: #d9d9d9;
   }
-}
-
-:deep(.ant-table-tbody tr.row-selected) {
-  background: #e6f4ff;
-}
-:deep(.ant-table-tbody tr) {
-  cursor: pointer;
 }
 </style>
