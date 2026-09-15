@@ -13,7 +13,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons-vue'
 import { useMenuPermission } from '@chuyu/component'
-import { Badge, Col, Input, message, Modal, Progress, Row, Spin, Table, Tabs, Tree } from 'ant-design-vue'
+import { Badge, Col, Input, message, Modal, Progress, Row, Space, Spin, Table, Tabs, Tree } from 'ant-design-vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import defaultMenuIcon from '@/assets/svg/default-menu.svg'
@@ -32,27 +32,35 @@ import ApprovalActionModal from '@/components/ApprovalActionModal/index.vue'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import request from '@/servers'
 import { CLIENT_TYPE_PC, getResFromNode, listAppMenuTree, listGrantedApps, listQuickLinks, overwriteQuickLinks } from '@/servers/client'
-import { resolveTaskIdFromTodo } from '@/servers/flowTask'
+import { revokeFlowInstance } from '@/servers/flowInstance'
+import { enrichTodosCurrentApprover, resolveInstanceIdFromTodo, resolveTaskIdFromTodo } from '@/servers/flowTask'
 import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageList, getUnreadInboxCount, resolveMessageRelateLink } from '@/servers/message'
-import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink } from '@/servers/todo'
+import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink, urgeUserTodo } from '@/servers/todo'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
+import { getToken } from '@/utils/storage'
 
-/** 待办中心 / 消息中心 顶层 Tab */
+/** 任务中心 / 消息中心 顶层 Tab */
 const activeMainTab = ref<'todo' | 'message'>('todo')
 const mainSegmentOptions = [
   { value: 'todo' as const },
   { value: 'message' as const },
 ]
 
-/** 待办子 tab：我的待办、我发起的、我的已办、送阅我的 */
+/** 任务中心子 tab：与基础平台任务中心一致 */
 const todoListTypes: { key: TodoListType, label: string }[] = [
   { key: 'myTodo', label: '我的待办' },
-  { key: 'initiate_by_me', label: '我发起的' },
   { key: 'my_done', label: '我的已办' },
-  { key: 'sendToMe', label: '送阅我的' },
+  { key: 'initiate_by_me', label: '我发起的' },
+  { key: 'sendToMe', label: '传送我的' },
 ]
 const activeTodoTab = ref<TodoListType>('myTodo')
+
+/** 与任务中心 InstanceEventType 对齐：0 审批中 / 1 已挂起 */
+const TODO_INSTANCE_STATE = {
+  start: 0,
+  suspend: 1,
+} as const
 
 const todoList = ref<TodoItem[]>([])
 const todoTotal = ref(0)
@@ -67,6 +75,91 @@ const approveOpen = ref(false)
 const approveTaskId = ref('')
 const approveDurationText = ref('')
 const approveNodeName = ref('')
+
+/** 首页简表：仅对齐任务中心列名，不增删列 */
+const todoColumns = computed(() => {
+  const titleCol = { title: '任务标题', dataIndex: 'todoTitle', key: 'todoTitle', ellipsis: true }
+  const sourceCol = { title: '应用名称', dataIndex: 'srcAppName', key: 'srcAppName', width: 100, ellipsis: true }
+  const initiatorCol = { title: '发起人', dataIndex: 'initiatorName', key: 'initiatorName', width: 90, ellipsis: true }
+  const startCol = {
+    title: '发起时间',
+    dataIndex: 'createTime',
+    key: 'createTime',
+    width: 130,
+    customRender: ({ text }: any) => formatDateTime(text),
+  }
+  const actionCol = { title: '操作', key: 'action', width: 100 }
+
+  if (activeTodoTab.value === 'myTodo') {
+    return [
+      titleCol,
+      sourceCol,
+      initiatorCol,
+      startCol,
+      {
+        title: '到达时间',
+        dataIndex: 'sendTime',
+        key: 'sendTime',
+        width: 130,
+        customRender: ({ text }: any) => formatDateTime(text),
+      },
+      actionCol,
+    ]
+  }
+  if (activeTodoTab.value === 'my_done') {
+    return [
+      titleCol,
+      sourceCol,
+      initiatorCol,
+      startCol,
+      {
+        title: '处理时间',
+        dataIndex: 'updateTime',
+        key: 'updateTime',
+        width: 130,
+        customRender: ({ text, record }: any) => formatDateTime(text || record?.sendTime),
+      },
+    ]
+  }
+  if (activeTodoTab.value === 'initiate_by_me') {
+    return [
+      titleCol,
+      sourceCol,
+      startCol,
+      { title: '当前审批人', dataIndex: 'currentApprover', key: 'currentApprover', width: 110, ellipsis: true },
+      actionCol,
+    ]
+  }
+  return [
+    titleCol,
+    sourceCol,
+    initiatorCol,
+    startCol,
+    {
+      title: '传送时间',
+      dataIndex: 'sendTime',
+      key: 'ccTime',
+      width: 130,
+      customRender: ({ text, record }: any) => formatDateTime(text || record?.createTime),
+    },
+  ]
+})
+
+function isInitiatedApproving(item: TodoItem) {
+  return Number(item.instanceState) === TODO_INSTANCE_STATE.start
+}
+
+function isInitiatedSuspended(item: TodoItem) {
+  return Number(item.instanceState) === TODO_INSTANCE_STATE.suspend
+}
+
+function canShowUrge(item: TodoItem) {
+  return isInitiatedApproving(item)
+}
+
+function canShowRecall(item: TodoItem) {
+  return isInitiatedApproving(item) || isInitiatedSuspended(item)
+}
 const messageList = ref<MsgItem[]>([])
 /** 消息中心 Tab 角标：未读普通消息数（非列表总条数） */
 const messageUnreadCount = ref(0)
@@ -160,7 +253,10 @@ async function fetchTodoList() {
       page: 1,
       size: 5,
     })
-    todoList.value = res.list ?? []
+    let list = res.list ?? []
+    if (activeTodoTab.value === 'initiate_by_me')
+      list = await enrichTodosCurrentApprover(list)
+    todoList.value = list
     todoTotal.value = res.total ?? 0
     todoCountByTab.value[activeTodoTab.value] = res.total ?? 0
   }
@@ -247,6 +343,8 @@ async function openTodoDetail(item: TodoItem) {
         appendRelateLinkQuery(url, {
           from: 'home',
           taskId: taskId || undefined,
+          // 业务单据为独立前端，外开时带上 token，避免查阅接口鉴权失败
+          token: getToken() || undefined,
         }),
         '_blank',
       )
@@ -287,12 +385,75 @@ function onTodoApproveSuccess() {
   refreshTodoCounts()
 }
 
+async function handleTodoUrge(item: TodoItem) {
+  const instanceId = resolveInstanceIdFromTodo(item)
+  if (!instanceId) {
+    message.warning('缺少流程实例 ID，无法催办')
+    return
+  }
+  Modal.confirm({
+    title: '确认催办',
+    content: '确定催办该流程吗？将提醒当前处理人尽快处理。',
+    okText: '催办',
+    cancelText: '取消',
+    async onOk() {
+      try {
+        const res: any = await urgeUserTodo(instanceId)
+        if (res && typeof res === 'object' && res.status != null && res.status !== 0) {
+          message.error(res.msg || '催办失败')
+          return Promise.reject(new Error(res.msg || '催办失败'))
+        }
+        message.success('催办成功')
+        await fetchTodoList()
+        await refreshTodoCounts()
+      }
+      catch (e: any) {
+        message.error(e?.msg || e?.message || '催办失败')
+        return Promise.reject(e)
+      }
+    },
+  })
+}
+
+async function handleTodoRecall(item: TodoItem) {
+  const instanceId = resolveInstanceIdFromTodo(item)
+  if (!instanceId) {
+    message.warning('缺少流程实例 ID，无法撤回')
+    return
+  }
+  Modal.confirm({
+    title: '确认撤回',
+    content: '确定撤回该流程吗？撤回后将结束当前审批。',
+    okText: '撤回',
+    cancelText: '取消',
+    async onOk() {
+      try {
+        const res: any = await revokeFlowInstance(instanceId)
+        if (res && typeof res === 'object' && res.status != null && res.status !== 0) {
+          message.error(res.msg || '撤回失败')
+          return Promise.reject(new Error(res.msg || '撤回失败'))
+        }
+        message.success('撤回成功')
+        await fetchTodoList()
+        await refreshTodoCounts()
+      }
+      catch (e: any) {
+        message.error(e?.msg || e?.message || '撤回失败')
+        return Promise.reject(e)
+      }
+    },
+  })
+}
+
 async function openMessageDetail(item: MsgItem) {
   if (item.relateLink) {
     const url = await resolveMessageRelateLink(item.relateLink, item.id)
     if (url) {
       window.open(
-        appendRelateLinkQuery(url, { from: 'home' }),
+        appendRelateLinkQuery(url, {
+          from: 'home',
+          token: getToken() || undefined,
+        }),
         '_blank',
       )
       return
@@ -361,7 +522,7 @@ watch(activeMainTab, (v) => {
 })
 
 async function refreshTodoCounts() {
-  const keys: TodoListType[] = ['myTodo', 'initiate_by_me', 'my_done', 'sendToMe']
+  const keys: TodoListType[] = ['myTodo', 'my_done', 'initiate_by_me', 'sendToMe']
   try {
     const results = await Promise.allSettled(
       keys.map(async (key) => {
@@ -1325,7 +1486,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
                 <Tabs.TabPane v-for="opt in mainSegmentOptions" :key="opt.value">
                   <template #tab>
                     <span class="main-tab-label">
-                      <span>{{ opt.value === 'todo' ? '待办中心' : '消息中心' }}</span>
+                      <span>{{ opt.value === 'todo' ? '任务中心' : '消息中心' }}</span>
                       <span v-if="(opt.value === 'todo' ? todoCount : messageCount) > 0" class="main-tab-count">
                         {{ opt.value === 'todo' ? todoCount : messageCount }}
                       </span>
@@ -1358,14 +1519,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
               </div>
               <Spin :spinning="todoLoading">
                 <Table
-                  :columns="[
-                    { title: '待办标题', dataIndex: 'todoTitle', key: 'todoTitle', ellipsis: true },
-                    { title: '待办来源', dataIndex: 'srcAppName', key: 'srcAppName', width: 100, ellipsis: true },
-                    { title: '发起人', dataIndex: 'initiatorName', key: 'initiatorName', width: 90, ellipsis: true },
-                    { title: '发起时间', dataIndex: 'createTime', key: 'createTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
-                    { title: '接收时间', dataIndex: 'sendTime', key: 'sendTime', width: 130, customRender: ({ text }: any) => formatDateTime(text) },
-                    { title: '操作', key: 'action', width: 72 },
-                  ]"
+                  :columns="todoColumns"
                   :data-source="todoList"
                   :pagination="false"
                   :loading="false"
@@ -1382,12 +1536,30 @@ function pieStyle(data: { percent: number, color: string }[]) {
                     <template v-else-if="column.key === 'initiatorName'">
                       {{ record.initiatorName ?? record.initiatorId ?? '-' }}
                     </template>
+                    <template v-else-if="column.key === 'currentApprover'">
+                      {{ record.currentApprover || '-' }}
+                    </template>
                     <template v-else-if="column.key === 'action'">
                       <a
                         v-if="activeTodoTab === 'myTodo'"
                         class="action-link"
                         @click="openTodoApprove(record)"
                       >审批</a>
+                      <Space
+                        v-else-if="activeTodoTab === 'initiate_by_me' && (canShowUrge(record) || canShowRecall(record))"
+                        :size="8"
+                      >
+                        <a
+                          v-if="canShowUrge(record)"
+                          class="action-link"
+                          @click="handleTodoUrge(record)"
+                        >催办</a>
+                        <a
+                          v-if="canShowRecall(record)"
+                          class="action-link"
+                          @click="handleTodoRecall(record)"
+                        >撤回</a>
+                      </Space>
                       <span v-else class="action-empty">-</span>
                     </template>
                   </template>

@@ -19,12 +19,19 @@ export interface TodoItem {
   initiatorName?: string
   sendTime?: string
   createTime?: string
+  updateTime?: string
   viewState?: number
   processState?: number
   todoType?: number
   relateLink?: string
   /** 是否催办：0-否，1-是 */
   urgeFlag?: number
+  /** 流程实例状态（对齐 flowlong InstanceEventType） */
+  instanceState?: number
+  /** 来源菜单名称（单据名称） */
+  srcMenuName?: string
+  /** 当前审批人（前端按实例回填） */
+  currentApprover?: string
 }
 
 /** 待办来源应用（下拉选项，与任务中心 / 后端 SourceAppDTO 一致） */
@@ -60,6 +67,127 @@ export const TODO_QUERY_SCOPE = {
   /** 按发起人（我）：initiator_id=当前用户 */
   INITIATOR_ME: 'INITIATOR_ME',
 } as const
+
+/** 我的待办：viewState 0 待处理 / 1 处理中 */
+export const TODO_VIEW_STATUS = {
+  pending: 0,
+  processing: 1,
+} as const
+
+export const TODO_VIEW_STATUS_LABEL: Record<number, string> = {
+  0: '待处理',
+  1: '处理中',
+}
+
+export const TODO_TASK_STATUS_OPTIONS = [
+  { label: '全部', value: undefined as number | undefined },
+  { label: '待处理', value: TODO_VIEW_STATUS.pending },
+  { label: '处理中', value: TODO_VIEW_STATUS.processing },
+]
+
+/** 门户 instanceState，对齐 InstanceEventType */
+export const TODO_INSTANCE_EVENT_STATE = {
+  start: 0,
+  suspend: 1,
+  forceComplete: 2,
+  rejectComplete: 3,
+  revokeComplete: 4,
+  timeoutComplete: 5,
+  autoComplete: 6,
+  autoReject: 7,
+  end: 8,
+} as const
+
+export const TODO_INSTANCE_EVENT_STATE_LABEL: Record<number, string> = {
+  [TODO_INSTANCE_EVENT_STATE.start]: '审批中',
+  [TODO_INSTANCE_EVENT_STATE.suspend]: '已挂起',
+  [TODO_INSTANCE_EVENT_STATE.forceComplete]: '已终止',
+  [TODO_INSTANCE_EVENT_STATE.rejectComplete]: '审批拒绝',
+  [TODO_INSTANCE_EVENT_STATE.revokeComplete]: '已撤回',
+  [TODO_INSTANCE_EVENT_STATE.timeoutComplete]: '已终止',
+  [TODO_INSTANCE_EVENT_STATE.autoComplete]: '审批通过',
+  [TODO_INSTANCE_EVENT_STATE.autoReject]: '审批拒绝',
+  [TODO_INSTANCE_EVENT_STATE.end]: '审批通过',
+}
+
+export const DONE_TASK_STATUS_OPTIONS = [
+  { label: '全部', value: undefined as number | undefined },
+  { label: '已完成', value: TODO_INSTANCE_EVENT_STATE.end },
+  { label: '已拒绝', value: TODO_INSTANCE_EVENT_STATE.rejectComplete },
+  { label: '已撤回', value: TODO_INSTANCE_EVENT_STATE.revokeComplete },
+]
+
+export const INITIATED_STATUS_OPTIONS = [
+  { label: '全部', value: undefined as number | undefined },
+  { label: '审批中', value: TODO_INSTANCE_EVENT_STATE.start },
+  { label: '审批通过', value: TODO_INSTANCE_EVENT_STATE.end },
+  { label: '审批拒绝', value: TODO_INSTANCE_EVENT_STATE.rejectComplete },
+  { label: '已撤回', value: TODO_INSTANCE_EVENT_STATE.revokeComplete },
+  { label: '已终止', value: TODO_INSTANCE_EVENT_STATE.forceComplete },
+  { label: '已挂起', value: TODO_INSTANCE_EVENT_STATE.suspend },
+]
+
+export const CC_STATUS_OPTIONS = INITIATED_STATUS_OPTIONS
+
+export function getTodoStatusChipOptions(tab: TodoListType) {
+  if (tab === 'myTodo')
+    return TODO_TASK_STATUS_OPTIONS
+  if (tab === 'my_done')
+    return DONE_TASK_STATUS_OPTIONS
+  if (tab === 'sendToMe')
+    return CC_STATUS_OPTIONS
+  return INITIATED_STATUS_OPTIONS
+}
+
+export function getInitiatedStatusLabel(status?: number) {
+  if (status == null)
+    return '-'
+  return TODO_INSTANCE_EVENT_STATE_LABEL[status] ?? String(status)
+}
+
+export function getDoneTaskStatusLabel(status?: number, processState?: number) {
+  if (status === TODO_INSTANCE_EVENT_STATE.end || status === TODO_INSTANCE_EVENT_STATE.autoComplete)
+    return '已完成'
+  if (status === TODO_INSTANCE_EVENT_STATE.rejectComplete || status === TODO_INSTANCE_EVENT_STATE.autoReject)
+    return '已拒绝'
+  if (status === TODO_INSTANCE_EVENT_STATE.revokeComplete)
+    return '已撤回'
+  if (status != null && TODO_INSTANCE_EVENT_STATE_LABEL[status] != null)
+    return TODO_INSTANCE_EVENT_STATE_LABEL[status]
+  if (processState === TODO_PROCESS_STATE.DONE || processState === TODO_PROCESS_STATE.FINISHED)
+    return '已完成'
+  return '-'
+}
+
+export function getTodoTaskStatusColor(viewState?: number) {
+  if (viewState === TODO_VIEW_STATUS.processing)
+    return 'orange'
+  return 'default'
+}
+
+export function getDoneTaskStatusColor(status?: number) {
+  if (status === TODO_INSTANCE_EVENT_STATE.end || status === TODO_INSTANCE_EVENT_STATE.autoComplete)
+    return 'success'
+  if (status === TODO_INSTANCE_EVENT_STATE.rejectComplete || status === TODO_INSTANCE_EVENT_STATE.autoReject)
+    return 'error'
+  return 'default'
+}
+
+export function getInitiatedStatusColor(status?: number) {
+  if (status == null)
+    return 'default'
+  if (status === TODO_INSTANCE_EVENT_STATE.start)
+    return 'orange'
+  if (status === TODO_INSTANCE_EVENT_STATE.end || status === TODO_INSTANCE_EVENT_STATE.autoComplete)
+    return 'success'
+  if (status === TODO_INSTANCE_EVENT_STATE.rejectComplete || status === TODO_INSTANCE_EVENT_STATE.autoReject)
+    return 'error'
+  if (status === TODO_INSTANCE_EVENT_STATE.forceComplete || status === TODO_INSTANCE_EVENT_STATE.timeoutComplete)
+    return 'magenta'
+  if (status === TODO_INSTANCE_EVENT_STATE.suspend)
+    return 'purple'
+  return 'default'
+}
 
 /** 列表 Tab 类型 */
 export type TodoListType = 'myTodo' | 'initiate_by_me' | 'my_done' | 'sendToMe'
@@ -107,6 +235,7 @@ export function getTodoList(params: {
   keyword?: string
   srcApp?: string[]
   viewState?: number
+  instanceState?: number
   todoType?: number
   sendTimeStart?: string
   sendTimeEnd?: string
@@ -125,6 +254,8 @@ export function getTodoList(params: {
     query.keyword = params.keyword
   if (params.viewState !== undefined && params.viewState !== null)
     query.viewState = params.viewState
+  if (params.instanceState !== undefined && params.instanceState !== null)
+    query.instanceState = params.instanceState
   if (params.todoType !== undefined && params.todoType !== null)
     query.todoType = params.todoType
   if (params.sendTimeStart)
@@ -206,5 +337,17 @@ export function getTodoSourceApps(): Promise<{ list?: TodoSourceApp[] } & Record
       srcAppName: String(item?.srcAppName ?? item?.appName ?? item?.srcApp ?? item?.appId ?? ''),
     })).filter((item: TodoSourceApp) => item.srcApp)
     return { list: normalized }
+  })
+}
+
+/**
+ * 催办：按流程实例 id 标记进行中的待办
+ * POST /api/portal/v1/user/todo/urge
+ */
+export function urgeUserTodo(instanceId: number | string): Promise<any> {
+  return request({
+    url: '/api/portal/v1/user/todo/urge',
+    method: 'post',
+    data: { instanceId: String(instanceId) },
   })
 }

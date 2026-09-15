@@ -4,9 +4,12 @@ import type { TodoItem, TodoListType, TodoSourceApp } from '@/servers/todo'
 import { LeftOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import {
   Button,
+  DatePicker,
   Input,
   message,
+  Modal,
   Select,
+  Space,
   Table,
   Tabs,
   Tag,
@@ -15,25 +18,62 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ApprovalActionModal from '@/components/ApprovalActionModal/index.vue'
 import FilterBar, { FilterItem } from '@/components/FilterBar/index.vue'
-import { resolveTaskIdFromTodo } from '@/servers/flowTask'
-import { getTodoList, getTodoQueryByTab, getTodoSourceApps, resolveTodoRelateLink } from '@/servers/todo'
+import { useTableAreaScroll } from '@/composables/useTableAreaScroll'
+import { revokeFlowInstance } from '@/servers/flowInstance'
+import {
+  enrichTodosCurrentApprover,
+  resolveInstanceIdFromTodo,
+  resolveTaskIdFromTodo,
+} from '@/servers/flowTask'
+import {
+  getDoneTaskStatusColor,
+  getDoneTaskStatusLabel,
+  getInitiatedStatusColor,
+  getInitiatedStatusLabel,
+  getTodoList,
+  getTodoQueryByTab,
+  getTodoSourceApps,
+  getTodoStatusChipOptions,
+  getTodoTaskStatusColor,
+  resolveTodoRelateLink,
+  TODO_INSTANCE_EVENT_STATE,
+  TODO_VIEW_STATUS_LABEL,
+  urgeUserTodo,
+} from '@/servers/todo'
 
 const router = useRouter()
 const route = useRoute()
 
+/** 与基础平台任务中心一致 */
 const todoTabOptions: { key: TodoListType, label: string }[] = [
   { key: 'myTodo', label: '我的待办' },
-  { key: 'initiate_by_me', label: '我发起的' },
   { key: 'my_done', label: '我的已办' },
-  { key: 'sendToMe', label: '送阅我的' },
+  { key: 'initiate_by_me', label: '我发起的' },
+  { key: 'sendToMe', label: '传送我的' },
 ]
 const activeTodoTab = ref<TodoListType>('myTodo')
 
+const TODO_INSTANCE_STATE = {
+  start: TODO_INSTANCE_EVENT_STATE.start,
+  suspend: TODO_INSTANCE_EVENT_STATE.suspend,
+} as const
+
 const keyword = ref('')
-const srcAppList = ref<string[]>([])
+const srcApp = ref<string | undefined>(undefined)
+const status = ref<number | undefined>(undefined)
+const timeRange = ref<[any, any] | undefined>(undefined)
 
 const sourceAppOptions = ref<TodoSourceApp[]>([])
 
+const statusOptions = computed(() => getTodoStatusChipOptions(activeTodoTab.value))
+const showStatusChips = computed(() => statusOptions.value.length > 1)
+
+const appOptions = computed(() =>
+  sourceAppOptions.value.map(app => ({
+    label: app.srcAppName || app.srcApp,
+    value: app.srcApp,
+  })),
+)
 const todoList = ref<TodoItem[]>([])
 const loading = ref(false)
 const pagination = ref({
@@ -41,6 +81,8 @@ const pagination = ref({
   pageSize: 10,
   total: 0,
 })
+
+const listScroll = useTableAreaScroll({ scrollX: 1480 })
 
 const approveOpen = ref(false)
 const approveTaskId = ref('')
@@ -61,14 +103,33 @@ async function fetchTodoList() {
   loading.value = true
   try {
     const tabQuery = getTodoQueryByTab(activeTodoTab.value)
-    const res = await getTodoList({
+    const query: Record<string, any> = {
       ...tabQuery,
       page: pagination.value.current,
       size: pagination.value.pageSize,
       keyword: keyword.value?.trim() || undefined,
-      srcApp: srcAppList.value.length ? srcAppList.value : undefined,
-    })
-    todoList.value = res.list ?? []
+      srcApp: srcApp.value ? [srcApp.value] : undefined,
+    }
+    if (timeRange.value?.length === 2) {
+      const [start, end] = timeRange.value
+      query.sendTimeStart = typeof start?.format === 'function'
+        ? start.format('YYYY-MM-DD 00:00:00')
+        : undefined
+      query.sendTimeEnd = typeof end?.add === 'function'
+        ? end.add(1, 'day').format('YYYY-MM-DD 00:00:00')
+        : (typeof end?.format === 'function' ? end.format('YYYY-MM-DD 23:59:59') : undefined)
+    }
+    if (status.value !== undefined && status.value !== null) {
+      if (activeTodoTab.value === 'myTodo')
+        query.viewState = status.value
+      else
+        query.instanceState = status.value
+    }
+    const res = await getTodoList(query)
+    let list = res.list ?? []
+    if (activeTodoTab.value === 'initiate_by_me')
+      list = await enrichTodosCurrentApprover(list)
+    todoList.value = list
     pagination.value.total = res.total ?? 0
   }
   catch {
@@ -77,6 +138,7 @@ async function fetchTodoList() {
   }
   finally {
     loading.value = false
+    listScroll.recalcTableScrollAfterUpdate()
   }
 }
 
@@ -87,9 +149,16 @@ function handleSearch() {
 
 function handleReset() {
   keyword.value = ''
-  srcAppList.value = []
+  srcApp.value = undefined
+  status.value = undefined
+  timeRange.value = undefined
   pagination.value.current = 1
   fetchTodoList()
+}
+
+function onStatusChipClick(value?: number) {
+  status.value = value
+  handleSearch()
 }
 
 function handleTableChange(pag: TablePaginationConfig) {
@@ -100,20 +169,48 @@ function handleTableChange(pag: TablePaginationConfig) {
   fetchTodoList()
 }
 
-function todoTypeLabel(type: number | undefined) {
-  if (type === 0)
-    return '流程待办'
-  if (type === 1)
-    return '任务待办'
-  return '-'
-}
-
 function formatDateTime(val: string | undefined) {
   if (!val)
     return '-'
   const d = new Date(val)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function statusLabel(record: TodoItem) {
+  if (activeTodoTab.value === 'myTodo') {
+    if (record.viewState != null)
+      return TODO_VIEW_STATUS_LABEL[record.viewState] ?? '-'
+    return '待处理'
+  }
+  if (activeTodoTab.value === 'my_done')
+    return getDoneTaskStatusLabel(record.instanceState, record.processState)
+  const state = record.instanceState
+  return getInitiatedStatusLabel(state)
+}
+
+function statusColor(record: TodoItem) {
+  if (activeTodoTab.value === 'myTodo')
+    return getTodoTaskStatusColor(record.viewState)
+  if (activeTodoTab.value === 'my_done')
+    return getDoneTaskStatusColor(record.instanceState)
+  return getInitiatedStatusColor(record.instanceState)
+}
+
+function isInitiatedApproving(item: TodoItem) {
+  return Number(item.instanceState) === TODO_INSTANCE_STATE.start
+}
+
+function isInitiatedSuspended(item: TodoItem) {
+  return Number(item.instanceState) === TODO_INSTANCE_STATE.suspend
+}
+
+function canShowUrge(item: TodoItem) {
+  return isInitiatedApproving(item)
+}
+
+function canShowRecall(item: TodoItem) {
+  return isInitiatedApproving(item) || isInitiatedSuspended(item)
 }
 
 async function goToDetail(record: TodoItem) {
@@ -127,7 +224,7 @@ async function goToDetail(record: TodoItem) {
   window.open(`/todo-list/detail/${record.id}`, '_blank')
 }
 
-/** 与首页待办中心「审批」一致：弹出流程审批弹窗 */
+/** 与首页任务中心「审批」一致：弹出流程审批弹窗 */
 async function openTodoApprove(item: TodoItem) {
   if (item.todoType != null && item.todoType !== 0) {
     await goToDetail(item)
@@ -155,93 +252,170 @@ function onTodoApproveSuccess() {
   fetchTodoList()
 }
 
+async function handleTodoUrge(item: TodoItem) {
+  const instanceId = resolveInstanceIdFromTodo(item)
+  if (!instanceId) {
+    message.warning('缺少流程实例 ID，无法催办')
+    return
+  }
+  Modal.confirm({
+    title: '确认催办',
+    content: '确定催办该流程吗？将提醒当前处理人尽快处理。',
+    okText: '催办',
+    cancelText: '取消',
+    async onOk() {
+      try {
+        const res: any = await urgeUserTodo(instanceId)
+        if (res && typeof res === 'object' && res.status != null && res.status !== 0) {
+          message.error(res.msg || '催办失败')
+          return Promise.reject(new Error(res.msg || '催办失败'))
+        }
+        message.success('催办成功')
+        await fetchTodoList()
+      }
+      catch (e: any) {
+        message.error(e?.msg || e?.message || '催办失败')
+        return Promise.reject(e)
+      }
+    },
+  })
+}
+
+async function handleTodoRecall(item: TodoItem) {
+  const instanceId = resolveInstanceIdFromTodo(item)
+  if (!instanceId) {
+    message.warning('缺少流程实例 ID，无法撤回')
+    return
+  }
+  Modal.confirm({
+    title: '确认撤回',
+    content: '确定撤回该流程吗？撤回后将结束当前审批。',
+    okText: '撤回',
+    cancelText: '取消',
+    async onOk() {
+      try {
+        const res: any = await revokeFlowInstance(instanceId)
+        if (res && typeof res === 'object' && res.status != null && res.status !== 0) {
+          message.error(res.msg || '撤回失败')
+          return Promise.reject(new Error(res.msg || '撤回失败'))
+        }
+        message.success('撤回成功')
+        await fetchTodoList()
+      }
+      catch (e: any) {
+        message.error(e?.msg || e?.message || '撤回失败')
+        return Promise.reject(e)
+      }
+    },
+  })
+}
+
 function goBack() {
   router.push('/')
 }
 
 const columns = computed<TableColumnsType>(() => {
-  const cols: TableColumnsType = [
-    {
-      title: '序号',
-      key: 'index',
-      width: 64,
-      align: 'center',
-      customRender: ({ index }: any) =>
-        (pagination.value.current - 1) * pagination.value.pageSize + (index ?? 0) + 1,
-    },
-    {
-      title: '待办标题',
-      dataIndex: 'todoTitle',
-      key: 'todoTitle',
-      width: 200,
-      ellipsis: true,
-    },
-    {
-      title: '接收时间',
-      dataIndex: 'sendTime',
-      key: 'sendTime',
-      width: 160,
-      align: 'center',
-    },
-    {
-      title: '待办内容',
-      dataIndex: 'todoContent',
-      key: 'todoContent',
-      width: 160,
-      ellipsis: true,
-    },
-    {
-      title: '待办来源',
-      key: 'srcAppName',
-      width: 140,
-      ellipsis: true,
-    },
-    {
-      title: '发起人',
-      dataIndex: 'initiatorName',
-      key: 'initiatorName',
-      width: 100,
-      ellipsis: true,
-    },
-    {
-      title: '发起时间',
-      dataIndex: 'createTime',
-      key: 'createTime',
-      width: 160,
-      align: 'center',
-    },
-    {
-      title: '查看状态',
-      dataIndex: 'viewState',
-      key: 'viewState',
-      width: 90,
-      align: 'center',
-    },
-    {
-      title: '处理状态',
-      dataIndex: 'processState',
-      key: 'processState',
-      width: 90,
-      align: 'center',
-    },
-    {
-      title: '待办类型',
-      dataIndex: 'todoType',
-      key: 'todoType',
-      width: 100,
-      align: 'center',
-    },
-  ]
-  if (activeTodoTab.value === 'myTodo') {
-    cols.push({
-      title: '操作',
-      key: 'action',
-      width: 88,
-      align: 'center',
-      fixed: 'right',
-    })
+  const indexCol = {
+    title: '序号',
+    key: 'index',
+    width: 64,
+    align: 'center' as const,
+    customRender: ({ index }: any) =>
+      (pagination.value.current - 1) * pagination.value.pageSize + (index ?? 0) + 1,
   }
-  return cols
+  const titleCol = {
+    title: '任务标题',
+    dataIndex: 'todoTitle',
+    key: 'todoTitle',
+    width: activeTodoTab.value === 'myTodo' ? 280 : 220,
+    ellipsis: true,
+  }
+  const appCol = {
+    title: '应用名称',
+    key: 'srcAppName',
+    width: 140,
+    ellipsis: true,
+  }
+  const docCol = {
+    title: '单据名称',
+    key: 'srcMenuName',
+    width: 180,
+    ellipsis: true,
+  }
+  const initiatorCol = {
+    title: '发起人',
+    dataIndex: 'initiatorName',
+    key: 'initiatorName',
+    width: 100,
+    ellipsis: true,
+  }
+  const startCol = {
+    title: '发起时间',
+    dataIndex: 'createTime',
+    key: 'createTime',
+    width: 160,
+  }
+  const statusCol = {
+    title: '状态',
+    key: 'status',
+    width: 110,
+  }
+  const actionCol = {
+    title: '操作',
+    key: 'action',
+    width: 80,
+    fixed: 'right' as const,
+  }
+
+  if (activeTodoTab.value === 'myTodo') {
+    return [
+      indexCol,
+      titleCol,
+      appCol,
+      docCol,
+      initiatorCol,
+      startCol,
+      { title: '到达时间', dataIndex: 'sendTime', key: 'sendTime', width: 160 },
+      { title: '当前节点', dataIndex: 'todoContent', key: 'todoContent', width: 140, ellipsis: true },
+      statusCol,
+      actionCol,
+    ]
+  }
+  if (activeTodoTab.value === 'my_done') {
+    return [
+      indexCol,
+      titleCol,
+      appCol,
+      docCol,
+      initiatorCol,
+      startCol,
+      { title: '处理时间', dataIndex: 'updateTime', key: 'updateTime', width: 160 },
+      statusCol,
+    ]
+  }
+  if (activeTodoTab.value === 'initiate_by_me') {
+    return [
+      indexCol,
+      titleCol,
+      appCol,
+      docCol,
+      startCol,
+      { title: '当前审批人', dataIndex: 'currentApprover', key: 'currentApprover', width: 120, ellipsis: true },
+      { title: '当前节点', dataIndex: 'todoContent', key: 'todoContent', width: 140, ellipsis: true },
+      statusCol,
+      actionCol,
+    ]
+  }
+  return [
+    indexCol,
+    titleCol,
+    appCol,
+    docCol,
+    initiatorCol,
+    startCol,
+    { title: '传送时间', dataIndex: 'sendTime', key: 'ccTime', width: 160 },
+    statusCol,
+  ]
 })
 
 const tablePagination = computed(() => ({
@@ -260,6 +434,10 @@ watch(() => route.query.tab, (tab) => {
     activeTodoTab.value = tab as TodoListType
 }, { immediate: true })
 watch(activeTodoTab, () => {
+  keyword.value = ''
+  srcApp.value = undefined
+  status.value = undefined
+  timeRange.value = undefined
   pagination.value.current = 1
   fetchTodoList()
 })
@@ -275,122 +453,160 @@ onMounted(() => {
 
 <template>
   <div class="todo-list-page">
-    <div class="page-header">
-      <div class="page-title-row">
-        <h1 class="page-title">
-          待办中心
-        </h1>
-        <Button class="back-btn" @click="goBack">
-          <template #icon>
-            <LeftOutlined />
-          </template>
-          返回首页
-        </Button>
-      </div>
-    </div>
-    <div class="todo-tabs">
-      <Tabs v-model:active-key="activeTodoTab" size="small">
-        <Tabs.TabPane
-          v-for="t in todoTabOptions"
-          :key="t.key"
-          :tab="t.label"
-        />
-      </Tabs>
-    </div>
-    <div class="todo-filter-card">
-      <FilterBar @search="handleSearch" @reset="handleReset">
-        <FilterItem label="关键字">
-          <Input
-            v-model:value="keyword"
-            placeholder="请输入"
-            allow-clear
-            class="filter-input"
-            @press-enter="handleSearch"
-          >
-            <template #suffix>
-              <SearchOutlined style="color: rgb(0 0 0 / 45%)" />
+    <div class="page-wrapper">
+      <div class="page-header">
+        <div class="page-title-row">
+          <h1 class="page-title">
+            任务中心
+          </h1>
+          <Button class="back-btn" @click="goBack">
+            <template #icon>
+              <LeftOutlined />
             </template>
-          </Input>
-        </FilterItem>
-        <FilterItem label="待办来源">
-          <Select
-            v-model:value="srcAppList"
-            mode="multiple"
-            placeholder="请选择"
-            allow-clear
-            :options="sourceAppOptions.map(a => ({ label: a.srcAppName || a.srcApp, value: a.srcApp }))"
-            class="filter-input"
-            :max-tag-count="2"
-          />
-        </FilterItem>
-      </FilterBar>
-    </div>
-    <div class="table-area">
-      <Table
-        :columns="columns"
-        :data-source="todoList"
-        :loading="loading"
-        :pagination="tablePagination"
-        :row-key="(r: TodoItem) => r.id ?? ''"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'todoTitle'">
-            <a
-              v-if="record.todoTitle || record.id"
-              class="todo-title-link"
-              @click="goToDetail(record)"
-            >
-              <span v-if="record.urgeFlag === 1" class="urge-icon">催</span>
-              {{ record.todoTitle || '-' }}
-            </a>
-            <span v-else>-</span>
-          </template>
-          <template v-else-if="column.key === 'createTime'">
-            {{ formatDateTime(record.createTime) }}
-          </template>
-          <template v-else-if="column.key === 'initiatorName'">
-            {{ record.initiatorName ?? record.initiatorId ?? '-' }}
-          </template>
-          <template v-else-if="column.key === 'srcAppName'">
-            {{ record.srcAppName ?? record.srcApp ?? '-' }}
-          </template>
-          <template v-else-if="column.key === 'sendTime'">
-            {{ formatDateTime(record.sendTime) }}
-          </template>
-          <template v-else-if="column.key === 'viewState'">
-            <Tag v-if="record.viewState === 0" color="red">
-              未读
-            </Tag>
-            <Tag v-else-if="record.viewState === 1">
-              已读
-            </Tag>
-            <span v-else>-</span>
-          </template>
-          <template v-else-if="column.key === 'processState'">
-            <Tag v-if="record.processState === 0" color="red">
-              待办
-            </Tag>
-            <Tag v-else-if="record.processState === 2">
-              已办
-            </Tag>
-            <Tag v-else-if="record.processState === 4">
-              办结
-            </Tag>
-            <Tag v-else-if="record.processState === 8">
-              抄送
-            </Tag>
-            <span v-else>-</span>
-          </template>
-          <template v-else-if="column.key === 'todoType'">
-            {{ todoTypeLabel(record.todoType) }}
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a class="action-link" @click="openTodoApprove(record)">审批</a>
-          </template>
-        </template>
-      </Table>
+            返回首页
+          </Button>
+        </div>
+      </div>
+      <div class="page-content">
+        <div class="todo-tabs">
+          <Tabs v-model:active-key="activeTodoTab" size="small">
+            <Tabs.TabPane
+              v-for="t in todoTabOptions"
+              :key="t.key"
+              :tab="t.label"
+            />
+          </Tabs>
+        </div>
+        <div v-if="showStatusChips" class="status-chips">
+          <span class="status-chips__label">状态：</span>
+          <button
+            v-for="item in statusOptions"
+            :key="String(item.value ?? 'all')"
+            type="button"
+            class="status-chip"
+            :class="{ 'is-active': status === item.value }"
+            @click="onStatusChipClick(item.value)"
+          >
+            {{ item.label }}
+          </button>
+        </div>
+        <div class="todo-filter">
+          <FilterBar :show-collapse="false" @search="handleSearch" @reset="handleReset">
+            <FilterItem label="任务标题">
+              <Input
+                v-model:value="keyword"
+                placeholder="请输入任务标题"
+                allow-clear
+                class="filter-input filter-input--wide"
+                @press-enter="handleSearch"
+              >
+                <template #suffix>
+                  <SearchOutlined style="color: rgb(0 0 0 / 45%)" />
+                </template>
+              </Input>
+            </FilterItem>
+            <FilterItem label="应用名称">
+              <Select
+                v-model:value="srcApp"
+                placeholder="请选择"
+                allow-clear
+                show-search
+                option-filter-prop="label"
+                :options="appOptions"
+                class="filter-input"
+              />
+            </FilterItem>
+            <FilterItem label="时间范围">
+              <DatePicker.RangePicker
+                v-model:value="timeRange"
+                allow-clear
+                class="filter-date"
+              />
+            </FilterItem>
+          </FilterBar>
+        </div>
+        <div :ref="listScroll.bindTableAreaEl" class="table-area">
+          <Table
+            :columns="columns"
+            :data-source="todoList"
+            :loading="loading"
+            :pagination="tablePagination"
+            :scroll="listScroll.tableScroll"
+            :row-key="(r: TodoItem) => r.id ?? ''"
+            size="middle"
+            @change="handleTableChange"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'todoTitle'">
+                <a
+                  v-if="record.todoTitle || record.id"
+                  class="todo-title-link"
+                  @click="goToDetail(record)"
+                >
+                  <span v-if="record.urgeFlag === 1" class="urge-icon">催</span>
+                  {{ record.todoTitle || '-' }}
+                </a>
+                <span v-else>-</span>
+              </template>
+              <template v-else-if="column.key === 'createTime'">
+                {{ formatDateTime(record.createTime) }}
+              </template>
+              <template v-else-if="column.key === 'updateTime'">
+                {{ formatDateTime(record.updateTime || record.sendTime) }}
+              </template>
+              <template v-else-if="column.key === 'ccTime'">
+                {{ formatDateTime(record.sendTime || record.createTime) }}
+              </template>
+              <template v-else-if="column.key === 'initiatorName'">
+                {{ record.initiatorName ?? record.initiatorId ?? '-' }}
+              </template>
+              <template v-else-if="column.key === 'srcAppName'">
+                {{ record.srcAppName ?? record.srcApp ?? '-' }}
+              </template>
+              <template v-else-if="column.key === 'srcMenuName'">
+                {{ record.srcMenuName || '-' }}
+              </template>
+              <template v-else-if="column.key === 'currentApprover'">
+                {{ record.currentApprover || '-' }}
+              </template>
+              <template v-else-if="column.key === 'todoContent'">
+                {{ record.todoContent || '-' }}
+              </template>
+              <template v-else-if="column.key === 'sendTime'">
+                {{ formatDateTime(record.sendTime) }}
+              </template>
+              <template v-else-if="column.key === 'status'">
+                <Tag :color="statusColor(record)">
+                  {{ statusLabel(record) }}
+                </Tag>
+              </template>
+              <template v-else-if="column.key === 'action'">
+                <a
+                  v-if="activeTodoTab === 'myTodo'"
+                  class="action-link"
+                  @click="openTodoApprove(record)"
+                >审批</a>
+                <Space
+                  v-else-if="activeTodoTab === 'initiate_by_me' && (canShowUrge(record) || canShowRecall(record))"
+                  :size="8"
+                >
+                  <a
+                    v-if="canShowUrge(record)"
+                    class="action-link"
+                    @click="handleTodoUrge(record)"
+                  >催办</a>
+                  <a
+                    v-if="canShowRecall(record)"
+                    class="action-link"
+                    @click="handleTodoRecall(record)"
+                  >撤回</a>
+                </Space>
+                <span v-else class="action-empty">-</span>
+              </template>
+            </template>
+          </Table>
+        </div>
+      </div>
     </div>
 
     <ApprovalActionModal
@@ -404,24 +620,39 @@ onMounted(() => {
 </template>
 
 <style scoped lang="less">
+/* 对齐子应用 PageContainer：外层 6px 留白 + 白卡片铺满内容区 */
 .todo-list-page {
   display: flex;
   flex-direction: column;
+  width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 16px;
-  background: #f5f7fa;
+  padding: 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #edf1f5;
+}
+
+.page-wrapper {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 6px;
 }
 
 .page-header {
   flex-shrink: 0;
-  margin-bottom: 16px;
+  padding: 12px 20px 0;
 }
 
 .page-title-row {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-height: 40px;
 }
 
 .page-title {
@@ -434,40 +665,104 @@ onMounted(() => {
   margin-left: auto;
 }
 
-.todo-filter-card {
+.page-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 8px 20px 16px;
+  overflow: hidden;
+}
+
+.todo-filter {
   flex-shrink: 0;
-  padding: 16px;
-  margin-bottom: 16px;
-  background: #fff;
-  border-radius: 6px;
+  margin-bottom: 12px;
 
   :deep(.filter-bar) {
     margin-bottom: 0;
   }
 }
 
+.status-chips {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px;
+}
+
+.status-chips__label {
+  font-size: 14px;
+  color: rgb(0 0 0 / 45%);
+}
+
+.status-chip {
+  height: 24px;
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 22px;
+  color: rgb(0 0 0 / 65%);
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #d9d9d9;
+  border-radius: 12px;
+  transition: all 0.2s;
+
+  &:hover,
+  &.is-active {
+    color: var(--primary-color, #1f4c9c);
+    background: rgb(31 76 156 / 6%);
+    border-color: var(--primary-color, #1f4c9c);
+  }
+}
+
+.filter-input {
+  width: 200px;
+
+  &--wide {
+    width: 240px;
+  }
+}
+
+.filter-date {
+  width: 240px;
+}
+
 .todo-tabs {
+  flex-shrink: 0;
+
+  :deep(.ant-tabs-nav) {
+    margin-bottom: 8px;
+  }
+
   :deep(.ant-tabs-tab) {
     padding: 8px 16px;
   }
+
   :deep(.ant-tabs-ink-bar) {
     background: var(--primary-color);
   }
+
   :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
     color: var(--primary-color);
   }
 }
 
+/* 仅表体滚动，分页固定在表格区域底部 */
 .table-area {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
-  background: #fff;
-  border-radius: 6px;
-  padding: 16px;
+  overflow: hidden;
 
-  :deep(.ant-table-wrapper) {
-    height: 100%;
+  :deep(.ant-table-pagination) {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+    margin-bottom: 0;
   }
 
   .todo-title-link,
@@ -479,6 +774,10 @@ onMounted(() => {
       color: #4096ff;
       text-decoration: underline;
     }
+  }
+
+  .action-empty {
+    color: rgb(0 0 0 / 25%);
   }
 
   .urge-icon {

@@ -33,13 +33,13 @@ const routes: RouteRecordRaw[] = [
         path: '/todo-list',
         name: 'TodoList',
         component: () => import('../views/TodoList.vue'),
-        meta: { title: '待办中心' },
+        meta: { title: '任务中心' },
       },
       {
         path: '/todo-list/detail/:id',
         name: 'TodoDetail',
         component: () => import('../views/TodoDetail.vue'),
-        meta: { title: '待办详情' },
+        meta: { title: '任务详情' },
       },
       {
         path: '/message-list',

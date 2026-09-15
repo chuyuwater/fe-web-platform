@@ -22,6 +22,8 @@ export default defineComponent({
   props: {
     defaultCollapsed: { type: Boolean, default: true },
     collapseHeight: { type: Number, default: 32 },
+    /** 是否显示展开/收起，列表筛选项较少时可关闭 */
+    showCollapse: { type: Boolean, default: true },
   },
   emits: ['search', 'reset'],
   setup(props, { emit }) {
@@ -46,6 +48,7 @@ export default defineComponent({
     return {
       collapsed,
       collapseHeight: props.collapseHeight,
+      showCollapse: props.showCollapse,
       toggleCollapsed,
       onSearch,
       onReset,
@@ -61,8 +64,8 @@ export default defineComponent({
     <div class="filter-bar-body">
       <div
         class="filter-bar-fields"
-        :class="{ 'is-collapsed': collapsed }"
-        :style="collapsed ? { maxHeight: `${collapseHeight}px` } : undefined"
+        :class="{ 'is-collapsed': showCollapse && collapsed }"
+        :style="showCollapse && collapsed ? { maxHeight: `${collapseHeight}px` } : undefined"
       >
         <slot />
       </div>
@@ -75,7 +78,12 @@ export default defineComponent({
             <button type="button" class="filter-bar-btn filter-bar-btn-default" @click="onReset">
               重置
             </button>
-            <button type="button" class="filter-bar-btn filter-bar-btn-link" @click="toggleCollapsed">
+            <button
+              v-if="showCollapse"
+              type="button"
+              class="filter-bar-btn filter-bar-btn-link"
+              @click="toggleCollapsed"
+            >
               <UpOutlined v-if="!collapsed" />
               <DownOutlined v-else />
               {{ collapsed ? '展开' : '收起' }}

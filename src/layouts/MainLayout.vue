@@ -1443,6 +1443,7 @@ function getAppIconSrc(icon: string | undefined): string {
 .body {
   flex: 1;
   display: flex;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -1525,9 +1526,16 @@ function getAppIconSrc(icon: string | undefined): string {
 // 内容区域样式
 .content {
   flex: 1;
+  min-height: 0;
   height: 100%;
   overflow: hidden;
   background: #f5f7fa;
+
+  // 子页面铺满内容区，由页面自行决定内部滚动（如列表页只滚表格）
+  > * {
+    height: 100%;
+    min-height: 0;
+  }
 }
 
 .page-config-form {

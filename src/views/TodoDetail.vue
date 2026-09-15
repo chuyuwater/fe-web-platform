@@ -24,7 +24,7 @@ function goBack() {
     <div class="todo-detail-placeholder">
       <p>待办 ID：{{ id }}</p>
       <p class="tip">
-        暂无详情链接，可通过待办列表中的「待办标题」跳转至业务系统处理。
+        暂无详情链接，可通过任务列表中的「任务标题」跳转至业务系统处理。
       </p>
     </div>
   </div>
