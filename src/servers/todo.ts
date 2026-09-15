@@ -47,8 +47,8 @@ export const TODO_PROCESS_STATE = {
   TODO: 0,
   /** 已办 */
   DONE: 2,
-  /** 办结 */
-  FINISHED: 4,
+  /** 发起 */
+  INITIATED: 4,
   /** 抄送 */
   CC: 8,
 } as const

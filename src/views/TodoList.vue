@@ -376,7 +376,7 @@ onMounted(() => {
               已办
             </Tag>
             <Tag v-else-if="record.processState === 4">
-              办结
+              发起
             </Tag>
             <Tag v-else-if="record.processState === 8">
               抄送
