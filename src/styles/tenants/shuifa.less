@@ -24,6 +24,8 @@
   --login-brand-logo-gap: 40px;
   --login-banner-width: 90px;
   --login-row-gap: 20px;
+  // 账号类型下拉宽度（默认皮肤为 105px）
+  --login-account-select-width: 110px;
 
   // 卡片贴右并留出右边距（默认皮肤为贴右侧全高面板）
   justify-content: flex-end;
@@ -119,9 +121,9 @@
         display: none;
       }
 
-      // 账号类型下拉收窄，为输入框留出更多空间
+      // 账号类型下拉宽度需容纳最长选项「用户账号」
       .account-input-group .account-type-select {
-        width: 96px;
+        width: var(--login-account-select-width);
       }
 
       // 设计稿未包含「点击刷新」浮层
