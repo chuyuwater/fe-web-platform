@@ -37,12 +37,28 @@ pnpm dev
 pnpm build
 ```
 
+### 租户定制构建
+
+品牌相关的差异（站点标题、登录页素材）由构建 mode 决定，配置集中在 `src/config/site.ts`。
+
+```bash
+pnpm build:shuifa   # 水发租户，同 pnpm dev:shuifa 本地调试
+```
+
+新增一个租户只需三步，无需改动业务代码：
+
+1. 素材放 `public/<tenant>/`（`login-bg.png`、`logo-badge.png`、`login-banner.png`）
+2. 新增 `.env.prod.<tenant>` 覆盖 `VITE_APP_TITLE` / `VITE_LOGIN_BG` / `VITE_LOGIN_LOGO` / `VITE_LOGIN_BANNER`
+   （注意该文件不会继承 `.env.prod`，`VITE_APP_ENV` 与 `VITE_PROXY_URL` 需一并补齐）
+3. `package.json` 增加 `dev:<tenant>` / `build:<tenant>`，CI 打 tag `vX.Y.Z-<tenant>` 会自动命中 `build:<tenant>`
+
 ## 📁 项目结构
 
 ```
 src/
 ├── config/
-│   └── apps.ts          # 微应用配置
+│   ├── apps.ts          # 微应用配置
+│   └── site.ts          # 站点/租户品牌配置（标题与登录页素材）
 ├── layouts/
 │   └── MainLayout.vue   # 主布局组件
 ├── router/
