@@ -117,18 +117,33 @@ function unwrapEntity<T extends Record<string, any>>(res: any): T | null {
   return res as T
 }
 
-/** GET /api/flowlong/task/{taskId} */
+/** GET /api/flowlong/task/{taskId}（同 id 并发请求合并为一次） */
+const flowTaskByIdInflight = new Map<string, Promise<Record<string, any> | null>>()
+
 export async function getFlowTaskById(taskId: number | string) {
-  try {
-    const res = await request({
-      url: `/api/flowlong/task/${taskId}`,
-      method: 'get',
-    })
-    return unwrapEntity<Record<string, any>>(res)
-  }
-  catch {
+  const id = String(taskId ?? '').trim()
+  if (!id)
     return null
-  }
+  const cached = flowTaskByIdInflight.get(id)
+  if (cached)
+    return cached
+  const req = (async () => {
+    try {
+      const res = await request({
+        url: `/api/flowlong/task/${id}`,
+        method: 'get',
+      })
+      return unwrapEntity<Record<string, any>>(res)
+    }
+    catch {
+      return null
+    }
+    finally {
+      flowTaskByIdInflight.delete(id)
+    }
+  })()
+  flowTaskByIdInflight.set(id, req)
+  return req
 }
 
 /** POST /api/flowlong/task/{taskId}/complete */

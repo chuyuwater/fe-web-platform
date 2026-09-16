@@ -40,7 +40,7 @@ import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoOpinion, resolveTodoRelateLink, urgeUserTodo } from '@/servers/todo'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
-import { getToken } from '@/utils/storage'
+import { getToken, getUserInfo } from '@/utils/storage'
 
 /** 任务中心 / 消息中心 顶层 Tab */
 const activeMainTab = ref<'todo' | 'message'>('todo')
@@ -354,8 +354,9 @@ async function openTodoDetail(item: TodoItem) {
         appendRelateLinkQuery(url, {
           from: 'home',
           taskId: taskId || undefined,
-          // 业务单据为独立前端，外开时带上 token，避免查阅接口鉴权失败
+          // 业务单据为独立前端，外开时带上鉴权上下文，避免查阅/审批接口 403
           token: getToken() || undefined,
+          orgId: getUserInfo()?.orgId != null ? String(getUserInfo()?.orgId) : undefined,
         }),
         '_blank',
       )
@@ -470,6 +471,7 @@ async function openMessageDetail(item: MsgItem) {
         appendRelateLinkQuery(url, {
           from: 'home',
           token: getToken() || undefined,
+          orgId: getUserInfo()?.orgId != null ? String(getUserInfo()?.orgId) : undefined,
         }),
         '_blank',
       )
@@ -1606,7 +1608,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
                         v-if="activeTodoTab === 'myTodo'"
                         class="action-link"
                         @click="openTodoApprove(record)"
-                      >审批</a>
+                      >处理</a>
                       <Space
                         v-else-if="activeTodoTab === 'initiate_by_me' && (canShowUrge(record) || canShowRecall(record))"
                         :size="8"

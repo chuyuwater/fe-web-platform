@@ -43,6 +43,8 @@ import {
   resolveTodoRelateLink,
   urgeUserTodo,
 } from '@/servers/todo'
+import { appendRelateLinkQuery } from '@/utils/relateLink'
+import { getToken, getUserInfo } from '@/utils/storage'
 
 const router = useRouter()
 const route = useRoute()
@@ -221,7 +223,16 @@ async function goToDetail(record: TodoItem) {
   if (record.relateLink) {
     const url = await resolveTodoRelateLink(record.relateLink, record.id)
     if (url) {
-      window.open(url, '_blank')
+      const taskId = resolveTaskIdFromTodo(record)
+      window.open(
+        appendRelateLinkQuery(url, {
+          from: 'home',
+          taskId: taskId || undefined,
+          token: getToken() || undefined,
+          orgId: getUserInfo()?.orgId != null ? String(getUserInfo()?.orgId) : undefined,
+        }),
+        '_blank',
+      )
       return
     }
   }

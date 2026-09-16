@@ -183,6 +183,8 @@ export async function resolveRecallOpinionRequired(
 
 export async function resolveNodeActionPerms(options: {
   taskId?: string | number | null
+  /** 已拉取的任务，传入则不再重复请求 GET /task/{id} */
+  task?: Record<string, any> | null
   actionPerms?: NodeActionPerms | null
   modelContent?: string | Record<string, unknown> | null
   nodeKey?: string | null
@@ -191,8 +193,8 @@ export async function resolveNodeActionPerms(options: {
     return options.actionPerms
 
   const taskId = options.taskId != null ? String(options.taskId).trim() : ''
-  let task: Record<string, any> | null = null
-  if (taskId) {
+  let task: Record<string, any> | null = options.task ?? null
+  if (!task && taskId) {
     try {
       task = await getFlowTaskById(taskId)
     }

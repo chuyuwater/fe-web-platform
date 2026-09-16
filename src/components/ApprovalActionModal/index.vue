@@ -227,24 +227,24 @@ async function loadNodeActionPerms() {
   ensureOperationEnabled()
 }
 
-watch(() => props.open, (open) => {
-  if (!open) {
-    return
-  }
-  operation.value = 'agree'
-  comment.value = ''
-  selectedUsers.value = []
-  userModalValue.value = []
-  resetRejectConfig()
-  resetCountersignConfig()
-  void loadNodeActionPerms()
-})
-
+/** 打开弹窗或任务上下文变化时只加载一次（避免 open + taskId 同帧双触发） */
 watch(
-  () => [props.taskId, props.actionPerms, props.modelContent, props.nodeKey] as const,
-  () => {
-    if (props.open)
-      void loadNodeActionPerms()
+  () => [props.open, props.taskId, props.actionPerms, props.modelContent, props.nodeKey] as const,
+  (curr, prev) => {
+    const open = curr[0]
+    if (!open)
+      return
+    const prevOpen = prev?.[0]
+    const taskChanged = curr[1] !== prev?.[1]
+    if (!prevOpen || taskChanged) {
+      operation.value = 'agree'
+      comment.value = ''
+      selectedUsers.value = []
+      userModalValue.value = []
+      resetRejectConfig()
+      resetCountersignConfig()
+    }
+    void loadNodeActionPerms()
   },
 )
 

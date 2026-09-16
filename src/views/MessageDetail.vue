@@ -5,6 +5,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getMessageDetail, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
+import { getToken, getUserInfo } from '@/utils/storage'
 
 const route = useRoute()
 const router = useRouter()
@@ -46,7 +47,11 @@ async function openRelateLink(relateLink: string | undefined, msgId: string | un
   const url = await resolveMessageRelateLink(relateLink, msgId)
   if (url) {
     window.open(
-      appendRelateLinkQuery(url, { from: 'home' }),
+      appendRelateLinkQuery(url, {
+        from: 'home',
+        token: getToken() || undefined,
+        orgId: getUserInfo()?.orgId != null ? String(getUserInfo()?.orgId) : undefined,
+      }),
       '_blank',
     )
   }
