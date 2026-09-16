@@ -32,6 +32,56 @@ export interface TodoItem {
   srcMenuName?: string
   /** 当前审批人（前端按实例回填） */
   currentApprover?: string
+  /** 审批意见（已办；接口或 originJson 中解析） */
+  comment?: string
+}
+
+/** 解析已办审批意见：接口直出字段优先，其次 originJson 内变量 */
+export function resolveTodoOpinion(item?: TodoItem | Record<string, any> | null): string {
+  if (!item)
+    return ''
+  const raw = item as Record<string, any>
+  const direct = String(raw.comment ?? raw.opinion ?? raw.approveOpinion ?? '').trim()
+  if (direct)
+    return direct
+  const origin = raw.originJson ?? raw.origin_json
+  if (!origin)
+    return ''
+  try {
+    const parsed = typeof origin === 'string' ? JSON.parse(origin) : origin
+    if (!parsed || typeof parsed !== 'object')
+      return ''
+    const variable = (parsed as any).variable ?? parsed
+    const fromVar = typeof variable === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(variable)
+          }
+          catch {
+            return null
+          }
+        })()
+      : variable
+    if (fromVar && typeof fromVar === 'object') {
+      return String(
+        (fromVar as any).opinion
+        ?? (fromVar as any).comment
+        ?? (fromVar as any).remark
+        ?? (fromVar as any).approveOpinion
+        ?? '',
+      ).trim()
+    }
+    return String(
+      (parsed as any).opinion
+      ?? (parsed as any).comment
+      ?? (parsed as any).remark
+      ?? (parsed as any).approveOpinion
+      ?? '',
+    ).trim()
+  }
+  catch {
+    return ''
+  }
 }
 
 /** 待办来源应用（下拉选项，与任务中心 / 后端 SourceAppDTO 一致） */

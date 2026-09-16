@@ -35,6 +35,7 @@ import {
   getTodoSourceApps,
   getTodoStatusChipOptions,
   getTodoTaskStatusColor,
+  resolveTodoOpinion,
   resolveTodoRelateLink,
   TODO_INSTANCE_EVENT_STATE,
   TODO_VIEW_STATUS_LABEL,
@@ -390,6 +391,7 @@ const columns = computed<TableColumnsType>(() => {
       initiatorCol,
       startCol,
       { title: '处理时间', dataIndex: 'updateTime', key: 'updateTime', width: 160 },
+      { title: '审批意见', key: 'comment', width: 180, ellipsis: true },
       statusCol,
     ]
   }
@@ -397,8 +399,6 @@ const columns = computed<TableColumnsType>(() => {
     return [
       indexCol,
       titleCol,
-      appCol,
-      docCol,
       startCol,
       { title: '当前审批人', dataIndex: 'currentApprover', key: 'currentApprover', width: 120, ellipsis: true },
       { title: '当前节点', dataIndex: 'todoContent', key: 'todoContent', width: 140, ellipsis: true },
@@ -571,6 +571,9 @@ onMounted(() => {
               </template>
               <template v-else-if="column.key === 'todoContent'">
                 {{ record.todoContent || '-' }}
+              </template>
+              <template v-else-if="column.key === 'comment'">
+                {{ resolveTodoOpinion(record) || '-' }}
               </template>
               <template v-else-if="column.key === 'sendTime'">
                 {{ formatDateTime(record.sendTime) }}

@@ -36,7 +36,7 @@ import { revokeFlowInstance } from '@/servers/flowInstance'
 import { enrichTodosCurrentApprover, resolveInstanceIdFromTodo, resolveTaskIdFromTodo } from '@/servers/flowTask'
 import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
-import { getTodoList, getTodoQueryByTab, resolveTodoRelateLink, urgeUserTodo } from '@/servers/todo'
+import { getTodoList, getTodoQueryByTab, resolveTodoOpinion, resolveTodoRelateLink, urgeUserTodo } from '@/servers/todo'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
 import { getToken } from '@/utils/storage'
 
@@ -119,12 +119,12 @@ const todoColumns = computed(() => {
         width: 130,
         customRender: ({ text, record }: any) => formatDateTime(text || record?.sendTime),
       },
+      { title: '审批意见', key: 'comment', width: 140, ellipsis: true },
     ]
   }
   if (activeTodoTab.value === 'initiate_by_me') {
     return [
       titleCol,
-      sourceCol,
       startCol,
       { title: '当前审批人', dataIndex: 'currentApprover', key: 'currentApprover', width: 110, ellipsis: true },
       actionCol,
@@ -1585,6 +1585,9 @@ function pieStyle(data: { percent: number, color: string }[]) {
                     </template>
                     <template v-else-if="column.key === 'currentApprover'">
                       {{ record.currentApprover || '-' }}
+                    </template>
+                    <template v-else-if="column.key === 'comment'">
+                      {{ resolveTodoOpinion(record) || '-' }}
                     </template>
                     <template v-else-if="column.key === 'action'">
                       <a

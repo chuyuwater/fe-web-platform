@@ -28,6 +28,31 @@ export async function getFlowInstanceActiveTaskActors(instanceId: number | strin
   }
 }
 
+/**
+ * POST /api/flowlong/instance/list-by-ids
+ * 按实例 ID 批量查询；后端回填 currentApprover
+ */
+export async function listFlowInstancesByIds(instanceIds: Array<number | string>) {
+  const ids = [...new Set(
+    (instanceIds || [])
+      .map(id => Number(id))
+      .filter(id => Number.isFinite(id)),
+  )]
+  if (!ids.length)
+    return [] as Record<string, any>[]
+  try {
+    const res = await request({
+      url: '/api/flowlong/instance/list-by-ids',
+      method: 'post',
+      data: ids,
+    })
+    return unwrapArray<Record<string, any>>(res)
+  }
+  catch {
+    return []
+  }
+}
+
 /** PUT /api/flowlong/instance/{instanceId}/revoke（发起人撤回） */
 export function revokeFlowInstance(
   instanceId: number | string,

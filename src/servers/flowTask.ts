@@ -3,7 +3,7 @@
  */
 import type { ApiResponse } from './index'
 import type { TodoItem } from './todo'
-import { getFlowInstanceActiveTaskActors } from './flowInstance'
+import { listFlowInstancesByIds } from './flowInstance'
 import request from './index'
 
 /**
@@ -65,8 +65,18 @@ export function resolveTaskIdFromTodo(item: TodoItem): string | undefined {
   return fromSrc.taskId
 }
 
+/** 后端 currentApprover 以英文逗号拼接，列表展示统一为顿号 */
+function formatApproverNames(raw?: string | null): string {
+  return String(raw || '')
+    .split(/[,，、]/)
+    .map(s => s.trim())
+    .filter(Boolean)
+    .join('、')
+}
+
 /**
- * 为我发起的列表回填「当前审批人」
+ * 为我发起的列表回填「当前审批人」：
+ * 一次调用 instance/list-by-ids，避免 N 次 active-task-actors
  */
 export async function enrichTodosCurrentApprover(list: TodoItem[]): Promise<TodoItem[]> {
   if (!list.length)
@@ -78,22 +88,14 @@ export async function enrichTodosCurrentApprover(list: TodoItem[]): Promise<Todo
   if (!instanceIds.length)
     return list
 
+  const records = await listFlowInstancesByIds(instanceIds)
   const nameMap = new Map<string, string>()
-  await Promise.all(instanceIds.map(async (instanceId) => {
-    try {
-      const actors = await getFlowInstanceActiveTaskActors(instanceId)
-      const names = [...new Set(
-        (actors || [])
-          .map(a => String(a?.actorName || '').trim())
-          .filter(Boolean),
-      )]
-      if (names.length)
-        nameMap.set(instanceId, names.join('、'))
-    }
-    catch {
-      // ignore
-    }
-  }))
+  for (const row of records) {
+    const id = row?.id != null ? String(row.id) : ''
+    const names = formatApproverNames(row?.currentApprover)
+    if (id && names)
+      nameMap.set(id, names)
+  }
 
   if (!nameMap.size)
     return list
