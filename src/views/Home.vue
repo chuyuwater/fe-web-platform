@@ -28,7 +28,9 @@ import yanQiIcon from '@/assets/svg/延期.svg'
 import wangNianProjectIcon from '@/assets/svg/往年总数.svg'
 import junGongYanShouIcon from '@/assets/svg/竣工验收.svg'
 import yuQiProjectIcon from '@/assets/svg/逾期项目.svg'
+import { resolveRecallOpinionRequired } from '@/components/ApprovalActionModal/actionPerms'
 import ApprovalActionModal from '@/components/ApprovalActionModal/index.vue'
+import RecallActionModal from '@/components/RecallActionModal/index.vue'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import request from '@/servers'
 import { CLIENT_TYPE_PC, getResFromNode, listAppMenuTree, listGrantedApps, listQuickLinks, overwriteQuickLinks } from '@/servers/client'
@@ -56,10 +58,10 @@ const todoListTypes: { key: TodoListType, label: string }[] = [
 ]
 const activeTodoTab = ref<TodoListType>('myTodo')
 
-/** 与任务中心 InstanceEventType 对齐：0 审批中 / 1 已挂起 */
+/** 与任务中心 InstanceState 对齐：0 审批中 / -2 已挂起 */
 const TODO_INSTANCE_STATE = {
   start: 0,
-  suspend: 1,
+  suspend: -2,
 } as const
 
 const todoList = ref<TodoItem[]>([])
@@ -75,6 +77,11 @@ const approveOpen = ref(false)
 const approveTaskId = ref('')
 const approveDurationText = ref('')
 const approveNodeName = ref('')
+
+const recallOpen = ref(false)
+const recallLoading = ref(false)
+const recallInstanceId = ref('')
+const recallOpinionRequired = ref(false)
 
 /** 首页简表：仅对齐任务中心列名，不增删列 */
 const todoColumns = computed(() => {
@@ -425,28 +432,33 @@ async function handleTodoRecall(item: TodoItem) {
     message.warning('缺少流程实例 ID，无法撤回')
     return
   }
-  Modal.confirm({
-    title: '确认撤回',
-    content: '确定撤回该流程吗？撤回后将结束当前审批。',
-    okText: '撤回',
-    cancelText: '取消',
-    async onOk() {
-      try {
-        const res: any = await revokeFlowInstance(instanceId)
-        if (res && typeof res === 'object' && res.status != null && res.status !== 0) {
-          message.error(res.msg || '撤回失败')
-          return Promise.reject(new Error(res.msg || '撤回失败'))
-        }
-        message.success('撤回成功')
-        await fetchTodoList()
-        await refreshTodoCounts()
-      }
-      catch (e: any) {
-        message.error(e?.msg || e?.message || '撤回失败')
-        return Promise.reject(e)
-      }
-    },
-  })
+  recallInstanceId.value = String(instanceId)
+  recallOpinionRequired.value = await resolveRecallOpinionRequired(instanceId)
+  recallOpen.value = true
+}
+
+async function onRecallConfirm(payload: { opinion: string }) {
+  const instanceId = recallInstanceId.value
+  if (!instanceId)
+    return
+  recallLoading.value = true
+  try {
+    const res: any = await revokeFlowInstance(instanceId, { opinion: payload.opinion })
+    if (res && typeof res === 'object' && res.status != null && res.status !== 0) {
+      message.error(res.msg || '撤回失败')
+      return
+    }
+    message.success('撤回成功')
+    recallOpen.value = false
+    await fetchTodoList()
+    await refreshTodoCounts()
+  }
+  catch (e: any) {
+    message.error(e?.msg || e?.message || '撤回失败')
+  }
+  finally {
+    recallLoading.value = false
+  }
 }
 
 async function openMessageDetail(item: MsgItem) {
@@ -2188,6 +2200,13 @@ function pieStyle(data: { percent: number, color: string }[]) {
       :duration-text="approveDurationText"
       :node-name="approveNodeName"
       @success="onTodoApproveSuccess"
+    />
+
+    <RecallActionModal
+      v-model:open="recallOpen"
+      :opinion-required="recallOpinionRequired"
+      :confirm-loading="recallLoading"
+      @confirm="onRecallConfirm"
     />
 
     <Modal

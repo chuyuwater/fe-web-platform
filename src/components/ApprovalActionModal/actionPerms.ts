@@ -147,6 +147,40 @@ async function getFlowInstanceExt(instanceId: number | string) {
   }
 }
 
+/**
+ * 解析开始节点撤回操作是否要求审批意见
+ * （actionPerms.recall.opinionRequired）
+ */
+export async function resolveRecallOpinionRequired(
+  instanceId?: string | number | null,
+): Promise<boolean> {
+  const id = instanceId != null ? String(instanceId).trim() : ''
+  if (!id)
+    return false
+  try {
+    const ext = await getFlowInstanceExt(id)
+    const root = parseNodeConfig(ext?.modelContent)
+    const raw = (root as any)?.actionPerms
+      ?? (root as any)?.extendConfig?.actionPerms
+    const perms = typeof raw === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(raw)
+          }
+          catch {
+            return null
+          }
+        })()
+      : raw
+    if (perms && typeof perms === 'object')
+      return Boolean(perms.recall?.opinionRequired)
+  }
+  catch {
+    // ignore
+  }
+  return false
+}
+
 export async function resolveNodeActionPerms(options: {
   taskId?: string | number | null
   actionPerms?: NodeActionPerms | null

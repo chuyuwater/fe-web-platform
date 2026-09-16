@@ -206,14 +206,33 @@ export const DONE_TASK_STATUS_OPTIONS = [
   { label: '已撤回', value: TODO_RESULT_STATE.withdraw },
 ]
 
+/** 我发起的：对齐流程实例 InstanceState（已终止=5） */
+export const INITIATED_INSTANCE_STATE = {
+  running: 0,
+  approved: 1,
+  rejected: 2,
+  revoked: 3,
+  terminated: 5,
+  suspended: -2,
+} as const
+
+export const INITIATED_INSTANCE_STATE_LABEL: Record<number, string> = {
+  [INITIATED_INSTANCE_STATE.running]: '审批中',
+  [INITIATED_INSTANCE_STATE.approved]: '审批通过',
+  [INITIATED_INSTANCE_STATE.rejected]: '审批拒绝',
+  [INITIATED_INSTANCE_STATE.revoked]: '已撤回',
+  [INITIATED_INSTANCE_STATE.terminated]: '已终止',
+  [INITIATED_INSTANCE_STATE.suspended]: '已挂起',
+}
+
 export const INITIATED_STATUS_OPTIONS = [
   { label: '全部', value: undefined as number | undefined },
-  { label: '审批中', value: TODO_INSTANCE_EVENT_STATE.start },
-  { label: '审批通过', value: TODO_INSTANCE_EVENT_STATE.end },
-  { label: '审批拒绝', value: TODO_INSTANCE_EVENT_STATE.rejectComplete },
-  { label: '已撤回', value: TODO_INSTANCE_EVENT_STATE.revokeComplete },
-  { label: '已终止', value: TODO_INSTANCE_EVENT_STATE.forceComplete },
-  { label: '已挂起', value: TODO_INSTANCE_EVENT_STATE.suspend },
+  { label: '审批中', value: INITIATED_INSTANCE_STATE.running },
+  { label: '审批通过', value: INITIATED_INSTANCE_STATE.approved },
+  { label: '审批拒绝', value: INITIATED_INSTANCE_STATE.rejected },
+  { label: '已撤回', value: INITIATED_INSTANCE_STATE.revoked },
+  { label: '已终止', value: INITIATED_INSTANCE_STATE.terminated },
+  { label: '已挂起', value: INITIATED_INSTANCE_STATE.suspended },
 ]
 
 export const CC_STATUS_OPTIONS = [
@@ -239,7 +258,9 @@ export function getTodoStatusChipOptions(tab: TodoListType) {
 export function getInitiatedStatusLabel(status?: number) {
   if (status == null)
     return '-'
-  return TODO_INSTANCE_EVENT_STATE_LABEL[status] ?? String(status)
+  return INITIATED_INSTANCE_STATE_LABEL[status]
+    ?? TODO_INSTANCE_EVENT_STATE_LABEL[status]
+    ?? String(status)
 }
 
 export function getResultStateLabel(resultState?: number | null) {
@@ -275,16 +296,24 @@ export function getDoneTaskStatusColor(status?: number) {
 export function getInitiatedStatusColor(status?: number) {
   if (status == null)
     return 'default'
-  if (status === TODO_INSTANCE_EVENT_STATE.start)
+  if (status === INITIATED_INSTANCE_STATE.running)
     return 'orange'
+  if (status === INITIATED_INSTANCE_STATE.approved)
+    return 'success'
+  if (status === INITIATED_INSTANCE_STATE.rejected)
+    return 'error'
+  if (status === INITIATED_INSTANCE_STATE.revoked)
+    return 'default'
+  if (status === INITIATED_INSTANCE_STATE.terminated)
+    return 'magenta'
+  if (status === INITIATED_INSTANCE_STATE.suspended)
+    return 'purple'
   if (status === TODO_INSTANCE_EVENT_STATE.end || status === TODO_INSTANCE_EVENT_STATE.autoComplete)
     return 'success'
   if (status === TODO_INSTANCE_EVENT_STATE.rejectComplete || status === TODO_INSTANCE_EVENT_STATE.autoReject)
     return 'error'
   if (status === TODO_INSTANCE_EVENT_STATE.forceComplete || status === TODO_INSTANCE_EVENT_STATE.timeoutComplete)
     return 'magenta'
-  if (status === TODO_INSTANCE_EVENT_STATE.suspend)
-    return 'purple'
   return 'default'
 }
 

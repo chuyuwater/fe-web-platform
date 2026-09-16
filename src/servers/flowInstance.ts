@@ -56,9 +56,12 @@ export async function listFlowInstancesByIds(instanceIds: Array<number | string>
 /** PUT /api/flowlong/instance/{instanceId}/revoke（发起人撤回） */
 export function revokeFlowInstance(
   instanceId: number | string,
+  params?: { opinion?: string },
 ): Promise<ApiResponse<boolean> | boolean> {
+  const opinion = params?.opinion?.trim()
   return request({
     url: `/api/flowlong/instance/${instanceId}/revoke`,
     method: 'put',
+    data: opinion ? { opinion } : undefined,
   })
 }
