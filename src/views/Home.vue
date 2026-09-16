@@ -52,7 +52,7 @@ const todoListTypes: { key: TodoListType, label: string }[] = [
   { key: 'myTodo', label: '我的待办' },
   { key: 'my_done', label: '我的已办' },
   { key: 'initiate_by_me', label: '我发起的' },
-  { key: 'sendToMe', label: '传送我的' },
+  { key: 'sendToMe', label: '抄送我的' },
 ]
 const activeTodoTab = ref<TodoListType>('myTodo')
 
@@ -136,7 +136,7 @@ const todoColumns = computed(() => {
     initiatorCol,
     startCol,
     {
-      title: '传送时间',
+      title: '抄送时间',
       dataIndex: 'sendTime',
       key: 'ccTime',
       width: 130,

@@ -28,6 +28,8 @@ export interface TodoItem {
   urgeFlag?: number
   /** 流程实例状态（对齐 flowlong InstanceEventType） */
   instanceState?: number
+  /** 处置结果，字典 TODO_RESULT_STATE */
+  resultState?: number
   /** 来源菜单名称（单据名称） */
   srcMenuName?: string
   /** 当前审批人（前端按实例回填） */
@@ -118,21 +120,58 @@ export const TODO_QUERY_SCOPE = {
   INITIATOR_ME: 'INITIATOR_ME',
 } as const
 
-/** 我的待办：viewState 0 待处理 / 1 处理中 */
-export const TODO_VIEW_STATUS = {
+/** 处置结果：字典 TODO_RESULT_STATE */
+export const TODO_RESULT_STATE = {
+  /** 待处理（未处置 / 空） */
   pending: 0,
-  processing: 1,
+  /** 通过 */
+  approve: 1,
+  /** 拒绝 */
+  reject: 2,
+  /** 转办 */
+  transfer: 3,
+  /** 委派（我的待办「处理中」） */
+  delegate: 4,
+  /** 撤回 */
+  withdraw: 5,
+  /** 拿回 */
+  reclaim: 6,
+  /** 撤销 */
+  revoke: 7,
+  /** 终止 */
+  terminate: 8,
+  /** 自动跳过 */
+  autoSkip: 9,
+} as const
+
+export const TODO_RESULT_STATE_LABEL: Record<number, string> = {
+  [TODO_RESULT_STATE.pending]: '待处理',
+  [TODO_RESULT_STATE.approve]: '已完成',
+  [TODO_RESULT_STATE.reject]: '已拒绝',
+  [TODO_RESULT_STATE.transfer]: '转办',
+  [TODO_RESULT_STATE.delegate]: '处理中',
+  [TODO_RESULT_STATE.withdraw]: '已撤回',
+  [TODO_RESULT_STATE.reclaim]: '拿回',
+  [TODO_RESULT_STATE.revoke]: '已撤销',
+  [TODO_RESULT_STATE.terminate]: '已终止',
+  [TODO_RESULT_STATE.autoSkip]: '自动跳过',
+}
+
+/** 我的待办：resultState 0 待处理 / 4 委派=处理中 */
+export const TODO_VIEW_STATUS = {
+  pending: TODO_RESULT_STATE.pending,
+  processing: TODO_RESULT_STATE.delegate,
 } as const
 
 export const TODO_VIEW_STATUS_LABEL: Record<number, string> = {
-  0: '待处理',
-  1: '处理中',
+  [TODO_RESULT_STATE.pending]: '待处理',
+  [TODO_RESULT_STATE.delegate]: '处理中',
 }
 
 export const TODO_TASK_STATUS_OPTIONS = [
   { label: '全部', value: undefined as number | undefined },
-  { label: '待处理', value: TODO_VIEW_STATUS.pending },
-  { label: '处理中', value: TODO_VIEW_STATUS.processing },
+  { label: '待处理', value: TODO_RESULT_STATE.pending },
+  { label: '处理中', value: TODO_RESULT_STATE.delegate },
 ]
 
 /** 门户 instanceState，对齐 InstanceEventType */
@@ -162,9 +201,9 @@ export const TODO_INSTANCE_EVENT_STATE_LABEL: Record<number, string> = {
 
 export const DONE_TASK_STATUS_OPTIONS = [
   { label: '全部', value: undefined as number | undefined },
-  { label: '已完成', value: TODO_INSTANCE_EVENT_STATE.end },
-  { label: '已拒绝', value: TODO_INSTANCE_EVENT_STATE.rejectComplete },
-  { label: '已撤回', value: TODO_INSTANCE_EVENT_STATE.revokeComplete },
+  { label: '已完成', value: TODO_RESULT_STATE.approve },
+  { label: '已拒绝', value: TODO_RESULT_STATE.reject },
+  { label: '已撤回', value: TODO_RESULT_STATE.withdraw },
 ]
 
 export const INITIATED_STATUS_OPTIONS = [
@@ -177,7 +216,15 @@ export const INITIATED_STATUS_OPTIONS = [
   { label: '已挂起', value: TODO_INSTANCE_EVENT_STATE.suspend },
 ]
 
-export const CC_STATUS_OPTIONS = INITIATED_STATUS_OPTIONS
+export const CC_STATUS_OPTIONS = [
+  { label: '全部', value: undefined as number | undefined },
+  { label: '待处理', value: TODO_RESULT_STATE.pending },
+  { label: '处理中', value: TODO_RESULT_STATE.delegate },
+  { label: '已完成', value: TODO_RESULT_STATE.approve },
+  { label: '已拒绝', value: TODO_RESULT_STATE.reject },
+  { label: '已撤回', value: TODO_RESULT_STATE.withdraw },
+  { label: '已终止', value: TODO_RESULT_STATE.terminate },
+]
 
 export function getTodoStatusChipOptions(tab: TodoListType) {
   if (tab === 'myTodo')
@@ -195,31 +242,33 @@ export function getInitiatedStatusLabel(status?: number) {
   return TODO_INSTANCE_EVENT_STATE_LABEL[status] ?? String(status)
 }
 
+export function getResultStateLabel(resultState?: number | null) {
+  if (resultState == null || resultState === TODO_RESULT_STATE.pending)
+    return TODO_RESULT_STATE_LABEL[TODO_RESULT_STATE.pending]
+  return TODO_RESULT_STATE_LABEL[resultState] ?? String(resultState)
+}
+
 export function getDoneTaskStatusLabel(status?: number, processState?: number) {
-  if (status === TODO_INSTANCE_EVENT_STATE.end || status === TODO_INSTANCE_EVENT_STATE.autoComplete)
-    return '已完成'
-  if (status === TODO_INSTANCE_EVENT_STATE.rejectComplete || status === TODO_INSTANCE_EVENT_STATE.autoReject)
-    return '已拒绝'
-  if (status === TODO_INSTANCE_EVENT_STATE.revokeComplete)
-    return '已撤回'
-  if (status != null && TODO_INSTANCE_EVENT_STATE_LABEL[status] != null)
-    return TODO_INSTANCE_EVENT_STATE_LABEL[status]
+  if (status != null && TODO_RESULT_STATE_LABEL[status] != null)
+    return TODO_RESULT_STATE_LABEL[status]
   if (processState === TODO_PROCESS_STATE.DONE)
     return '已完成'
   return '-'
 }
 
-export function getTodoTaskStatusColor(viewState?: number) {
-  if (viewState === TODO_VIEW_STATUS.processing)
+export function getTodoTaskStatusColor(resultState?: number) {
+  if (resultState === TODO_RESULT_STATE.delegate)
     return 'orange'
   return 'default'
 }
 
 export function getDoneTaskStatusColor(status?: number) {
-  if (status === TODO_INSTANCE_EVENT_STATE.end || status === TODO_INSTANCE_EVENT_STATE.autoComplete)
+  if (status === TODO_RESULT_STATE.approve || status === TODO_RESULT_STATE.autoSkip)
     return 'success'
-  if (status === TODO_INSTANCE_EVENT_STATE.rejectComplete || status === TODO_INSTANCE_EVENT_STATE.autoReject)
+  if (status === TODO_RESULT_STATE.reject)
     return 'error'
+  if (status === TODO_RESULT_STATE.delegate)
+    return 'orange'
   return 'default'
 }
 
@@ -286,9 +335,12 @@ export function getTodoList(params: {
   srcApp?: string[]
   viewState?: number
   instanceState?: number
+  resultState?: number
   todoType?: number
   sendTimeStart?: string
   sendTimeEnd?: string
+  createTimeStart?: string
+  createTimeEnd?: string
 }): Promise<{ list: TodoItem[], total: number, page?: number, size?: number }> {
   const query: Record<string, any> = {
     page: params.page ?? 1,
@@ -306,12 +358,18 @@ export function getTodoList(params: {
     query.viewState = params.viewState
   if (params.instanceState !== undefined && params.instanceState !== null)
     query.instanceState = params.instanceState
+  if (params.resultState !== undefined && params.resultState !== null)
+    query.resultState = params.resultState
   if (params.todoType !== undefined && params.todoType !== null)
     query.todoType = params.todoType
   if (params.sendTimeStart)
     query.sendTimeStart = params.sendTimeStart
   if (params.sendTimeEnd)
     query.sendTimeEnd = params.sendTimeEnd
+  if (params.createTimeStart)
+    query.createTimeStart = params.createTimeStart
+  if (params.createTimeEnd)
+    query.createTimeEnd = params.createTimeEnd
   if (params.srcApp?.length)
     query.srcApp = params.srcApp
   return request({

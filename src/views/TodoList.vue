@@ -30,6 +30,7 @@ import {
   getDoneTaskStatusLabel,
   getInitiatedStatusColor,
   getInitiatedStatusLabel,
+  getResultStateLabel,
   getTodoList,
   getTodoQueryByTab,
   getTodoSourceApps,
@@ -38,7 +39,6 @@ import {
   resolveTodoOpinion,
   resolveTodoRelateLink,
   TODO_INSTANCE_EVENT_STATE,
-  TODO_VIEW_STATUS_LABEL,
   urgeUserTodo,
 } from '@/servers/todo'
 
@@ -50,7 +50,7 @@ const todoTabOptions: { key: TodoListType, label: string }[] = [
   { key: 'myTodo', label: '我的待办' },
   { key: 'my_done', label: '我的已办' },
   { key: 'initiate_by_me', label: '我发起的' },
-  { key: 'sendToMe', label: '传送我的' },
+  { key: 'sendToMe', label: '抄送我的' },
 ]
 const activeTodoTab = ref<TodoListType>('myTodo')
 
@@ -113,18 +113,18 @@ async function fetchTodoList() {
     }
     if (timeRange.value?.length === 2) {
       const [start, end] = timeRange.value
-      query.sendTimeStart = typeof start?.format === 'function'
+      query.createTimeStart = typeof start?.format === 'function'
         ? start.format('YYYY-MM-DD 00:00:00')
         : undefined
-      query.sendTimeEnd = typeof end?.add === 'function'
+      query.createTimeEnd = typeof end?.add === 'function'
         ? end.add(1, 'day').format('YYYY-MM-DD 00:00:00')
         : (typeof end?.format === 'function' ? end.format('YYYY-MM-DD 23:59:59') : undefined)
     }
     if (status.value !== undefined && status.value !== null) {
-      if (activeTodoTab.value === 'myTodo')
-        query.viewState = status.value
-      else
+      if (activeTodoTab.value === 'initiate_by_me')
         query.instanceState = status.value
+      else
+        query.resultState = status.value
     }
     const res = await getTodoList(query)
     let list = res.list ?? []
@@ -179,23 +179,19 @@ function formatDateTime(val: string | undefined) {
 }
 
 function statusLabel(record: TodoItem) {
-  if (activeTodoTab.value === 'myTodo') {
-    if (record.viewState != null)
-      return TODO_VIEW_STATUS_LABEL[record.viewState] ?? '-'
-    return '待处理'
-  }
-  if (activeTodoTab.value === 'my_done')
-    return getDoneTaskStatusLabel(record.instanceState, record.processState)
-  const state = record.instanceState
-  return getInitiatedStatusLabel(state)
+  if (activeTodoTab.value === 'myTodo')
+    return getResultStateLabel(record.resultState)
+  if (activeTodoTab.value === 'initiate_by_me')
+    return getInitiatedStatusLabel(record.instanceState)
+  return getDoneTaskStatusLabel(record.resultState, record.processState)
 }
 
 function statusColor(record: TodoItem) {
   if (activeTodoTab.value === 'myTodo')
-    return getTodoTaskStatusColor(record.viewState)
-  if (activeTodoTab.value === 'my_done')
-    return getDoneTaskStatusColor(record.instanceState)
-  return getInitiatedStatusColor(record.instanceState)
+    return getTodoTaskStatusColor(record.resultState)
+  if (activeTodoTab.value === 'initiate_by_me')
+    return getInitiatedStatusColor(record.instanceState)
+  return getDoneTaskStatusColor(record.resultState)
 }
 
 function isInitiatedApproving(item: TodoItem) {
@@ -413,7 +409,7 @@ const columns = computed<TableColumnsType>(() => {
     docCol,
     initiatorCol,
     startCol,
-    { title: '传送时间', dataIndex: 'sendTime', key: 'ccTime', width: 160 },
+    { title: '抄送时间', dataIndex: 'sendTime', key: 'ccTime', width: 160 },
     statusCol,
   ]
 })
