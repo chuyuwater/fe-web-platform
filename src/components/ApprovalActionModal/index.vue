@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import type { UserItem } from '@chuyu/component'
+import type { Component } from 'vue'
 import type { NodeActionPerms } from './actionPerms'
+import {
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  FileAddOutlined,
+  RedoOutlined,
+  StopOutlined,
+  UserAddOutlined,
+} from '@ant-design/icons-vue'
 import { UserModal } from '@chuyu/component'
 import { Form, FormItem, Input, message, Modal, Select, Tag } from 'ant-design-vue'
 import { computed, ref, watch } from 'vue'
@@ -90,13 +99,13 @@ const addSignMode = ref<AddSignMode | undefined>()
 /** 任务 variable 中的节点操作权限 */
 const actionPerms = ref<Record<string, any> | null>(null)
 
-const opOptions: { key: ApprovalOp, label: string }[] = [
-  { key: 'agree', label: '同意' },
-  { key: 'transfer', label: '转办' },
-  { key: 'reject', label: '驳回' },
-  { key: 'countersign', label: '加签' },
-  { key: 'delegate', label: '委派' },
-  { key: 'refuse', label: '拒绝' },
+const opOptions: { key: ApprovalOp, label: string, icon: Component }[] = [
+  { key: 'agree', label: '同意', icon: CheckCircleOutlined },
+  { key: 'transfer', label: '转办', icon: RedoOutlined },
+  { key: 'reject', label: '驳回', icon: CloseCircleOutlined },
+  { key: 'countersign', label: '加签', icon: FileAddOutlined },
+  { key: 'delegate', label: '委派', icon: UserAddOutlined },
+  { key: 'refuse', label: '拒绝', icon: StopOutlined },
 ]
 
 /** 仅展示节点允许的操作（未勾选的不出现在按钮组） */
@@ -513,7 +522,8 @@ async function handleOk() {
                 :class="{ 'is-selected': operation === item.key }"
                 @click="selectOperation(item.key)"
               >
-                {{ item.label }}
+                <component :is="item.icon" class="op-btn__icon" />
+                <span>{{ item.label }}</span>
               </button>
             </span>
           </div>
@@ -738,6 +748,10 @@ async function handleOk() {
 }
 
 .op-btn {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 32px;
   font-size: 14px;
@@ -747,6 +761,10 @@ async function handleOk() {
   border: 1px solid #d9d9d9;
   border-radius: 4px;
   transition: all 0.2s;
+
+  &__icon {
+    font-size: 14px;
+  }
 
   &:hover:not(:disabled):not(.is-selected) {
     color: var(--primary-color, #1f4c9c);
