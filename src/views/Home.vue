@@ -40,7 +40,7 @@ import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoOpinion, resolveTodoRelateLink, urgeUserTodo } from '@/servers/todo'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
-import { getToken, getUserInfo } from '@/utils/storage'
+import { getToken } from '@/utils/storage'
 
 /** 任务中心 / 消息中心 顶层 Tab */
 const activeMainTab = ref<'todo' | 'message'>('todo')
@@ -354,9 +354,8 @@ async function openTodoDetail(item: TodoItem) {
         appendRelateLinkQuery(url, {
           from: 'home',
           taskId: taskId || undefined,
-          // 业务单据为独立前端，外开时带上鉴权上下文，避免查阅/审批接口 403
+          // 业务单据为独立前端，外开时带上 token；业务侧已白名单，无需 X-ORG-ID
           token: getToken() || undefined,
-          orgId: getUserInfo()?.orgId != null ? String(getUserInfo()?.orgId) : undefined,
         }),
         '_blank',
       )
@@ -471,7 +470,6 @@ async function openMessageDetail(item: MsgItem) {
         appendRelateLinkQuery(url, {
           from: 'home',
           token: getToken() || undefined,
-          orgId: getUserInfo()?.orgId != null ? String(getUserInfo()?.orgId) : undefined,
         }),
         '_blank',
       )

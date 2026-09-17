@@ -44,7 +44,7 @@ import {
   urgeUserTodo,
 } from '@/servers/todo'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
-import { getToken, getUserInfo } from '@/utils/storage'
+import { getToken } from '@/utils/storage'
 
 const router = useRouter()
 const route = useRoute()
@@ -229,7 +229,6 @@ async function goToDetail(record: TodoItem) {
           from: 'home',
           taskId: taskId || undefined,
           token: getToken() || undefined,
-          orgId: getUserInfo()?.orgId != null ? String(getUserInfo()?.orgId) : undefined,
         }),
         '_blank',
       )
