@@ -31,11 +31,15 @@ const globalStore = useGlobalStore()
 // ===== 租户皮肤 =====
 // 版式由构建 mode 决定（VITE_LOGIN_SKIN），样式统一收敛在 src/styles/tenants/<skin>.less
 
+// 整页回跳 redirect 期间置为 true：此时不渲染登录表单，只展示 loading，避免登录页闪现
+const redirecting = ref(false)
+
 // 登录成功后跳转：若 URL 上带有 redirect 参数（OAuth2 授权流程未登录时由后端写入），
 // 则整页回跳到该地址以继续授权；否则回首页
 function goAfterLogin() {
   const redirect = router.currentRoute.value.query.redirect as string | undefined
   if (redirect) {
+    redirecting.value = true
     // redirect 为完整 URL（同域，如 /api/portal/v1/oauth2/authorize?...），
     // 需整页跳转交由后端继续处理授权流程，vue-router 无法匹配该后端路径。
     // 浏览器整页跳转无法携带 Authorization 头，故把 token 拼到 URL 上，
@@ -52,6 +56,25 @@ function goAfterLogin() {
   }
   router.push('/')
 }
+
+// OAuth2 免登回跳场景：URL 带 redirect（授权页地址）且 localStorage 已有有效 token 时，
+// 说明用户在本平台已经登录过，无需再输用户名/密码，直接携带 token 回跳授权页由后端恢复登录态。
+// 判定放在 setup 阶段同步执行（而非 onMounted），这样首帧就是 loading，不会先闪一下登录页。
+// 用 sessionStorage 标记拦截“token 失效仍被后端退回 /login”的死循环：一旦自动回跳过一次，
+// 再次落到本页就清空标记并展示登录表单，让用户手动登录。
+const redirectParam = router.currentRoute.value.query.redirect as string | undefined
+if (redirectParam) {
+  const autoLoginTriedKey = 'oauth2_auto_login_tried'
+  const existingToken = getToken()
+  if (existingToken && !sessionStorage.getItem(autoLoginTriedKey)) {
+    sessionStorage.setItem(autoLoginTriedKey, '1')
+    goAfterLogin()
+  }
+  else {
+    sessionStorage.removeItem(autoLoginTriedKey)
+  }
+}
+
 // 账号类型（账号/手机号/邮箱）
 const accountType = ref<'account' | 'phone' | 'email'>('account')
 
@@ -1182,23 +1205,6 @@ onMounted(() => {
     // 回填的账号不会触发 input/blur，主动查询其关联租户
     void fetchLoginTenantsByUsername()
   }
-
-  // OAuth2 授权回跳场景：URL 带 redirect（授权页地址）且 localStorage 已有有效 token 时，
-  // 说明用户在本平台已经登录过，无需再输用户名/密码，直接携带 token 回跳授权页由后端恢复登录态。
-  // 用 sessionStorage 标记拦截“token 失效仍被后端退回 /login”的死循环：一旦自动回跳过一次，
-  // 再次落到本页就清空标记并展示登录表单，让用户手动登录。
-  const redirect = router.currentRoute.value.query.redirect as string | undefined
-  if (redirect) {
-    const autoLoginTriedKey = 'oauth2_auto_login_tried'
-    const existingToken = getToken()
-    if (existingToken && !sessionStorage.getItem(autoLoginTriedKey)) {
-      sessionStorage.setItem(autoLoginTriedKey, '1')
-      goAfterLogin()
-    }
-    else {
-      sessionStorage.removeItem(autoLoginTriedKey)
-    }
-  }
 })
 
 // 处理登录
@@ -1405,7 +1411,14 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 </script>
 
 <template>
-  <div class="login-page" :data-skin="LOGIN_SKIN">
+  <!-- 带 redirect 的整页回跳期间（含免登回跳）：只展示 loading，不渲染登录表单 -->
+  <div v-if="redirecting" class="login-redirecting">
+    <Spin size="large" />
+    <p class="login-redirecting-tip">
+      正在跳转，请稍候…
+    </p>
+  </div>
+  <div v-else class="login-page" :data-skin="LOGIN_SKIN">
     <!-- 背景图片 -->
     <img :src="LOGIN_BG" class="login-bg">
 
@@ -2493,6 +2506,23 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 
   .sms-code-input {
     flex: 1;
+  }
+}
+
+.login-redirecting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100vw;
+  height: 100vh;
+  background-color: #f0f2f5;
+
+  .login-redirecting-tip {
+    margin: 0;
+    color: #00000073;
+    font-size: 14px;
   }
 }
 </style>
