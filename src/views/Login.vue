@@ -5,7 +5,7 @@ import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, Safety
 import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin, Steps } from 'ant-design-vue'
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { APP_TITLE, LOGIN_BANNER, LOGIN_BG, LOGIN_LOGO, LOGIN_SKIN } from '@/config/site'
+import { APP_TITLE, LOGIN_ACCOUNT_TYPES, LOGIN_BANNER, LOGIN_BG, LOGIN_LOGO, LOGIN_SHOW_FIRST_LOGIN, LOGIN_SKIN } from '@/config/site'
 import {
   firstLoginSendCode,
   firstLoginSetPassword,
@@ -1461,14 +1461,8 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
               <FormItem name="username" class="form-item-no-margin">
                 <InputGroup compact class="account-input-group">
                   <Select v-model:value="accountType" class="account-type-select" size="large">
-                    <SelectOption value="phone">
-                      手机号
-                    </SelectOption>
-                    <SelectOption value="account">
-                      用户账号
-                    </SelectOption>
-                    <SelectOption value="email">
-                      邮箱
+                    <SelectOption v-for="item in LOGIN_ACCOUNT_TYPES" :key="item.value" :value="item.value">
+                      {{ item.label }}
                     </SelectOption>
                   </Select>
                   <Input v-model:value="formData.username" class="login-input account-input" :placeholder="accountTypePlaceholder" size="large" @blur="handleUsernameBlur">
@@ -1536,7 +1530,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
                   记住账号
                 </Checkbox>
                 <div class="form-links">
-                  <a class="forgot-password" @click.prevent="openFirstLoginModal('')">首次登录</a>
+                  <a v-if="LOGIN_SHOW_FIRST_LOGIN" class="forgot-password" @click.prevent="openFirstLoginModal('')">首次登录</a>
                   <a class="forgot-password" @click.prevent="openForgotModal">忘记密码 ?</a>
                 </div>
               </div>

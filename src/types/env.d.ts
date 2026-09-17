@@ -16,6 +16,10 @@ interface ImportMetaEnv {
   readonly VITE_LOGIN_LOGO?: string
   /** 登录页系统标题图，如不配置默认 /login-banner.png */
   readonly VITE_LOGIN_BANNER?: string
+  /** 可选的账号类型，逗号分隔（phone / account / email），默认全部开放 */
+  readonly VITE_LOGIN_ACCOUNT_TYPES?: string
+  /** 是否展示「首次登录」入口，'false' 即隐藏，默认展示 */
+  readonly VITE_LOGIN_SHOW_FIRST_LOGIN?: string
 }
 
 interface ImportMeta {

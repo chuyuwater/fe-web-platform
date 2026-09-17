@@ -50,6 +50,7 @@ pnpm build:shuifa   # 水发租户，同 pnpm dev:shuifa 本地调试
 1. 素材放 `public/<tenant>/`（`login-bg.png`、`logo-badge.png`、`login-banner.png`）
 2. 新增 `.env.prod.<tenant>` 覆盖 `VITE_APP_TITLE` / `VITE_LOGIN_BG` / `VITE_LOGIN_LOGO` / `VITE_LOGIN_BANNER`
    （注意该文件不会继承 `.env.prod`，`VITE_APP_ENV` 与 `VITE_PROXY_URL` 需一并补齐）
+   可选：`VITE_LOGIN_ACCOUNT_TYPES=phone,account` 裁剪账号类型，`VITE_LOGIN_SHOW_FIRST_LOGIN=false` 隐藏「首次登录」入口
 3. `package.json` 增加 `dev:<tenant>` / `build:<tenant>`，CI 打 tag `vX.Y.Z-<tenant>` 会自动命中 `build:<tenant>`
 
 ## 📁 项目结构

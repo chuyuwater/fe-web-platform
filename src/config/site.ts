@@ -7,6 +7,7 @@
  * 新增一个租户只需三步（无需改动业务代码）：
  * 1. 素材放 public/<tenant>/（login-bg.png、logo-badge.png、login-banner.png）
  * 2. 新增 .env.prod.<tenant> 覆盖 VITE_APP_TITLE / VITE_LOGIN_BG / VITE_LOGIN_LOGO / VITE_LOGIN_BANNER
+ *    （可选覆盖 VITE_LOGIN_ACCOUNT_TYPES / VITE_LOGIN_SHOW_FIRST_LOGIN 裁剪登录方式与入口）
  * 3. package.json 增加 dev:<tenant> / build:<tenant>（CI 打 tag vX.Y.Z-<tenant> 会自动命中 build:<tenant>）
  */
 
@@ -27,3 +28,22 @@ export const LOGIN_LOGO: string = import.meta.env.VITE_LOGIN_LOGO || '/logo-badg
 
 /** 登录页系统标题图 */
 export const LOGIN_BANNER: string = import.meta.env.VITE_LOGIN_BANNER || '/login-banner.png'
+
+/** 账号类型 value -> 展示文案 */
+const ACCOUNT_TYPE_LABELS = {
+  account: '用户账号',
+  phone: '手机号',
+  email: '邮箱',
+} as const
+
+type AccountType = keyof typeof ACCOUNT_TYPE_LABELS
+
+/** 登录页可选的账号类型，默认全部开放，租户可用逗号分隔裁剪（如 phone,account） */
+export const LOGIN_ACCOUNT_TYPES: { value: AccountType, label: string }[] = (import.meta.env.VITE_LOGIN_ACCOUNT_TYPES || 'phone,account,email')
+  .split(',')
+  .map((v: string) => v.trim())
+  .filter((v: string): v is AccountType => v in ACCOUNT_TYPE_LABELS)
+  .map(v => ({ value: v, label: ACCOUNT_TYPE_LABELS[v] }))
+
+/** 是否展示「首次登录」入口，默认展示，租户可置 false 关闭 */
+export const LOGIN_SHOW_FIRST_LOGIN: boolean = import.meta.env.VITE_LOGIN_SHOW_FIRST_LOGIN !== 'false'
