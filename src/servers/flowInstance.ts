@@ -30,13 +30,14 @@ export async function getFlowInstanceActiveTaskActors(instanceId: number | strin
 
 /**
  * POST /api/flowlong/instance/list-by-ids
- * 按实例 ID 批量查询；后端回填 currentApprover
+ * 按实例 ID 批量查询；后端回填 currentApprover。
+ * 雪花 ID 超过 Number.MAX_SAFE_INTEGER，必须以字符串传参，后端 StringToLong 兼容。
  */
 export async function listFlowInstancesByIds(instanceIds: Array<number | string>) {
   const ids = [...new Set(
     (instanceIds || [])
-      .map(id => Number(id))
-      .filter(id => Number.isFinite(id)),
+      .map(id => String(id ?? '').trim())
+      .filter(Boolean),
   )]
   if (!ids.length)
     return [] as Record<string, any>[]
