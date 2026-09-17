@@ -606,7 +606,7 @@ onMounted(() => {
                   v-if="activeTodoTab === 'myTodo'"
                   class="action-link"
                   @click="openTodoApprove(record)"
-                >审批</a>
+                >处理</a>
                 <Space
                   v-else-if="activeTodoTab === 'initiate_by_me' && (canShowUrge(record) || canShowRecall(record))"
                   :size="8"
