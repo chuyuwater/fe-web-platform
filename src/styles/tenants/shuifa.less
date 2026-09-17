@@ -139,4 +139,22 @@
       font-size: 16px;
     }
   }
+
+  // pad / 手机端：取消右侧留白，卡片居中并自适应可用宽度
+  @media (max-width: 1024px) {
+    justify-content: center;
+    padding: 24px;
+
+    .login-form-panel {
+      width: 100%;
+      max-width: var(--login-card-width);
+    }
+  }
+
+  // 手机端：进一步压缩内外边距，避免内容区过窄
+  @media (max-width: 480px) {
+    padding: 16px;
+
+    --login-card-padding: 24px;
+  }
 }
