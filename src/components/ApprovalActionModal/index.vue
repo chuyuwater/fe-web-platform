@@ -13,7 +13,7 @@ import {
 import { UserModal } from '@chuyu/component'
 import { Form, FormItem, Input, message, Modal, Select, Tag } from 'ant-design-vue'
 import { computed, ref, watch } from 'vue'
-import { addActorFlowTask, completeFlowTask, delegateFlowTask, forceCompleteFlowTask, rejectFlowTask, transferFlowTask } from '@/servers/flowTask'
+import { addActorFlowTask, completeFlowTask, delegateFlowTask, rejectFlowTask, transferFlowTask } from '@/servers/flowTask'
 import useGlobalStore from '@/store/global'
 import { resolveNodeActionPerms } from './actionPerms'
 
@@ -443,7 +443,8 @@ async function handleOk() {
       res = await rejectFlowTask(props.taskId, args)
     }
     else if (operation.value === 'refuse') {
-      res = await forceCompleteFlowTask(props.taskId)
+      // 拒绝：与任务中心一致，PUT /task/{id}/reject?termination=true
+      res = await rejectFlowTask(props.taskId, args, { termination: true })
     }
     else if (operation.value === 'countersign') {
       res = await addActorFlowTask(

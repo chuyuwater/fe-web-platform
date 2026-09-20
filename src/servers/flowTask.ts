@@ -188,14 +188,23 @@ export function delegateFlowTask(
   })
 }
 
-/** PUT /api/flowlong/task/{taskId}/reject */
+/**
+ * PUT /api/flowlong/task/{taskId}/reject 驳回 / 拒绝（同一接口，去向由参数决定）
+ * @param options.nodeKey     驳回跳转的目标节点 key；不传则按节点驳回策略兜底回上一节点
+ * @param options.termination true 表示拒绝并终止流程实例
+ */
 export function rejectFlowTask(
   taskId: number | string,
   args?: Record<string, any>,
+  options?: { nodeKey?: string, termination?: boolean },
 ): Promise<ApiResponse<any> | any> {
   return request({
     url: `/api/flowlong/task/${taskId}/reject`,
     method: 'put',
+    params: {
+      nodeKey: options?.nodeKey || undefined,
+      termination: options?.termination ? true : undefined,
+    },
     data: args || {},
   })
 }
