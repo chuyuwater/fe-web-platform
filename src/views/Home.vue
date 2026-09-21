@@ -258,9 +258,12 @@ const canViewIotDashboard = computed(() =>
 async function fetchTodoList() {
   todoLoading.value = true
   try {
-    const query = getTodoQueryByTab(activeTodoTab.value)
+    // 与基础平台任务中心同一套 getTodoQueryByTab（含我发起的 processState=4）
+    const tabQuery = getTodoQueryByTab(activeTodoTab.value)
     const res = await getTodoList({
-      ...query,
+      scope: tabQuery.scope,
+      processState: tabQuery.processState,
+      orderBy: tabQuery.orderBy,
       page: 1,
       size: 5,
     })
@@ -587,7 +590,13 @@ async function refreshTodoCounts() {
     const results = await Promise.allSettled(
       keys.map(async (key) => {
         const q = getTodoQueryByTab(key)
-        const res = await getTodoList({ ...q, page: 1, size: 1 })
+        const res = await getTodoList({
+          scope: q.scope,
+          processState: q.processState,
+          orderBy: q.orderBy,
+          page: 1,
+          size: 1,
+        })
         return { key, total: res.total ?? 0 }
       }),
     )
@@ -1584,7 +1593,7 @@ function pieStyle(data: { percent: number, color: string }[]) {
                   :pagination="false"
                   :loading="false"
                   size="small"
-                  :row-key="(r: TodoItem) => r.id ?? ''"
+                  :row-key="(r: TodoItem) => r.id || resolveInstanceIdFromTodo(r) || `${r.todoTitle || ''}-${r.createTime || ''}`"
                 >
                   <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'todoTitle'">

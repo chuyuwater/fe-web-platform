@@ -112,9 +112,12 @@ async function fetchSourceApps() {
 async function fetchTodoList() {
   loading.value = true
   try {
+    // 与基础平台任务中心同一套 Tab 查询（含我发起的 processState=4）
     const tabQuery = getTodoQueryByTab(activeTodoTab.value)
     const query: Record<string, any> = {
-      ...tabQuery,
+      scope: tabQuery.scope,
+      processState: tabQuery.processState,
+      orderBy: tabQuery.orderBy,
       page: pagination.value.current,
       size: pagination.value.pageSize,
       keyword: keyword.value?.trim() || undefined,

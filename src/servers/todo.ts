@@ -321,8 +321,13 @@ export function getInitiatedStatusColor(status?: number) {
 export type TodoListType = 'myTodo' | 'initiate_by_me' | 'my_done' | 'sendToMe'
 
 /**
- * 按 Tab 生成待办列表查询参数（与后端 UserTodoQueryByMeVO 一致）：scope + processState + orderBy
- * orderBy 规则：多列用逗号分隔，以 "-" 开头为倒序（与 PageVO 一致）
+ * 按 Tab 生成待办列表查询参数。
+ * 必须与基础平台 web-basic-platform/src/servers/todo.ts#getTodoQueryByTab 保持字节级一致：
+ * - 我的待办：TARGET_ME + processState=0 + orderBy=-urge_flag,-create_time
+ * - 我的已办：TARGET_ME + processState=2 + orderBy=-sendTime
+ * - 抄送我的：TARGET_ME + processState=8 + orderBy=-sendTime
+ * - 我发起的：INITIATOR_ME + processState=4 + orderBy=-sendTime
+ *   （缺 processState=4 时同实例多节点会整表混入，首页会出现重复行）
  */
 export function getTodoQueryByTab(tab: TodoListType): {
   scope: string
@@ -334,16 +339,25 @@ export function getTodoQueryByTab(tab: TodoListType): {
       return {
         scope: TODO_QUERY_SCOPE.TARGET_ME,
         processState: TODO_PROCESS_STATE.TODO,
-        // 与基础平台任务中心一致：催办优先，再按创建/接收时间倒序（最新在前）
         orderBy: '-urge_flag,-create_time',
       }
     case 'my_done':
-    case 'initiate_by_me':
+      return {
+        scope: TODO_QUERY_SCOPE.TARGET_ME,
+        processState: TODO_PROCESS_STATE.DONE,
+        orderBy: '-sendTime',
+      }
     case 'sendToMe':
       return {
-        scope: tab === 'initiate_by_me' ? TODO_QUERY_SCOPE.INITIATOR_ME : TODO_QUERY_SCOPE.TARGET_ME,
-        processState: tab === 'initiate_by_me' ? undefined : (tab === 'my_done' ? TODO_PROCESS_STATE.DONE : TODO_PROCESS_STATE.CC),
-        orderBy: '-sendTime', // 发起时间倒序（最新排最前）
+        scope: TODO_QUERY_SCOPE.TARGET_ME,
+        processState: TODO_PROCESS_STATE.CC,
+        orderBy: '-sendTime',
+      }
+    case 'initiate_by_me':
+      return {
+        scope: TODO_QUERY_SCOPE.INITIATOR_ME,
+        processState: TODO_PROCESS_STATE.INITIATED,
+        orderBy: '-sendTime',
       }
     default:
       return { scope: TODO_QUERY_SCOPE.TARGET_ME, orderBy: '-sendTime' }
