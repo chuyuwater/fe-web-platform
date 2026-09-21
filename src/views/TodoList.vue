@@ -226,7 +226,8 @@ async function goToDetail(record: TodoItem) {
       const taskId = resolveTaskIdFromTodo(record)
       window.open(
         appendRelateLinkQuery(url, {
-          from: 'home',
+          from: 'todoList',
+          tab: activeTodoTab.value,
           taskId: taskId || undefined,
           token: getToken() || undefined,
         }),

@@ -353,6 +353,7 @@ async function openTodoDetail(item: TodoItem) {
       window.open(
         appendRelateLinkQuery(url, {
           from: 'home',
+          tab: activeTodoTab.value,
           taskId: taskId || undefined,
           // 业务单据为独立前端，外开时带上 token；业务侧已白名单，无需 X-ORG-ID
           token: getToken() || undefined,
