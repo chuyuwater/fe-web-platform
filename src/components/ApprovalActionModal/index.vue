@@ -58,8 +58,7 @@ type ApprovalOp = 'agree' | 'transfer' | 'reject' | 'countersign' | 'delegate' |
 /** 与设计器 returnBack.rejectTarget 一致：previous / initiator / designated */
 type RejectTarget = 'previous' | 'initiator' | 'designated'
 type ResubmitMode = 'sequential' | 'back_to_reject'
-/** 前加签 before / 后加签 after */
-type AddSignMode = 'before' | 'after'
+/** 加签固定后加签 after */
 
 /** 弹窗操作 → 设计器 actionPerms 字段 */
 const OP_TO_ACTION_PERM: Record<ApprovalOp, string> = {
@@ -116,7 +115,6 @@ const resubmitMode = ref<ResubmitMode>('sequential')
 const rejectNodeKey = ref<string | undefined>()
 const previousNodeOptions = ref<{ label: string, value: string }[]>([])
 const previousNodesLoading = ref(false)
-const addSignMode = ref<AddSignMode | undefined>()
 /** 任务 variable 中的节点操作权限 */
 const actionPerms = ref<Record<string, any> | null>(null)
 /** 当前任务实例 ID / 开始节点 key（驳回目标解析用） */
@@ -142,11 +140,6 @@ const resubmitModeOptions = [
   { label: '回到驳回节点', value: 'back_to_reject' as const },
 ]
 
-const addSignModeOptions = [
-  { label: '前加签', value: 'before' as const },
-  { label: '后加签', value: 'after' as const },
-]
-
 /** 同意：暂不展示指定审批人（后续再做） */
 const showAgreeAssignee = computed(() => false)
 
@@ -166,7 +159,7 @@ const rejectTargetLabel = computed(
   () => REJECT_TARGET_LABELS[rejectTarget.value] || REJECT_TARGET_LABELS.initiator,
 )
 
-/** 加签：加签方式 + 加签对象 */
+/** 加签：加签对象（固定后加签） */
 const showCountersignConfig = computed(() => operation.value === 'countersign')
 
 /** 委派：委派对象（单选用户） */
@@ -246,10 +239,6 @@ function applyRejectConfigFromPerms() {
 function resetRejectConfig() {
   applyRejectConfigFromPerms()
   previousNodeOptions.value = []
-}
-
-function resetCountersignConfig() {
-  addSignMode.value = undefined
 }
 
 function formatPreviousNodeLabel(row: {
@@ -333,7 +322,6 @@ watch(
       selectedUsers.value = []
       userModalValue.value = []
       resetRejectConfig()
-      resetCountersignConfig()
     }
     void loadNodeActionPerms()
   },
@@ -343,7 +331,6 @@ watch(operation, (op) => {
   selectedUsers.value = []
   userModalValue.value = []
   resetRejectConfig()
-  resetCountersignConfig()
   if (op === 'reject' && rejectTarget.value === 'designated')
     void loadPreviousNodes()
 })
@@ -405,7 +392,6 @@ function resetForm() {
   selectedUsers.value = []
   userModalValue.value = []
   resetRejectConfig()
-  resetCountersignConfig()
 }
 
 function handleCancel() {
@@ -523,10 +509,6 @@ async function handleOk() {
     return
   }
   if (operation.value === 'countersign') {
-    if (!addSignMode.value) {
-      message.warning('请选择加签方式')
-      return
-    }
     if (!selectedUsers.value.length) {
       message.warning('请选择加签对象')
       return
@@ -587,7 +569,7 @@ async function handleOk() {
           actorType: 0,
         })),
         {
-          addSignMode: addSignMode.value,
+          addSignMode: 'after',
           opinion: comment.value.trim(),
         },
       )
@@ -753,23 +735,10 @@ async function handleOk() {
           />
         </FormItem>
 
-        <FormItem v-if="showCountersignConfig" required>
-          <template #label>
-            加签方式
-          </template>
-          <div class="countersign-field">
-            <Select
-              v-model:value="addSignMode"
-              :options="addSignModeOptions"
-              placeholder="请选择"
-              allow-clear
-              style="width: 100%"
-            />
-            <div class="countersign-hint">
-              前加签后，流程先经过被加签人，再由当前审批人处理；后加签后，流程会执行同意并加签
-            </div>
-          </div>
-        </FormItem>
+        <!-- 加签：固定后加签，仅选加签对象 -->
+        <div v-if="showCountersignConfig" class="countersign-hint">
+          加签后，流程会执行同意并加签
+        </div>
         <FormItem v-if="showCountersignConfig" required>
           <template #label>
             加签对象
@@ -986,12 +955,9 @@ async function handleOk() {
   color: rgb(0 0 0 / 45%);
 }
 
-.countersign-field {
-  width: 100%;
-}
-
 .countersign-hint {
-  margin-top: 6px;
+  /* 与表单 label-col 110px 对齐，使文案左缘与下拉框左缘一致 */
+  margin: 0 0 8px 110px;
   font-size: 12px;
   line-height: 1.5;
   color: rgb(0 0 0 / 45%);
