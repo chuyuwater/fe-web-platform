@@ -13,7 +13,16 @@ import {
 import { UserModal } from '@chuyu/component'
 import { Form, FormItem, Input, message, Modal, Select, Tag } from 'ant-design-vue'
 import { computed, ref, watch } from 'vue'
-import { addActorFlowTask, completeFlowTask, delegateFlowTask, rejectFlowTask, transferFlowTask } from '@/servers/flowTask'
+import { getFlowInstanceExt } from '@/servers/flowInstance'
+import {
+  addActorFlowTask,
+  completeFlowTask,
+  delegateFlowTask,
+  getFlowTaskById,
+  getPreviousNodes,
+  rejectFlowTask,
+  transferFlowTask,
+} from '@/servers/flowTask'
 import useGlobalStore from '@/store/global'
 import { resolveNodeActionPerms } from './actionPerms'
 
@@ -28,7 +37,9 @@ const props = defineProps<{
   durationText?: string
   /** 当前/下一节点名称（指定审批人左侧只读展示） */
   nodeName?: string
-  /** 驳回到任意历史节点时的可选列表 */
+  /**
+   * @deprecated 驳回指定节点改走 GET /previous-nodes，保留 prop 仅为兼容旧调用方
+   */
   historyNodes?: ApprovalHistoryNodeOption[]
   /** 详情页可直接传入当前节点操作权限（优先于任务 variable） */
   actionPerms?: NodeActionPerms | null
@@ -44,7 +55,8 @@ const emit = defineEmits<{
 }>()
 
 type ApprovalOp = 'agree' | 'transfer' | 'reject' | 'countersign' | 'delegate' | 'refuse'
-type RejectTarget = 'previous' | 'initiator' | 'history'
+/** 与设计器 returnBack.rejectTarget 一致：previous / initiator / designated */
+type RejectTarget = 'previous' | 'initiator' | 'designated'
 type ResubmitMode = 'sequential' | 'back_to_reject'
 /** 前加签 before / 后加签 after */
 type AddSignMode = 'before' | 'after'
@@ -85,6 +97,13 @@ const DEFAULT_OP_ENABLED: Record<ApprovalOp, boolean> = {
 /** 设计器锁定：同意 / 拒绝始终可用 */
 const LOCKED_ALWAYS_ON = new Set<ApprovalOp>(['agree', 'refuse'])
 
+/** 设计器驳回位置文案（只读展示） */
+const REJECT_TARGET_LABELS: Record<RejectTarget, string> = {
+  previous: '驳回到上一节点',
+  initiator: '驳回到发起人',
+  designated: '驳回到指定节点',
+}
+
 const globalStore = useGlobalStore()
 const submitting = ref(false)
 const operation = ref<ApprovalOp>('agree')
@@ -94,10 +113,15 @@ const userModalOpen = ref(false)
 const userModalValue = ref<UserItem[]>([])
 const rejectTarget = ref<RejectTarget>('initiator')
 const resubmitMode = ref<ResubmitMode>('sequential')
-const historyNodeKey = ref<string | undefined>()
+const rejectNodeKey = ref<string | undefined>()
+const previousNodeOptions = ref<{ label: string, value: string }[]>([])
+const previousNodesLoading = ref(false)
 const addSignMode = ref<AddSignMode | undefined>()
 /** 任务 variable 中的节点操作权限 */
 const actionPerms = ref<Record<string, any> | null>(null)
+/** 当前任务实例 ID / 开始节点 key（驳回目标解析用） */
+const taskInstanceId = ref<string | undefined>()
+const startNodeKey = ref<string | undefined>()
 
 const opOptions: { key: ApprovalOp, label: string, icon: Component }[] = [
   { key: 'agree', label: '同意', icon: CheckCircleOutlined },
@@ -112,12 +136,6 @@ const opOptions: { key: ApprovalOp, label: string, icon: Component }[] = [
 const visibleOpOptions = computed(() =>
   opOptions.filter(item => isOpEnabled(item.key)),
 )
-
-const rejectTargetOptions = [
-  { label: '驳回到上一步', value: 'previous' as const },
-  { label: '驳回到发起人', value: 'initiator' as const },
-  { label: '驳回到任意历史节点', value: 'history' as const },
-]
 
 const resubmitModeOptions = [
   { label: '按顺序审批', value: 'sequential' as const },
@@ -137,6 +155,16 @@ const showTransferTarget = computed(() => operation.value === 'transfer')
 
 /** 驳回：驳回位置 + 流转方式 */
 const showRejectConfig = computed(() => operation.value === 'reject')
+
+/** 设计器配置为「驳回到指定节点」时，才展示节点选择 */
+const showRejectNodeSelect = computed(
+  () => showRejectConfig.value && rejectTarget.value === 'designated',
+)
+
+/** 驳回位置只读文案（来自节点 actionPerms.returnBack.rejectTarget） */
+const rejectTargetLabel = computed(
+  () => REJECT_TARGET_LABELS[rejectTarget.value] || REJECT_TARGET_LABELS.initiator,
+)
 
 /** 加签：加签方式 + 加签对象 */
 const showCountersignConfig = computed(() => operation.value === 'countersign')
@@ -189,33 +217,93 @@ const displayNodeName = computed(() => String(props.nodeName || '').trim() || '�
 /** 转办/委派单选；加签可多选 */
 const userSelectMultiple = computed(() => operation.value === 'countersign')
 
-const historyNodeOptions = computed(() =>
-  (props.historyNodes || []).map(item => ({
-    label: item.label,
-    value: item.value,
-  })),
-)
-
 const userModalTreeParams = computed(() => {
   return globalStore.userInfo?.orgId
     ? { parentId: globalStore.userInfo.orgId }
     : {}
 })
 
+/** 将设计器 returnBack 配置落到弹窗（驳回位置只读；流转方式作默认值） */
+function applyRejectConfigFromPerms() {
+  const rb = actionPerms.value?.returnBack
+  const rawTarget = String(rb?.rejectTarget || '').trim()
+  if (rawTarget === 'previous' || rawTarget === 'initiator' || rawTarget === 'designated')
+    rejectTarget.value = rawTarget
+  else if (rawTarget === 'history')
+    rejectTarget.value = 'designated'
+  else
+    rejectTarget.value = 'initiator'
+
+  const rawMode = String(rb?.resubmitMode || '').trim()
+  if (rawMode === 'direct' || rawMode === 'back_to_reject')
+    resubmitMode.value = 'back_to_reject'
+  else
+    resubmitMode.value = 'sequential'
+
+  rejectNodeKey.value = undefined
+}
+
 function resetRejectConfig() {
-  rejectTarget.value = 'initiator'
-  resubmitMode.value = 'sequential'
-  historyNodeKey.value = undefined
+  applyRejectConfigFromPerms()
+  previousNodeOptions.value = []
 }
 
 function resetCountersignConfig() {
   addSignMode.value = undefined
 }
 
-async function loadNodeActionPerms() {
+function formatPreviousNodeLabel(row: {
+  nodeKey?: string
+  nodeName?: string
+  actorNames?: string[]
+}) {
+  const name = String(row.nodeName || row.nodeKey || '').trim() || '未命名节点'
+  const actors = (row.actorNames || []).map(s => String(s || '').trim()).filter(Boolean)
+  return actors.length ? `${name}（${actors.join('、')}）` : name
+}
+
+async function loadPreviousNodes() {
+  previousNodeOptions.value = []
+  rejectNodeKey.value = undefined
+  if (!showRejectNodeSelect.value)
+    return
+  const taskId = String(props.taskId || '').trim()
+  if (!taskId)
+    return
+  previousNodesLoading.value = true
   try {
+    const list = await getPreviousNodes(taskId)
+    previousNodeOptions.value = list
+      .map((row) => {
+        const value = String(row.nodeKey || '').trim()
+        if (!value)
+          return null
+        return { label: formatPreviousNodeLabel(row), value }
+      })
+      .filter((item): item is { label: string, value: string } => !!item)
+  }
+  catch {
+    previousNodeOptions.value = []
+  }
+  finally {
+    previousNodesLoading.value = false
+  }
+}
+
+async function loadNodeActionPerms() {
+  actionPerms.value = null
+  taskInstanceId.value = undefined
+  startNodeKey.value = undefined
+  const taskId = String(props.taskId || '').trim()
+  try {
+    let task: Record<string, any> | null = null
+    if (taskId) {
+      task = await getFlowTaskById(taskId)
+      taskInstanceId.value = task?.instanceId != null ? String(task.instanceId) : undefined
+    }
     actionPerms.value = await resolveNodeActionPerms({
-      taskId: props.taskId,
+      taskId: taskId || undefined,
+      task,
       actionPerms: props.actionPerms,
       modelContent: props.modelContent,
       nodeKey: props.nodeKey,
@@ -224,7 +312,10 @@ async function loadNodeActionPerms() {
   catch {
     actionPerms.value = null
   }
+  applyRejectConfigFromPerms()
   ensureOperationEnabled()
+  if (operation.value === 'reject' && rejectTarget.value === 'designated')
+    void loadPreviousNodes()
 }
 
 /** 打开弹窗或任务上下文变化时只加载一次（避免 open + taskId 同帧双触发） */
@@ -248,16 +339,20 @@ watch(
   },
 )
 
-watch(operation, () => {
+watch(operation, (op) => {
   selectedUsers.value = []
   userModalValue.value = []
   resetRejectConfig()
   resetCountersignConfig()
+  if (op === 'reject' && rejectTarget.value === 'designated')
+    void loadPreviousNodes()
 })
 
 watch(rejectTarget, (val) => {
-  if (val !== 'history')
-    historyNodeKey.value = undefined
+  if (val !== 'designated') {
+    rejectNodeKey.value = undefined
+    previousNodeOptions.value = []
+  }
 })
 
 function isBizFailStatus(status: unknown) {
@@ -345,6 +440,43 @@ function removeUser(id: string) {
   selectedUsers.value = selectedUsers.value.filter(item => item.id !== id)
 }
 
+/**
+ * 驳回目标 → 引擎 nodeKey：
+ * 上一步不传（由节点驳回策略兜底回上一节点）、发起人取实例模型开始节点 key、指定节点取所选节点 key
+ */
+async function resolveRejectNodeKey(): Promise<string | undefined> {
+  if (rejectTarget.value === 'designated')
+    return rejectNodeKey.value
+  if (rejectTarget.value === 'initiator')
+    return await loadStartNodeKey()
+  return undefined
+}
+
+/** 解析实例流程模型开始节点 key（驳回到发起人） */
+async function loadStartNodeKey(): Promise<string | undefined> {
+  if (startNodeKey.value)
+    return startNodeKey.value
+  if (!taskInstanceId.value) {
+    const task = await getFlowTaskById(String(props.taskId || '').trim())
+    if (task?.instanceId != null)
+      taskInstanceId.value = String(task.instanceId)
+  }
+  if (!taskInstanceId.value)
+    return undefined
+  try {
+    const ext = await getFlowInstanceExt(taskInstanceId.value)
+    const model = typeof ext?.modelContent === 'string'
+      ? JSON.parse(ext.modelContent)
+      : ext?.modelContent
+    const key = String(model?.nodeConfig?.nodeKey || '').trim()
+    startNodeKey.value = key || undefined
+  }
+  catch {
+    startNodeKey.value = undefined
+  }
+  return startNodeKey.value
+}
+
 /** 审批意见 + 指定审批人 / 驳回参数写入任务参数 Map */
 function buildArgs(): Record<string, any> {
   const args: Record<string, any> = {
@@ -359,8 +491,8 @@ function buildArgs(): Record<string, any> {
   if (operation.value === 'reject') {
     args.rejectTarget = rejectTarget.value
     args.resubmitMode = resubmitMode.value
-    if (rejectTarget.value === 'history' && historyNodeKey.value)
-      args.targetNodeKey = historyNodeKey.value
+    if (rejectTarget.value === 'designated' && rejectNodeKey.value)
+      args.targetNodeKey = rejectNodeKey.value
   }
   return args
 }
@@ -402,15 +534,15 @@ async function handleOk() {
   }
   if (operation.value === 'reject') {
     if (!rejectTarget.value) {
-      message.warning('请选择驳回位置')
+      message.warning('驳回位置未配置')
       return
     }
     if (!resubmitMode.value) {
       message.warning('请选择流转方式')
       return
     }
-    if (rejectTarget.value === 'history' && !historyNodeKey.value) {
-      message.warning('请选择历史节点')
+    if (rejectTarget.value === 'designated' && !rejectNodeKey.value) {
+      message.warning('请选择驳回节点位置')
       return
     }
   }
@@ -440,7 +572,7 @@ async function handleOk() {
       res = await delegateFlowTask(props.taskId, first.id, first.name, args)
     }
     else if (operation.value === 'reject') {
-      res = await rejectFlowTask(props.taskId, args)
+      res = await rejectFlowTask(props.taskId, args, { nodeKey: await resolveRejectNodeKey() })
     }
     else if (operation.value === 'refuse') {
       // 拒绝：与任务中心一致，PUT /task/{id}/reject?termination=true
@@ -587,21 +719,22 @@ async function handleOk() {
           <template #label>
             驳回位置
           </template>
-          <Select
-            v-model:value="rejectTarget"
-            :options="rejectTargetOptions"
-            placeholder="请选择"
+          <Input
+            :value="rejectTargetLabel"
+            readonly
+            disabled
             style="width: 100%"
           />
         </FormItem>
-        <FormItem v-if="showRejectConfig && rejectTarget === 'history'" required>
+        <FormItem v-if="showRejectNodeSelect" required>
           <template #label>
-            历史节点
+            驳回节点位置
           </template>
           <Select
-            v-model:value="historyNodeKey"
-            :options="historyNodeOptions"
-            placeholder="请选择历史节点"
+            v-model:value="rejectNodeKey"
+            :options="previousNodeOptions"
+            :loading="previousNodesLoading"
+            placeholder="请选择驳回节点位置"
             allow-clear
             show-search
             option-filter-prop="label"

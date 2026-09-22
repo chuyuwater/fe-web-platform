@@ -54,6 +54,24 @@ export async function listFlowInstancesByIds(instanceIds: Array<number | string>
   }
 }
 
+/** GET /api/flowlong/instance/{instanceId}/ext 实例扩展信息（含流程模型 modelContent） */
+export async function getFlowInstanceExt(instanceId: number | string) {
+  try {
+    const res = await request({
+      url: `/api/flowlong/instance/${instanceId}/ext`,
+      method: 'get',
+    }) as any
+    if (res?.data && typeof res.data === 'object' && !Array.isArray(res.data))
+      return res.data as Record<string, any>
+    if (res && typeof res === 'object' && ('modelContent' in res || 'id' in res))
+      return res as Record<string, any>
+    return null
+  }
+  catch {
+    return null
+  }
+}
+
 /** PUT /api/flowlong/instance/{instanceId}/revoke（发起人撤回） */
 export function revokeFlowInstance(
   instanceId: number | string,

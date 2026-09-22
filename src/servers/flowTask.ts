@@ -209,6 +209,29 @@ export function rejectFlowTask(
   })
 }
 
+/** 驳回可选前置节点 */
+export interface RejectPreviousNode {
+  nodeKey?: string
+  nodeName?: string
+  actorNames?: string[]
+  lastFinishTime?: string
+}
+
+/** GET /api/flowlong/task/{taskId}/previous-nodes */
+export async function getPreviousNodes(
+  taskId: number | string,
+): Promise<RejectPreviousNode[]> {
+  const id = String(taskId || '').trim()
+  if (!id)
+    return []
+  const res: any = await request({
+    url: `/api/flowlong/task/${id}/previous-nodes`,
+    method: 'get',
+  })
+  const data = res?.data ?? res
+  return Array.isArray(data) ? data : []
+}
+
 /** DELETE /api/flowlong/task/{taskId}/force-complete */
 export function forceCompleteFlowTask(
   taskId: number | string,
