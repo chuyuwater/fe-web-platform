@@ -569,7 +569,6 @@ async function handleOk() {
           actorType: 0,
         })),
         {
-          addSignMode: 'after',
           opinion: comment.value.trim(),
         },
       )
