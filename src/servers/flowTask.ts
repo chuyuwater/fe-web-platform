@@ -246,14 +246,10 @@ export function forceCompleteFlowTask(
 export function addActorFlowTask(
   taskId: number | string,
   taskActors: Array<{ actorId: string, actorName: string, actorType?: number }>,
-  options?: { addSignMode?: 'before' | 'after', opinion?: string },
 ): Promise<ApiResponse<boolean> | boolean> {
   return request({
     url: `/api/flowlong/task/${taskId}/add-actor`,
     method: 'put',
-    params: {
-      addSignMode: options?.addSignMode,
-    },
     data: taskActors,
   })
 }
