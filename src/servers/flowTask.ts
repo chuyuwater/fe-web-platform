@@ -190,6 +190,9 @@ export function delegateFlowTask(
 
 /**
  * PUT /api/flowlong/task/{taskId}/reject 驳回 / 拒绝（同一接口，去向由参数决定）
+ * @param taskId  任务 ID
+ * @param args    驳回请求体参数
+ * @param options 驳回选项
  * @param options.nodeKey     驳回跳转的目标节点 key；不传则按节点驳回策略兜底回上一节点
  * @param options.termination true 表示拒绝并终止流程实例
  */
@@ -242,14 +245,33 @@ export function forceCompleteFlowTask(
   })
 }
 
-/** PUT /api/flowlong/task/{taskId}/add-actor */
+/**
+ * PUT /api/flowlong/task/{taskId}/add-actor 加签
+ * @param taskId      任务 ID
+ * @param taskActors  追加的加签人列表
+ * @param options     加签选项
+ * @param options.addSignMode        加签模式：缺省=任务级加签；before=前加签；after=后加签
+ * @param options.completeCurrentTask 任务级加签时，加签成功后当前用户是否同时办结本任务（执行同意主链路）
+ * @param options.args               办结参数（审批意见等），completeCurrentTask=true 时以 argsJson 透传给后端
+ */
 export function addActorFlowTask(
   taskId: number | string,
   taskActors: Array<{ actorId: string, actorName: string, actorType?: number }>,
+  options?: {
+    addSignMode?: string
+    completeCurrentTask?: boolean
+    args?: Record<string, any>
+  },
 ): Promise<ApiResponse<boolean> | boolean> {
+  const args = options?.args
   return request({
     url: `/api/flowlong/task/${taskId}/add-actor`,
     method: 'put',
+    params: {
+      addSignMode: options?.addSignMode || undefined,
+      completeCurrentTask: options?.completeCurrentTask ? true : undefined,
+      argsJson: args && Object.keys(args).length ? JSON.stringify(args) : undefined,
+    },
     data: taskActors,
   })
 }
