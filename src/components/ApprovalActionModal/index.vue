@@ -13,7 +13,7 @@ import {
 import { UserModal } from '@chuyu/component'
 import { Form, FormItem, Input, message, Modal, Select, Tag } from 'ant-design-vue'
 import { computed, ref, watch } from 'vue'
-import { getFlowInstanceExt } from '@/servers/flowInstance'
+import { getFlowInstanceActiveTaskActors, getFlowInstanceExt } from '@/servers/flowInstance'
 import {
   addActorFlowTask,
   completeFlowTask,
@@ -120,6 +120,8 @@ const actionPerms = ref<Record<string, any> | null>(null)
 /** 当前任务实例 ID / 开始节点 key（驳回目标解析用） */
 const taskInstanceId = ref<string | undefined>()
 const startNodeKey = ref<string | undefined>()
+/** 当前节点全部活动审批人（转办/加签选人时置灰） */
+const currentNodeActors = ref<UserItem[]>([])
 
 const opOptions: { key: ApprovalOp, label: string, icon: Component }[] = [
   { key: 'agree', label: '同意', icon: CheckCircleOutlined },
@@ -210,11 +212,68 @@ const displayNodeName = computed(() => String(props.nodeName || '').trim() || '�
 /** 转办/委派单选；加签可多选 */
 const userSelectMultiple = computed(() => operation.value === 'countersign')
 
+/** 转办/加签：当前节点审批人不可选 */
+const userModalDisabledValue = computed(() => {
+  if (operation.value !== 'transfer' && operation.value !== 'countersign')
+    return []
+  return currentNodeActors.value
+})
+
 const userModalTreeParams = computed(() => {
   return globalStore.userInfo?.orgId
     ? { parentId: globalStore.userInfo.orgId }
     : {}
 })
+
+/** 仅按用户 id 锁定（disabledValue 常无 orgId，默认 orgScope 匹配会失效） */
+function matchUserById(left: UserItem, right: UserItem) {
+  const a = String(left?.id || '').trim()
+  const b = String(right?.id || '').trim()
+  return !!a && a === b
+}
+
+function mapActorToUserItem(raw: Record<string, any>): UserItem | null {
+  const id = String(raw.actorId ?? raw.actor_id ?? raw.id ?? '').trim()
+  if (!id)
+    return null
+  const realName = String(raw.actorName ?? raw.actor_name ?? raw.realName ?? id).trim() || id
+  return { id, realName } as UserItem
+}
+
+async function loadCurrentNodeActors(task?: Record<string, any> | null) {
+  currentNodeActors.value = []
+  const instanceId = task?.instanceId != null
+    ? String(task.instanceId)
+    : (taskInstanceId.value || '')
+  const seen = new Set<string>()
+  const list: UserItem[] = []
+
+  const push = (item: UserItem | null) => {
+    if (!item?.id || seen.has(item.id))
+      return
+    seen.add(item.id)
+    list.push(item)
+  }
+
+  if (instanceId) {
+    try {
+      const actors = await getFlowInstanceActiveTaskActors(instanceId)
+      for (const row of actors || [])
+        push(mapActorToUserItem(row))
+    }
+    catch {
+      // 回退任务自身 taskActors
+    }
+  }
+
+  if (!list.length && task) {
+    const actors = Array.isArray(task.taskActors) ? task.taskActors : []
+    for (const row of actors)
+      push(mapActorToUserItem(row))
+  }
+
+  currentNodeActors.value = list
+}
 
 /** 将设计器 returnBack 配置落到弹窗（驳回位置只读；流转方式作默认值） */
 function applyRejectConfigFromPerms() {
@@ -283,6 +342,7 @@ async function loadNodeActionPerms() {
   actionPerms.value = null
   taskInstanceId.value = undefined
   startNodeKey.value = undefined
+  currentNodeActors.value = []
   const taskId = String(props.taskId || '').trim()
   try {
     let task: Record<string, any> | null = null
@@ -297,6 +357,7 @@ async function loadNodeActionPerms() {
       modelContent: props.modelContent,
       nodeKey: props.nodeKey,
     })
+    await loadCurrentNodeActors(task)
   }
   catch {
     actionPerms.value = null
@@ -328,6 +389,7 @@ watch(
 )
 
 watch(operation, (op) => {
+  comment.value = ''
   selectedUsers.value = []
   userModalValue.value = []
   resetRejectConfig()
@@ -409,12 +471,17 @@ function openUserSelect() {
 
 function handleUserModalOk(value: UserItem[] | UserItem | null) {
   const list = !value ? [] : Array.isArray(value) ? value : [value]
+  const blocked = new Set(
+    (operation.value === 'transfer' || operation.value === 'countersign')
+      ? currentNodeActors.value.map(item => String(item.id || '').trim()).filter(Boolean)
+      : [],
+  )
   let next = list
     .map(item => ({
       id: String(item.id || ''),
       name: String(item.realName || item.account || ''),
     }))
-    .filter(item => item.id)
+    .filter(item => item.id && !blocked.has(item.id))
   // 转办 / 委派只保留一人
   if ((operation.value === 'transfer' || operation.value === 'delegate') && next.length > 1)
     next = [next[next.length - 1]!]
@@ -802,6 +869,8 @@ async function handleOk() {
     v-model:open="userModalOpen"
     v-model:value="userModalValue"
     :multiple="userSelectMultiple"
+    :disabled-value="userModalDisabledValue"
+    :is-same-user="matchUserById"
     :tree-params="userModalTreeParams"
     @ok="handleUserModalOk"
   />
