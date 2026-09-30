@@ -174,44 +174,16 @@ export const TODO_TASK_STATUS_OPTIONS = [
   { label: '处理中', value: TODO_RESULT_STATE.delegate },
 ]
 
-/** 门户 instanceState，对齐 InstanceEventType */
-export const TODO_INSTANCE_EVENT_STATE = {
-  start: 0,
-  suspend: 1,
-  forceComplete: 2,
-  rejectComplete: 3,
-  revokeComplete: 4,
-  timeoutComplete: 5,
-  autoComplete: 6,
-  autoReject: 7,
-  end: 8,
-} as const
-
-export const TODO_INSTANCE_EVENT_STATE_LABEL: Record<number, string> = {
-  [TODO_INSTANCE_EVENT_STATE.start]: '审批中',
-  [TODO_INSTANCE_EVENT_STATE.suspend]: '已挂起',
-  [TODO_INSTANCE_EVENT_STATE.forceComplete]: '已终止',
-  [TODO_INSTANCE_EVENT_STATE.rejectComplete]: '审批拒绝',
-  [TODO_INSTANCE_EVENT_STATE.revokeComplete]: '已撤回',
-  [TODO_INSTANCE_EVENT_STATE.timeoutComplete]: '已终止',
-  [TODO_INSTANCE_EVENT_STATE.autoComplete]: '审批通过',
-  [TODO_INSTANCE_EVENT_STATE.autoReject]: '审批拒绝',
-  [TODO_INSTANCE_EVENT_STATE.end]: '审批通过',
-}
-
-export const DONE_TASK_STATUS_OPTIONS = [
-  { label: '全部', value: undefined as number | undefined },
-  { label: '已完成', value: TODO_RESULT_STATE.approve },
-  { label: '已拒绝', value: TODO_RESULT_STATE.reject },
-  { label: '已撤回', value: TODO_RESULT_STATE.withdraw },
-]
-
-/** 我发起的：对齐流程实例 InstanceState（已终止=5） */
+/**
+ * 门户 UserTodo.instanceState：对齐流程引擎实例状态 InstanceState 的 value 值域
+ * （由 HbcyInstanceListener 实例事件写入；不再使用 InstanceEventType ordinal）
+ */
 export const INITIATED_INSTANCE_STATE = {
   running: 0,
   approved: 1,
   rejected: 2,
   revoked: 3,
+  timeout: 4,
   terminated: 5,
   suspended: -2,
 } as const
@@ -221,9 +193,17 @@ export const INITIATED_INSTANCE_STATE_LABEL: Record<number, string> = {
   [INITIATED_INSTANCE_STATE.approved]: '审批通过',
   [INITIATED_INSTANCE_STATE.rejected]: '审批拒绝',
   [INITIATED_INSTANCE_STATE.revoked]: '已撤回',
+  [INITIATED_INSTANCE_STATE.timeout]: '超时终止',
   [INITIATED_INSTANCE_STATE.terminated]: '已终止',
   [INITIATED_INSTANCE_STATE.suspended]: '已挂起',
 }
+
+export const DONE_TASK_STATUS_OPTIONS = [
+  { label: '全部', value: undefined as number | undefined },
+  { label: '已完成', value: TODO_RESULT_STATE.approve },
+  { label: '已拒绝', value: TODO_RESULT_STATE.reject },
+  { label: '已撤回', value: TODO_RESULT_STATE.withdraw },
+]
 
 export const INITIATED_STATUS_OPTIONS = [
   { label: '全部', value: undefined as number | undefined },
@@ -231,6 +211,7 @@ export const INITIATED_STATUS_OPTIONS = [
   { label: '审批通过', value: INITIATED_INSTANCE_STATE.approved },
   { label: '审批拒绝', value: INITIATED_INSTANCE_STATE.rejected },
   { label: '已撤回', value: INITIATED_INSTANCE_STATE.revoked },
+  { label: '超时终止', value: INITIATED_INSTANCE_STATE.timeout },
   { label: '已终止', value: INITIATED_INSTANCE_STATE.terminated },
   { label: '已挂起', value: INITIATED_INSTANCE_STATE.suspended },
 ]
@@ -258,9 +239,7 @@ export function getTodoStatusChipOptions(tab: TodoListType) {
 export function getInitiatedStatusLabel(status?: number) {
   if (status == null)
     return '-'
-  return INITIATED_INSTANCE_STATE_LABEL[status]
-    ?? TODO_INSTANCE_EVENT_STATE_LABEL[status]
-    ?? String(status)
+  return INITIATED_INSTANCE_STATE_LABEL[status] ?? String(status)
 }
 
 export function getResultStateLabel(resultState?: number | null) {
@@ -304,16 +283,10 @@ export function getInitiatedStatusColor(status?: number) {
     return 'error'
   if (status === INITIATED_INSTANCE_STATE.revoked)
     return 'default'
-  if (status === INITIATED_INSTANCE_STATE.terminated)
+  if (status === INITIATED_INSTANCE_STATE.timeout || status === INITIATED_INSTANCE_STATE.terminated)
     return 'magenta'
   if (status === INITIATED_INSTANCE_STATE.suspended)
     return 'purple'
-  if (status === TODO_INSTANCE_EVENT_STATE.end || status === TODO_INSTANCE_EVENT_STATE.autoComplete)
-    return 'success'
-  if (status === TODO_INSTANCE_EVENT_STATE.rejectComplete || status === TODO_INSTANCE_EVENT_STATE.autoReject)
-    return 'error'
-  if (status === TODO_INSTANCE_EVENT_STATE.forceComplete || status === TODO_INSTANCE_EVENT_STATE.timeoutComplete)
-    return 'magenta'
   return 'default'
 }
 

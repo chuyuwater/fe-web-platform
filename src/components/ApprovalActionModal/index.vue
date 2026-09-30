@@ -628,6 +628,8 @@ async function handleOk() {
       res = await rejectFlowTask(props.taskId, args, { termination: true })
     }
     else if (operation.value === 'countersign') {
+      // 任务级加签并办结：completeCurrentTask=true 让后端加签成功后执行同意主链路，
+      // 审批意见经 args → argsJson 透传（此前后端不接收，意见会丢失）
       res = await addActorFlowTask(
         props.taskId,
         selectedUsers.value.map(u => ({
@@ -636,8 +638,10 @@ async function handleOk() {
           actorType: 0,
         })),
         {
-          addSignMode: 'after',
-          opinion: comment.value.trim(),
+          completeCurrentTask: true,
+          args: {
+            opinion: comment.value.trim(),
+          },
         },
       )
     }
