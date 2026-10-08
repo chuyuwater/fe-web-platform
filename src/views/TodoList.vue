@@ -21,7 +21,7 @@ import ApprovalActionModal from '@/components/ApprovalActionModal/index.vue'
 import FilterBar, { FilterItem } from '@/components/FilterBar/index.vue'
 import RecallActionModal from '@/components/RecallActionModal/index.vue'
 import { useTableAreaScroll } from '@/composables/useTableAreaScroll'
-import { revokeFlowInstance } from '@/servers/flowInstance'
+import { listFlowInstancesByIds, revokeFlowInstance } from '@/servers/flowInstance'
 import {
   enrichTodosCurrentApprover,
   resolveInstanceIdFromTodo,
@@ -92,6 +92,45 @@ const listScroll = useTableAreaScroll({ scrollX: 1480 })
 const approveOpen = ref(false)
 const approveTaskId = ref('')
 const approveDurationText = ref('')
+
+function formatDurationMs(ms?: number) {
+  if (ms == null || Number.isNaN(ms) || ms < 0)
+    return '-'
+  const sec = Math.floor(ms / 1000)
+  if (sec < 60)
+    return `${Math.max(sec, 0)}秒`
+  const min = Math.floor(sec / 60)
+  if (min < 60)
+    return `${min}分钟`
+  const hour = Math.floor(min / 60)
+  const restMin = min % 60
+  if (hour < 24)
+    return restMin ? `${hour}小时${restMin}分钟` : `${hour}小时`
+  const day = Math.floor(hour / 24)
+  const restHour = hour % 24
+  return restHour ? `${day}天${restHour}小时` : `${day}天`
+}
+
+async function buildApproveDurationText(item: TodoItem): Promise<string> {
+  const arriveRaw = item.sendTime || item.createTime || ''
+  const arriveMs = arriveRaw ? new Date(arriveRaw).getTime() : Number.NaN
+  const retention = Number.isFinite(arriveMs) ? formatDurationMs(Date.now() - arriveMs) : '-'
+  let startText = ''
+  const instanceId = resolveInstanceIdFromTodo(item)
+  if (instanceId) {
+    try {
+      const rows = await listFlowInstancesByIds([instanceId])
+      const createTime = rows[0]?.createTime
+      startText = createTime ? String(createTime).replace('T', ' ').substring(0, 19) : ''
+    }
+    catch {
+      // ignore
+    }
+  }
+  return startText
+    ? `当前节点滞留时间：${retention}；流程启动时间：${startText}`
+    : `当前节点滞留时间：${retention}`
+}
 const approveNodeName = ref('')
 
 const recallOpen = ref(false)
@@ -259,10 +298,7 @@ async function openTodoApprove(item: TodoItem) {
   }
   approveTaskId.value = String(taskId)
   approveNodeName.value = ''
-  const arrive = item.sendTime || item.createTime || ''
-  approveDurationText.value = arrive
-    ? `任务到达时间：${String(arrive).replace('T', ' ').substring(0, 19)}`
-    : ''
+  approveDurationText.value = await buildApproveDurationText(item)
   approveOpen.value = true
 }
 

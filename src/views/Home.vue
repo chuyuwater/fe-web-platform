@@ -34,7 +34,7 @@ import RecallActionModal from '@/components/RecallActionModal/index.vue'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import request from '@/servers'
 import { CLIENT_TYPE_PC, getResFromNode, listAppMenuTree, listGrantedApps, listQuickLinks, overwriteQuickLinks } from '@/servers/client'
-import { revokeFlowInstance } from '@/servers/flowInstance'
+import { listFlowInstancesByIds, revokeFlowInstance } from '@/servers/flowInstance'
 import { enrichTodosCurrentApprover, resolveInstanceIdFromTodo, resolveTaskIdFromTodo } from '@/servers/flowTask'
 import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
@@ -388,10 +388,48 @@ async function openTodoApprove(item: TodoItem) {
   }
   approveTaskId.value = String(taskId)
   approveNodeName.value = ''
-  const arrive = item.sendTime || item.createTime || ''
-  approveDurationText.value = arrive
-    ? `任务到达时间：${String(arrive).replace('T', ' ').substring(0, 19)}`
-    : ''
+  const arriveRaw = item.sendTime || item.createTime || ''
+  const arriveMs = arriveRaw ? new Date(arriveRaw).getTime() : Number.NaN
+  let retention = '-'
+  if (Number.isFinite(arriveMs)) {
+    const sec = Math.floor((Date.now() - arriveMs) / 1000)
+    if (sec < 60) {
+      retention = `${Math.max(sec, 0)}秒`
+    }
+    else {
+      const min = Math.floor(sec / 60)
+      if (min < 60) {
+        retention = `${min}分钟`
+      }
+      else {
+        const hour = Math.floor(min / 60)
+        const restMin = min % 60
+        if (hour < 24) {
+          retention = restMin ? `${hour}小时${restMin}分钟` : `${hour}小时`
+        }
+        else {
+          const day = Math.floor(hour / 24)
+          const restHour = hour % 24
+          retention = restHour ? `${day}天${restHour}小时` : `${day}天`
+        }
+      }
+    }
+  }
+  let startText = ''
+  const instanceId = resolveInstanceIdFromTodo(item)
+  if (instanceId) {
+    try {
+      const rows = await listFlowInstancesByIds([instanceId])
+      const createTime = rows[0]?.createTime
+      startText = createTime ? String(createTime).replace('T', ' ').substring(0, 19) : ''
+    }
+    catch {
+      // ignore
+    }
+  }
+  approveDurationText.value = startText
+    ? `当前节点滞留时间：${retention}；流程启动时间：${startText}`
+    : `当前节点滞留时间：${retention}`
   approveOpen.value = true
 }
 
