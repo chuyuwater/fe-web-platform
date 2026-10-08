@@ -20,7 +20,9 @@ import {
   delegateFlowTask,
   getFlowTaskById,
   getPreviousNodes,
+  listFlowTasksByIds,
   rejectFlowTask,
+  resolveFlowTask,
   transferFlowTask,
 } from '@/servers/flowTask'
 import useGlobalStore from '@/store/global'
@@ -103,6 +105,9 @@ const REJECT_TARGET_LABELS: Record<RejectTarget, string> = {
   designated: '驳回到指定节点',
 }
 
+/** 引擎 TaskType.delegate：被委派人当前办理的任务 */
+const TASK_TYPE_DELEGATE = 11
+
 const globalStore = useGlobalStore()
 const submitting = ref(false)
 const operation = ref<ApprovalOp>('agree')
@@ -122,6 +127,8 @@ const taskInstanceId = ref<string | undefined>()
 const startNodeKey = ref<string | undefined>()
 /** 当前节点全部活动审批人（转办/加签选人时置灰） */
 const currentNodeActors = ref<UserItem[]>([])
+/** 当前任务是否为被委派任务（taskType=11），仅展示处理意见并走 resolve */
+const isDelegatedTask = ref(false)
 
 const opOptions: { key: ApprovalOp, label: string, icon: Component }[] = [
   { key: 'agree', label: '同意', icon: CheckCircleOutlined },
@@ -169,6 +176,8 @@ const showDelegateTarget = computed(() => operation.value === 'delegate')
 
 /** 当前操作是否要求填写审批意见（读节点 actionPerms.opinionRequired） */
 const commentRequired = computed(() => {
+  if (isDelegatedTask.value)
+    return true
   const op = operation.value
   const permKey = OP_TO_ACTION_PERM[op]
   const perm = actionPerms.value?.[permKey]
@@ -176,6 +185,22 @@ const commentRequired = computed(() => {
     return Boolean(perm.opinionRequired)
   return DEFAULT_OPINION_REQUIRED[op]
 })
+
+const commentLabel = computed(() => (isDelegatedTask.value ? '处理意见' : '审批意见'))
+
+function resolveSelfUserId(): string {
+  const info = globalStore.userInfo as Record<string, any> | null
+  return String(info?.id || info?.userId || '').trim()
+}
+
+function resolveSelfUserItem(): UserItem | null {
+  const id = resolveSelfUserId()
+  if (!id)
+    return null
+  const info = globalStore.userInfo as Record<string, any> | null
+  const realName = String(info?.realName || info?.nickname || info?.username || id).trim() || id
+  return { id, realName } as UserItem
+}
 
 function isOpEnabled(op: ApprovalOp) {
   if (LOCKED_ALWAYS_ON.has(op))
@@ -212,8 +237,12 @@ const displayNodeName = computed(() => String(props.nodeName || '').trim() || '�
 /** 转办/委派单选；加签可多选 */
 const userSelectMultiple = computed(() => operation.value === 'countersign')
 
-/** 转办/加签：当前节点审批人不可选 */
+/** 转办/加签禁当前节点审批人；委派禁选自己 */
 const userModalDisabledValue = computed(() => {
+  if (operation.value === 'delegate') {
+    const self = resolveSelfUserItem()
+    return self ? [self] : []
+  }
   if (operation.value !== 'transfer' && operation.value !== 'countersign')
     return []
   return currentNodeActors.value
@@ -338,6 +367,21 @@ async function loadPreviousNodes() {
   }
 }
 
+async function loadDelegatedTaskFlag() {
+  isDelegatedTask.value = false
+  const taskId = String(props.taskId || '').trim()
+  if (!taskId)
+    return
+  try {
+    const rows = await listFlowTasksByIds([taskId])
+    const hit = rows.find(row => String(row?.id ?? '').trim() === taskId) || rows[0]
+    isDelegatedTask.value = Number(hit?.taskType) === TASK_TYPE_DELEGATE
+  }
+  catch {
+    isDelegatedTask.value = false
+  }
+}
+
 async function loadNodeActionPerms() {
   actionPerms.value = null
   taskInstanceId.value = undefined
@@ -347,8 +391,15 @@ async function loadNodeActionPerms() {
   try {
     let task: Record<string, any> | null = null
     if (taskId) {
-      task = await getFlowTaskById(taskId)
+      const [taskRes] = await Promise.all([
+        getFlowTaskById(taskId),
+        loadDelegatedTaskFlag(),
+      ])
+      task = taskRes
       taskInstanceId.value = task?.instanceId != null ? String(task.instanceId) : undefined
+    }
+    else {
+      isDelegatedTask.value = false
     }
     actionPerms.value = await resolveNodeActionPerms({
       taskId: taskId || undefined,
@@ -361,6 +412,7 @@ async function loadNodeActionPerms() {
   }
   catch {
     actionPerms.value = null
+    isDelegatedTask.value = false
   }
   applyRejectConfigFromPerms()
   ensureOperationEnabled()
@@ -453,6 +505,7 @@ function resetForm() {
   comment.value = ''
   selectedUsers.value = []
   userModalValue.value = []
+  isDelegatedTask.value = false
   resetRejectConfig()
 }
 
@@ -471,11 +524,19 @@ function openUserSelect() {
 
 function handleUserModalOk(value: UserItem[] | UserItem | null) {
   const list = !value ? [] : Array.isArray(value) ? value : [value]
-  const blocked = new Set(
-    (operation.value === 'transfer' || operation.value === 'countersign')
-      ? currentNodeActors.value.map(item => String(item.id || '').trim()).filter(Boolean)
-      : [],
-  )
+  const blocked = new Set<string>()
+  if (operation.value === 'transfer' || operation.value === 'countersign') {
+    for (const item of currentNodeActors.value) {
+      const id = String(item.id || '').trim()
+      if (id)
+        blocked.add(id)
+    }
+  }
+  if (operation.value === 'delegate') {
+    const selfId = resolveSelfUserId()
+    if (selfId)
+      blocked.add(selfId)
+  }
   let next = list
     .map(item => ({
       id: String(item.id || ''),
@@ -551,16 +612,45 @@ function buildArgs(): Record<string, any> {
 }
 
 async function handleOk() {
+  if (!props.taskId) {
+    message.warning('缺少任务 ID')
+    return
+  }
+
+  // 被委派任务：仅填写处理意见，调用 resolve 归还委托人
+  if (isDelegatedTask.value) {
+    if (!comment.value.trim()) {
+      message.warning('请填写处理意见')
+      return
+    }
+    submitting.value = true
+    try {
+      const res = await resolveFlowTask(props.taskId, {
+        opinion: comment.value.trim(),
+      })
+      if (isApiError(res)) {
+        message.error(resolveApiErrorMsg(res))
+        return
+      }
+      message.success('提交成功')
+      emit('success')
+      handleCancel()
+    }
+    catch (e: any) {
+      message.error(resolveApiErrorMsg(e, e?.message || '提交失败'))
+    }
+    finally {
+      submitting.value = false
+    }
+    return
+  }
+
   if (!operation.value) {
     message.warning('请选择操作')
     return
   }
   if (!isOpEnabled(operation.value)) {
     message.warning('没有权限')
-    return
-  }
-  if (!props.taskId) {
-    message.warning('缺少任务 ID')
     return
   }
   if (commentRequired.value && !comment.value.trim()) {
@@ -616,6 +706,10 @@ async function handleOk() {
       const first = selectedUsers.value[0]
       if (!first) {
         message.warning('请选择委派对象')
+        return
+      }
+      if (first.id === resolveSelfUserId()) {
+        message.warning('委派对象不能选择自己')
         return
       }
       res = await delegateFlowTask(props.taskId, first.id, first.name, args)
@@ -692,7 +786,7 @@ async function handleOk() {
         class="approval-form"
         :colon="true"
       >
-        <FormItem required>
+        <FormItem v-if="!isDelegatedTask" required>
           <template #label>
             操作
           </template>
@@ -715,7 +809,7 @@ async function handleOk() {
           </div>
         </FormItem>
 
-        <FormItem v-if="showAgreeAssignee">
+        <FormItem v-if="!isDelegatedTask && showAgreeAssignee">
           <template #label>
             指定审批人
           </template>
@@ -743,7 +837,7 @@ async function handleOk() {
           </div>
         </FormItem>
 
-        <FormItem v-if="showTransferTarget" required>
+        <FormItem v-if="!isDelegatedTask && showTransferTarget" required>
           <template #label>
             转办对象
           </template>
@@ -768,7 +862,7 @@ async function handleOk() {
           </div>
         </FormItem>
 
-        <FormItem v-if="showRejectConfig" required>
+        <FormItem v-if="!isDelegatedTask && showRejectConfig" required>
           <template #label>
             驳回位置
           </template>
@@ -779,7 +873,7 @@ async function handleOk() {
             style="width: 100%"
           />
         </FormItem>
-        <FormItem v-if="showRejectNodeSelect" required>
+        <FormItem v-if="!isDelegatedTask && showRejectNodeSelect" required>
           <template #label>
             驳回节点位置
           </template>
@@ -794,7 +888,7 @@ async function handleOk() {
             style="width: 100%"
           />
         </FormItem>
-        <FormItem v-if="showRejectConfig" required>
+        <FormItem v-if="!isDelegatedTask && showRejectConfig" required>
           <template #label>
             流转方式
           </template>
@@ -807,10 +901,10 @@ async function handleOk() {
         </FormItem>
 
         <!-- 加签：固定后加签，仅选加签对象 -->
-        <div v-if="showCountersignConfig" class="countersign-hint">
+        <div v-if="!isDelegatedTask && showCountersignConfig" class="countersign-hint">
           加签后，流程会执行同意并加签
         </div>
-        <FormItem v-if="showCountersignConfig" required>
+        <FormItem v-if="!isDelegatedTask && showCountersignConfig" required>
           <template #label>
             加签对象
           </template>
@@ -830,7 +924,7 @@ async function handleOk() {
           </div>
         </FormItem>
 
-        <FormItem v-if="showDelegateTarget" required>
+        <FormItem v-if="!isDelegatedTask && showDelegateTarget" required>
           <template #label>
             委派对象
           </template>
@@ -852,7 +946,7 @@ async function handleOk() {
 
         <FormItem :required="commentRequired">
           <template #label>
-            审批意见
+            {{ commentLabel }}
           </template>
           <div class="comment-field">
             <Input.TextArea

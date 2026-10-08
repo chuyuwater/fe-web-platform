@@ -200,6 +200,52 @@ export function delegateFlowTask(
 }
 
 /**
+ * PUT /api/flowlong/task/{taskId}/resolve
+ * 被委派人办理完成后归还给委托人
+ */
+export function resolveFlowTask(
+  taskId: number | string,
+  args?: Record<string, any>,
+): Promise<ApiResponse<boolean> | boolean> {
+  return request({
+    url: `/api/flowlong/task/${taskId}/resolve`,
+    method: 'put',
+    data: args || {},
+  })
+}
+
+/**
+ * POST /api/flowlong/task/list-by-ids
+ * 按任务 ID 批量查询；雪花 ID 必须以字符串传参。
+ */
+export async function listFlowTasksByIds(taskIds: Array<number | string>) {
+  const ids = [...new Set(
+    (taskIds || [])
+      .map(id => String(id ?? '').trim())
+      .filter(Boolean),
+  )]
+  if (!ids.length)
+    return [] as Record<string, any>[]
+  try {
+    const res = await request({
+      url: '/api/flowlong/task/list-by-ids',
+      method: 'post',
+      data: ids,
+    })
+    if (Array.isArray(res))
+      return res as Record<string, any>[]
+    if (Array.isArray((res as any)?.data))
+      return (res as any).data as Record<string, any>[]
+    if (Array.isArray((res as any)?.list))
+      return (res as any).list as Record<string, any>[]
+    return []
+  }
+  catch {
+    return []
+  }
+}
+
+/**
  * PUT /api/flowlong/task/{taskId}/reject 驳回 / 拒绝（同一接口，去向由参数决定）
  * @param taskId  任务 ID
  * @param args    驳回请求体参数
