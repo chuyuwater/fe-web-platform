@@ -237,15 +237,18 @@ const displayNodeName = computed(() => String(props.nodeName || '').trim() || '�
 /** 转办/委派单选；加签可多选 */
 const userSelectMultiple = computed(() => operation.value === 'countersign')
 
-/** 转办/加签禁当前节点审批人；委派禁选自己 */
+/** 转办/加签/委派：禁选当前节点审批人；加签/委派额外禁选自己 */
 const userModalDisabledValue = computed(() => {
-  if (operation.value === 'delegate') {
+  if (operation.value === 'transfer')
+    return currentNodeActors.value
+  if (operation.value === 'countersign' || operation.value === 'delegate') {
+    const blocked = [...currentNodeActors.value]
     const self = resolveSelfUserItem()
-    return self ? [self] : []
+    if (self && !blocked.some(item => matchUserById(item, self)))
+      blocked.push(self)
+    return blocked
   }
-  if (operation.value !== 'transfer' && operation.value !== 'countersign')
-    return []
-  return currentNodeActors.value
+  return []
 })
 
 const userModalTreeParams = computed(() => {
@@ -525,14 +528,14 @@ function openUserSelect() {
 function handleUserModalOk(value: UserItem[] | UserItem | null) {
   const list = !value ? [] : Array.isArray(value) ? value : [value]
   const blocked = new Set<string>()
-  if (operation.value === 'transfer' || operation.value === 'countersign') {
+  if (operation.value === 'transfer' || operation.value === 'countersign' || operation.value === 'delegate') {
     for (const item of currentNodeActors.value) {
       const id = String(item.id || '').trim()
       if (id)
         blocked.add(id)
     }
   }
-  if (operation.value === 'delegate') {
+  if (operation.value === 'countersign' || operation.value === 'delegate') {
     const selfId = resolveSelfUserId()
     if (selfId)
       blocked.add(selfId)
@@ -670,6 +673,11 @@ async function handleOk() {
       message.warning('请选择加签对象')
       return
     }
+    const selfId = resolveSelfUserId()
+    if (selfId && selectedUsers.value.some(u => u.id === selfId)) {
+      message.warning('加签对象不能选择自己')
+      return
+    }
   }
   if (operation.value === 'reject') {
     if (!rejectTarget.value) {
@@ -708,8 +716,14 @@ async function handleOk() {
         message.warning('请选择委派对象')
         return
       }
-      if (first.id === resolveSelfUserId()) {
-        message.warning('委派对象不能选择自己')
+      const blockedIds = new Set(
+        currentNodeActors.value.map(item => String(item.id || '').trim()).filter(Boolean),
+      )
+      const selfId = resolveSelfUserId()
+      if (selfId)
+        blockedIds.add(selfId)
+      if (blockedIds.has(first.id)) {
+        message.warning('委派对象不能选择当前节点处理人')
         return
       }
       res = await delegateFlowTask(props.taskId, first.id, first.name, args)
@@ -735,6 +749,10 @@ async function handleOk() {
           completeCurrentTask: true,
           args: {
             opinion: comment.value.trim(),
+            addSignTargets: selectedUsers.value.map(u => ({
+              actorId: u.id,
+              actorName: u.name,
+            })),
           },
         },
       )
