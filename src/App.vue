@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { ConfigProvider } from 'ant-design-vue'
 import zhCN from 'ant-design-vue/es/locale/zh_CN'
+import dayjs from 'dayjs'
 import { onBeforeMount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getUserInfo } from '@/servers/user'
 // 主应用根组件
 import useGlobalStore from '@/store/global'
 import { getUserInfo as getLocalUserInfo, getToken, updateUserInfo } from './utils/storage'
+import 'dayjs/locale/zh-cn'
+
+dayjs.locale('zh-cn')
 
 const route = useRoute()
 const globalStore = useGlobalStore()

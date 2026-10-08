@@ -423,7 +423,7 @@ const columns = computed<TableColumnsType>(() => {
       titleCol,
       startCol,
       { title: '当前审批人', dataIndex: 'currentApprover', key: 'currentApprover', width: 120, ellipsis: true },
-      { title: '当前节点', dataIndex: 'todoContent', key: 'todoContent', width: 140, ellipsis: true },
+      { title: '当前节点', dataIndex: 'currentNodeName', key: 'currentNodeName', width: 140, ellipsis: true },
       statusCol,
       actionCol,
     ]
@@ -593,6 +593,9 @@ onMounted(() => {
               </template>
               <template v-else-if="column.key === 'todoContent'">
                 {{ record.todoContent || '-' }}
+              </template>
+              <template v-else-if="column.key === 'currentNodeName'">
+                {{ record.currentNodeName || record.todoContent || '-' }}
               </template>
               <template v-else-if="column.key === 'comment'">
                 {{ resolveTodoOpinion(record) || '-' }}

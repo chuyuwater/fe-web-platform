@@ -34,6 +34,10 @@ export interface TodoItem {
   srcMenuName?: string
   /** 当前审批人（前端按实例回填） */
   currentApprover?: string
+  /** 当前节点名称（我发起的：按实例回填） */
+  currentNodeName?: string
+  /** 当前节点 key（我发起的：按实例回填） */
+  currentNodeKey?: string
   /** 审批意见（已办；接口或 originJson 中解析） */
   comment?: string
 }

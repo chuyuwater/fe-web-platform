@@ -75,7 +75,7 @@ function formatApproverNames(raw?: string | null): string {
 }
 
 /**
- * 为我发起的列表回填「当前审批人」：
+ * 为我发起的列表回填「当前节点 / 当前审批人」：
  * 一次调用 instance/list-by-ids，避免 N 次 active-task-actors
  */
 export async function enrichTodosCurrentApprover(list: TodoItem[]): Promise<TodoItem[]> {
@@ -89,23 +89,34 @@ export async function enrichTodosCurrentApprover(list: TodoItem[]): Promise<Todo
     return list
 
   const records = await listFlowInstancesByIds(instanceIds)
-  const nameMap = new Map<string, string>()
+  const enrichMap = new Map<string, { currentApprover?: string, currentNodeName?: string, currentNodeKey?: string }>()
   for (const row of records) {
     const id = row?.id != null ? String(row.id) : ''
-    const names = formatApproverNames(row?.currentApprover)
-    if (id && names)
-      nameMap.set(id, names)
+    if (!id)
+      continue
+    enrichMap.set(id, {
+      currentApprover: formatApproverNames(row?.currentApprover) || undefined,
+      currentNodeName: row?.currentNodeName ? String(row.currentNodeName) : undefined,
+      currentNodeKey: row?.currentNodeKey ? String(row.currentNodeKey) : undefined,
+    })
   }
 
-  if (!nameMap.size)
+  if (!enrichMap.size)
     return list
 
   return list.map((item) => {
     const instanceId = resolveInstanceIdFromTodo(item)
     if (!instanceId)
       return item
-    const currentApprover = nameMap.get(instanceId)
-    return currentApprover ? { ...item, currentApprover } : item
+    const extra = enrichMap.get(instanceId)
+    if (!extra)
+      return item
+    return {
+      ...item,
+      currentApprover: extra.currentApprover ?? item.currentApprover,
+      currentNodeName: extra.currentNodeName ?? item.currentNodeName,
+      currentNodeKey: extra.currentNodeKey ?? item.currentNodeKey,
+    }
   })
 }
 
