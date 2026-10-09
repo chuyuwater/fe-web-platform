@@ -329,7 +329,7 @@ export function applyTodoTableSorter(
 ): { columnKey: string, order: 'ascend' | 'descend' | null } {
   const fallback = current.columnKey && current.order && TODO_TIME_ORDER_FIELD[current.columnKey]
     ? { columnKey: current.columnKey, order: current.order }
-    : { columnKey: '', order: null as const }
+    : { columnKey: '', order: null }
 
   if (extraAction && extraAction !== 'sort')
     return fallback
