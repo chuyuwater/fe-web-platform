@@ -14,7 +14,7 @@ import {
   Tabs,
   Tag,
 } from 'ant-design-vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { resolveRecallOpinionRequired } from '@/components/ApprovalActionModal/actionPerms'
 import ApprovalActionModal from '@/components/ApprovalActionModal/index.vue'
@@ -28,6 +28,8 @@ import {
   resolveTaskIdFromTodo,
 } from '@/servers/flowTask'
 import {
+  applyTodoTableSorter,
+  buildTodoOrderBy,
   getDoneTaskStatusColor,
   getDoneTaskStatusLabel,
   getInitiatedStatusColor,
@@ -41,6 +43,7 @@ import {
   INITIATED_INSTANCE_STATE,
   resolveTodoOpinion,
   resolveTodoRelateLink,
+  TODO_TIME_SORT_DIRECTIONS,
   urgeUserTodo,
 } from '@/servers/todo'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
@@ -86,6 +89,20 @@ const pagination = ref({
   pageSize: 10,
   total: 0,
 })
+
+const sortState = reactive<{ columnKey: string, order: 'ascend' | 'descend' | null }>({
+  columnKey: '',
+  order: null,
+})
+
+function resetSortToTabDefault() {
+  sortState.columnKey = ''
+  sortState.order = null
+}
+
+function timeColSortOrder(columnKey: string) {
+  return sortState.columnKey === columnKey ? sortState.order : null
+}
 
 const listScroll = useTableAreaScroll({ scrollX: 1480 })
 
@@ -156,7 +173,11 @@ async function fetchTodoList() {
     const query: Record<string, any> = {
       scope: tabQuery.scope,
       processState: tabQuery.processState,
-      orderBy: tabQuery.orderBy,
+      orderBy: buildTodoOrderBy(
+        activeTodoTab.value,
+        sortState.columnKey,
+        sortState.order,
+      ),
       page: pagination.value.current,
       size: pagination.value.pageSize,
       keyword: keyword.value?.trim() || undefined,
@@ -205,6 +226,7 @@ function handleReset() {
   status.value = undefined
   timeRange.value = undefined
   pagination.value.current = 1
+  resetSortToTabDefault()
   fetchTodoList()
 }
 
@@ -213,11 +235,14 @@ function onStatusChipClick(value?: number) {
   handleSearch()
 }
 
-function handleTableChange(pag: TablePaginationConfig) {
+function handleTableChange(pag: TablePaginationConfig, _filters: any, sorter: any, extra?: { action?: string }) {
   if (pag.current != null)
     pagination.value.current = pag.current
   if (pag.pageSize != null)
     pagination.value.pageSize = pag.pageSize
+  const next = applyTodoTableSorter(activeTodoTab.value, sorter, extra?.action, sortState)
+  sortState.columnKey = next.columnKey
+  sortState.order = next.order
   fetchTodoList()
 }
 
@@ -413,6 +438,9 @@ const columns = computed<TableColumnsType>(() => {
     dataIndex: 'createTime',
     key: 'createTime',
     width: 160,
+    sorter: true,
+    sortDirections: TODO_TIME_SORT_DIRECTIONS,
+    sortOrder: timeColSortOrder('createTime'),
   }
   const statusCol = {
     title: '状态',
@@ -434,7 +462,15 @@ const columns = computed<TableColumnsType>(() => {
       docCol,
       initiatorCol,
       startCol,
-      { title: '到达时间', dataIndex: 'sendTime', key: 'sendTime', width: 160 },
+      {
+        title: '到达时间',
+        dataIndex: 'sendTime',
+        key: 'sendTime',
+        width: 160,
+        sorter: true,
+        sortDirections: TODO_TIME_SORT_DIRECTIONS,
+        sortOrder: timeColSortOrder('sendTime'),
+      },
       { title: '当前节点', dataIndex: 'todoContent', key: 'todoContent', width: 140, ellipsis: true },
       statusCol,
       actionCol,
@@ -448,7 +484,15 @@ const columns = computed<TableColumnsType>(() => {
       docCol,
       initiatorCol,
       startCol,
-      { title: '处理时间', dataIndex: 'updateTime', key: 'updateTime', width: 160 },
+      {
+        title: '处理时间',
+        dataIndex: 'updateTime',
+        key: 'updateTime',
+        width: 160,
+        sorter: true,
+        sortDirections: TODO_TIME_SORT_DIRECTIONS,
+        sortOrder: timeColSortOrder('updateTime'),
+      },
       { title: '审批意见', key: 'comment', width: 180, ellipsis: true },
       statusCol,
     ]
@@ -471,7 +515,15 @@ const columns = computed<TableColumnsType>(() => {
     docCol,
     initiatorCol,
     startCol,
-    { title: '抄送时间', dataIndex: 'sendTime', key: 'ccTime', width: 160 },
+    {
+      title: '抄送时间',
+      dataIndex: 'sendTime',
+      key: 'ccTime',
+      width: 160,
+      sorter: true,
+      sortDirections: TODO_TIME_SORT_DIRECTIONS,
+      sortOrder: timeColSortOrder('ccTime'),
+    },
     statusCol,
   ]
 })
@@ -488,24 +540,22 @@ const tablePagination = computed(() => ({
 }))
 
 watch(() => route.query.tab, (tab) => {
-  if (tab && todoTabOptions.some(t => t.key === tab))
+  if (tab && todoTabOptions.some(t => t.key === tab) && activeTodoTab.value !== tab)
     activeTodoTab.value = tab as TodoListType
 }, { immediate: true })
+
 watch(activeTodoTab, () => {
   keyword.value = ''
   srcApp.value = undefined
   status.value = undefined
   timeRange.value = undefined
   pagination.value.current = 1
+  resetSortToTabDefault()
   fetchTodoList()
-})
+}, { immediate: true })
 
 onMounted(() => {
-  const q = route.query.tab
-  if (q && todoTabOptions.some(t => t.key === q))
-    activeTodoTab.value = q as TodoListType
   fetchSourceApps()
-  fetchTodoList()
 })
 </script>
 
