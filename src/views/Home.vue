@@ -428,7 +428,7 @@ async function openTodoApprove(item: TodoItem) {
     }
   }
   approveDurationText.value = startText
-    ? `当前节点滞留时间：${retention}；流程启动时间：${startText}`
+    ? `当前节点滞留时间：${retention}；流程发起时间：${startText}`
     : `当前节点滞留时间：${retention}`
   approveOpen.value = true
 }

@@ -145,7 +145,7 @@ async function buildApproveDurationText(item: TodoItem): Promise<string> {
     }
   }
   return startText
-    ? `当前节点滞留时间：${retention}；流程启动时间：${startText}`
+    ? `当前节点滞留时间：${retention}；流程发起时间：${startText}`
     : `当前节点滞留时间：${retention}`
 }
 const approveNodeName = ref('')
