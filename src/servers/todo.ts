@@ -231,8 +231,9 @@ export const CC_STATUS_OPTIONS = [
 ]
 
 export function getTodoStatusChipOptions(tab: TodoListType) {
+  // 我的待办仅含待处理，不再提供状态筛选
   if (tab === 'myTodo')
-    return TODO_TASK_STATUS_OPTIONS
+    return []
   if (tab === 'my_done')
     return DONE_TASK_STATUS_OPTIONS
   if (tab === 'sendToMe')

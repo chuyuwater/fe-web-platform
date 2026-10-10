@@ -472,7 +472,6 @@ const columns = computed<TableColumnsType>(() => {
         sortOrder: timeColSortOrder('sendTime'),
       },
       { title: '当前节点', dataIndex: 'todoContent', key: 'todoContent', width: 140, ellipsis: true },
-      statusCol,
       actionCol,
     ]
   }
