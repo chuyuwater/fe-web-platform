@@ -34,7 +34,7 @@ import RecallActionModal from '@/components/RecallActionModal/index.vue'
 import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import request from '@/servers'
 import { CLIENT_TYPE_PC, getResFromNode, listAppMenuTree, listGrantedApps, listQuickLinks, overwriteQuickLinks } from '@/servers/client'
-import { listFlowInstancesByIds, revokeFlowInstance } from '@/servers/flowInstance'
+import { revokeFlowInstance } from '@/servers/flowInstance'
 import { enrichTodosCurrentApprover, resolveInstanceIdFromTodo, resolveTaskIdFromTodo } from '@/servers/flowTask'
 import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
@@ -90,8 +90,8 @@ const todoColumns = computed(() => {
   const initiatorCol = { title: '发起人', dataIndex: 'initiatorName', key: 'initiatorName', width: 90, ellipsis: true }
   const startCol = {
     title: '发起时间',
-    dataIndex: 'createTime',
-    key: 'createTime',
+    dataIndex: 'instanceCreateTime',
+    key: 'instanceCreateTime',
     width: 130,
     customRender: ({ text }: any) => formatDateTime(text),
   }
@@ -121,10 +121,10 @@ const todoColumns = computed(() => {
       startCol,
       {
         title: '处理时间',
-        dataIndex: 'updateTime',
-        key: 'updateTime',
+        dataIndex: 'sendTime',
+        key: 'sendTime',
         width: 130,
-        customRender: ({ text, record }: any) => formatDateTime(text || record?.sendTime),
+        customRender: ({ text }: any) => formatDateTime(text),
       },
       { title: '审批意见', key: 'comment', width: 140, ellipsis: true },
     ]
@@ -145,9 +145,9 @@ const todoColumns = computed(() => {
     {
       title: '抄送时间',
       dataIndex: 'sendTime',
-      key: 'ccTime',
+      key: 'sendTime',
       width: 130,
-      customRender: ({ text, record }: any) => formatDateTime(text || record?.createTime),
+      customRender: ({ text }: any) => formatDateTime(text),
     },
   ]
 })
@@ -388,8 +388,7 @@ async function openTodoApprove(item: TodoItem) {
   }
   approveTaskId.value = String(taskId)
   approveNodeName.value = ''
-  const arriveRaw = item.sendTime || item.createTime || ''
-  const arriveMs = arriveRaw ? new Date(arriveRaw).getTime() : Number.NaN
+  const arriveMs = item.sendTime ? new Date(item.sendTime).getTime() : Number.NaN
   let retention = '-'
   if (Number.isFinite(arriveMs)) {
     const sec = Math.floor((Date.now() - arriveMs) / 1000)
@@ -415,18 +414,9 @@ async function openTodoApprove(item: TodoItem) {
       }
     }
   }
-  let startText = ''
-  const instanceId = resolveInstanceIdFromTodo(item)
-  if (instanceId) {
-    try {
-      const rows = await listFlowInstancesByIds([instanceId])
-      const createTime = rows[0]?.createTime
-      startText = createTime ? String(createTime).replace('T', ' ').substring(0, 19) : ''
-    }
-    catch {
-      // ignore
-    }
-  }
+  const startText = item.instanceCreateTime
+    ? String(item.instanceCreateTime).replace('T', ' ').substring(0, 19)
+    : ''
   approveDurationText.value = startText
     ? `当前节点滞留时间：${retention}；流程发起时间：${startText}`
     : `当前节点滞留时间：${retention}`

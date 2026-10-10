@@ -21,7 +21,7 @@ import ApprovalActionModal from '@/components/ApprovalActionModal/index.vue'
 import FilterBar, { FilterItem } from '@/components/FilterBar/index.vue'
 import RecallActionModal from '@/components/RecallActionModal/index.vue'
 import { useTableAreaScroll } from '@/composables/useTableAreaScroll'
-import { listFlowInstancesByIds, revokeFlowInstance } from '@/servers/flowInstance'
+import { revokeFlowInstance } from '@/servers/flowInstance'
 import {
   enrichTodosCurrentApprover,
   resolveInstanceIdFromTodo,
@@ -76,6 +76,17 @@ const sourceAppOptions = ref<TodoSourceApp[]>([])
 const statusOptions = computed(() => getTodoStatusChipOptions(activeTodoTab.value))
 const showStatusChips = computed(() => statusOptions.value.length > 1)
 
+/** 各 Tab 时间筛选文案 */
+const timeFilterLabel = computed(() => {
+  if (activeTodoTab.value === 'myTodo')
+    return '到达时间'
+  if (activeTodoTab.value === 'my_done')
+    return '处理时间'
+  if (activeTodoTab.value === 'initiate_by_me')
+    return '发起时间'
+  return '抄送时间'
+})
+
 const appOptions = computed(() =>
   sourceAppOptions.value.map(app => ({
     label: app.srcAppName || app.srcApp,
@@ -129,21 +140,11 @@ function formatDurationMs(ms?: number) {
 }
 
 async function buildApproveDurationText(item: TodoItem): Promise<string> {
-  const arriveRaw = item.sendTime || item.createTime || ''
-  const arriveMs = arriveRaw ? new Date(arriveRaw).getTime() : Number.NaN
+  const arriveMs = item.sendTime ? new Date(item.sendTime).getTime() : Number.NaN
   const retention = Number.isFinite(arriveMs) ? formatDurationMs(Date.now() - arriveMs) : '-'
-  let startText = ''
-  const instanceId = resolveInstanceIdFromTodo(item)
-  if (instanceId) {
-    try {
-      const rows = await listFlowInstancesByIds([instanceId])
-      const createTime = rows[0]?.createTime
-      startText = createTime ? String(createTime).replace('T', ' ').substring(0, 19) : ''
-    }
-    catch {
-      // ignore
-    }
-  }
+  const startText = item.instanceCreateTime
+    ? String(item.instanceCreateTime).replace('T', ' ').substring(0, 19)
+    : ''
   return startText
     ? `当前节点滞留时间：${retention}；流程发起时间：${startText}`
     : `当前节点滞留时间：${retention}`
@@ -185,12 +186,21 @@ async function fetchTodoList() {
     }
     if (timeRange.value?.length === 2) {
       const [start, end] = timeRange.value
-      query.createTimeStart = typeof start?.format === 'function'
+      const startText = typeof start?.format === 'function'
         ? start.format('YYYY-MM-DD 00:00:00')
         : undefined
-      query.createTimeEnd = typeof end?.add === 'function'
+      const endText = typeof end?.add === 'function'
         ? end.add(1, 'day').format('YYYY-MM-DD 00:00:00')
         : (typeof end?.format === 'function' ? end.format('YYYY-MM-DD 23:59:59') : undefined)
+      if (activeTodoTab.value === 'initiate_by_me') {
+        query.instanceCreateTimeStart = startText
+        query.instanceCreateTimeEnd = endText
+      }
+      else {
+        // 待办=到达、已办=处理、抄送=抄送，均按 send_time 筛选
+        query.sendTimeStart = startText
+        query.sendTimeEnd = endText
+      }
     }
     if (status.value !== undefined && status.value !== null) {
       if (activeTodoTab.value === 'initiate_by_me')
@@ -435,12 +445,12 @@ const columns = computed<TableColumnsType>(() => {
   }
   const startCol = {
     title: '发起时间',
-    dataIndex: 'createTime',
-    key: 'createTime',
+    dataIndex: 'instanceCreateTime',
+    key: 'instanceCreateTime',
     width: 160,
     sorter: true,
     sortDirections: TODO_TIME_SORT_DIRECTIONS,
-    sortOrder: timeColSortOrder('createTime'),
+    sortOrder: timeColSortOrder('instanceCreateTime'),
   }
   const statusCol = {
     title: '状态',
@@ -485,12 +495,12 @@ const columns = computed<TableColumnsType>(() => {
       startCol,
       {
         title: '处理时间',
-        dataIndex: 'updateTime',
-        key: 'updateTime',
+        dataIndex: 'sendTime',
+        key: 'sendTime',
         width: 160,
         sorter: true,
         sortDirections: TODO_TIME_SORT_DIRECTIONS,
-        sortOrder: timeColSortOrder('updateTime'),
+        sortOrder: timeColSortOrder('sendTime'),
       },
       { title: '审批意见', key: 'comment', width: 180, ellipsis: true },
       statusCol,
@@ -517,11 +527,11 @@ const columns = computed<TableColumnsType>(() => {
     {
       title: '抄送时间',
       dataIndex: 'sendTime',
-      key: 'ccTime',
+      key: 'sendTime',
       width: 160,
       sorter: true,
       sortDirections: TODO_TIME_SORT_DIRECTIONS,
-      sortOrder: timeColSortOrder('ccTime'),
+      sortOrder: timeColSortOrder('sendTime'),
     },
     statusCol,
   ]
@@ -623,7 +633,7 @@ onMounted(() => {
                 class="filter-input"
               />
             </FilterItem>
-            <FilterItem label="时间范围">
+            <FilterItem :label="timeFilterLabel">
               <DatePicker.RangePicker
                 v-model:value="timeRange"
                 allow-clear
@@ -655,14 +665,8 @@ onMounted(() => {
                 </a>
                 <span v-else>-</span>
               </template>
-              <template v-else-if="column.key === 'createTime'">
-                {{ formatDateTime(record.createTime) }}
-              </template>
-              <template v-else-if="column.key === 'updateTime'">
-                {{ formatDateTime(record.updateTime || record.sendTime) }}
-              </template>
-              <template v-else-if="column.key === 'ccTime'">
-                {{ formatDateTime(record.sendTime || record.createTime) }}
+              <template v-else-if="column.key === 'instanceCreateTime'">
+                {{ formatDateTime(record.instanceCreateTime) }}
               </template>
               <template v-else-if="column.key === 'initiatorName'">
                 {{ record.initiatorName ?? record.initiatorId ?? '-' }}

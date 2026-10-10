@@ -20,6 +20,8 @@ export interface TodoItem {
   sendTime?: string
   createTime?: string
   updateTime?: string
+  /** 流程实例发起时间 */
+  instanceCreateTime?: string
   viewState?: number
   processState?: number
   todoType?: number
@@ -299,15 +301,13 @@ export function getInitiatedStatusColor(status?: number) {
 export type TodoListType = 'myTodo' | 'initiate_by_me' | 'my_done' | 'sendToMe'
 
 /**
- * 时间列 dataIndex → 后端 orderBy 字段（与基础平台一致，仅 create_time / send_time）
+ * 时间列 dataIndex → 后端 orderBy 字段（与基础平台一致）
+ * - instanceCreateTime → instance_create_time
+ * - sendTime → send_time
  */
 export const TODO_TIME_ORDER_FIELD: Record<string, string> = {
-  createTime: 'create_time',
-  arriveTime: 'send_time',
+  instanceCreateTime: 'instance_create_time',
   sendTime: 'send_time',
-  handleTime: 'send_time',
-  updateTime: 'send_time',
-  ccTime: 'send_time',
 }
 
 /** 时间列点击顺序：先倒序再升序，避免第三次点击取消后跳到别的列 */
@@ -374,7 +374,7 @@ export function buildTodoOrderBy(
  * - 我的待办：TARGET_ME + processState=0 + orderBy=-send_time（到达时间倒序）
  * - 我的已办：TARGET_ME + processState=2 + orderBy=-send_time（处理时间倒序）
  * - 抄送我的：TARGET_ME + processState=8 + orderBy=-send_time（抄送时间倒序）
- * - 我发起的：INITIATOR_ME + processState=4 + orderBy=-create_time（发起时间倒序）
+ * - 我发起的：INITIATOR_ME + processState=4 + orderBy=-instance_create_time（发起时间倒序）
  *   （缺 processState=4 时同实例多节点会整表混入，首页会出现重复行）
  */
 export function getTodoQueryByTab(tab: TodoListType): {
@@ -405,7 +405,7 @@ export function getTodoQueryByTab(tab: TodoListType): {
       return {
         scope: TODO_QUERY_SCOPE.INITIATOR_ME,
         processState: TODO_PROCESS_STATE.INITIATED,
-        orderBy: '-create_time',
+        orderBy: '-instance_create_time',
       }
     default:
       return { scope: TODO_QUERY_SCOPE.TARGET_ME, orderBy: '-send_time' }
@@ -432,6 +432,8 @@ export function getTodoList(params: {
   sendTimeEnd?: string
   createTimeStart?: string
   createTimeEnd?: string
+  instanceCreateTimeStart?: string
+  instanceCreateTimeEnd?: string
 }): Promise<{ list: TodoItem[], total: number, page?: number, size?: number }> {
   const query: Record<string, any> = {
     page: params.page ?? 1,
@@ -461,6 +463,10 @@ export function getTodoList(params: {
     query.createTimeStart = params.createTimeStart
   if (params.createTimeEnd)
     query.createTimeEnd = params.createTimeEnd
+  if (params.instanceCreateTimeStart)
+    query.instanceCreateTimeStart = params.instanceCreateTimeStart
+  if (params.instanceCreateTimeEnd)
+    query.instanceCreateTimeEnd = params.instanceCreateTimeEnd
   if (params.srcApp?.length)
     query.srcApp = params.srcApp
   return request({
