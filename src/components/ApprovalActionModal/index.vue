@@ -859,24 +859,19 @@ async function handleOk() {
           <template #label>
             转办对象
           </template>
-          <div class="transfer-field">
-            <div class="assignee-picker assignee-picker--full" @click="openUserSelect">
-              <div v-if="selectedUsers.length" class="assignee-picker__tags">
-                <Tag
-                  v-for="user in selectedUsers"
-                  :key="user.id"
-                  closable
-                  @click.stop
-                  @close="removeUser(user.id)"
-                >
-                  {{ user.name }}
-                </Tag>
-              </div>
-              <span v-else class="assignee-picker__placeholder">请选择</span>
+          <div class="assignee-picker assignee-picker--full" @click="openUserSelect">
+            <div v-if="selectedUsers.length" class="assignee-picker__tags">
+              <Tag
+                v-for="user in selectedUsers"
+                :key="user.id"
+                closable
+                @click.stop
+                @close="removeUser(user.id)"
+              >
+                {{ user.name }}
+              </Tag>
             </div>
-            <div class="transfer-hint">
-              流程重新流经时，不会转办
-            </div>
+            <span v-else class="assignee-picker__placeholder">请选择</span>
           </div>
         </FormItem>
 
@@ -1127,17 +1122,6 @@ async function handleOk() {
   flex-wrap: wrap;
   gap: 4px;
   align-items: center;
-}
-
-.transfer-field {
-  width: 100%;
-}
-
-.transfer-hint {
-  margin-top: 6px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: rgb(0 0 0 / 45%);
 }
 
 .countersign-hint {
