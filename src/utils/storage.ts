@@ -31,12 +31,68 @@ export interface RememberAccount {
 }
 
 /**
- * 设置 localStorage 值
+ * Cookie 镜像有效期：与 auth-center sa-token timeout（604800s = 7 天）对齐
+ */
+const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 7
+
+/**
+ * Cookie 属性。SameSite=None 必须搭配 Secure，否则 Chrome/Firefox 会直接丢弃该 Cookie；
+ * 页面被第三方页面 iframe 内嵌时需要 None 才能在跨站上下文中读写，故 https 下用 None + Secure，
+ * http 环境（本地开发）无法携带 Secure，退化为 SameSite=Lax
+ */
+const COOKIE_SAMESITE_ATTR = window.location.protocol === 'https:' ? 'SameSite=None; Secure' : 'SameSite=Lax'
+
+/**
+ * 写入 Cookie 镜像（JS 可读，非 HttpOnly；仅作为 localStorage 不可用时的兜底存储）
+ */
+function setCookie(key: string, value: string): void {
+  try {
+    document.cookie = `${key}=${encodeURIComponent(value)}; path=/; max-age=${COOKIE_MAX_AGE_SECONDS}; ${COOKIE_SAMESITE_ATTR}`
+  }
+  catch (error) {
+    console.error('Storage setCookie error:', error)
+  }
+}
+
+/**
+ * 读取 Cookie 镜像
+ */
+function getCookie(key: string): string | null {
+  try {
+    const match = document.cookie.match(new RegExp(`(?:^|; )${key}=([^;]*)`))
+    return match?.[1] ? decodeURIComponent(match[1]) : null
+  }
+  catch {
+    return null
+  }
+}
+
+/**
+ * 删除 Cookie 镜像
+ */
+function removeCookie(key: string): void {
+  try {
+    document.cookie = `${key}=; path=/; max-age=0; ${COOKIE_SAMESITE_ATTR}`
+  }
+  catch (error) {
+    console.error('Storage removeCookie error:', error)
+  }
+}
+
+/**
+ * 设置值：localStorage 与 Cookie 双写。
+ * 页面被 iframe 内嵌等场景下 localStorage 可能被浏览器禁用，Cookie 镜像作为兜底
  */
 export function setItem<T = any>(key: string, value: T): void {
   try {
     const serializedValue = JSON.stringify(value)
-    localStorage.setItem(key, serializedValue)
+    try {
+      localStorage.setItem(key, serializedValue)
+    }
+    catch {
+      // localStorage 被禁用时静默，Cookie 镜像仍可工作
+    }
+    setCookie(key, serializedValue)
   }
   catch (error) {
     console.error('Storage setItem error:', error)
@@ -44,15 +100,24 @@ export function setItem<T = any>(key: string, value: T): void {
 }
 
 /**
- * 获取 localStorage 值
+ * 获取值：优先 localStorage，不可用或无值时回落 Cookie
  */
 export function getItem<T = any>(key: string): T | null {
+  let raw: string | null = null
   try {
-    const item = localStorage.getItem(key)
-    if (item === null) {
-      return null
-    }
-    return JSON.parse(item) as T
+    raw = localStorage.getItem(key)
+  }
+  catch {
+    // localStorage 被禁用时静默，走 Cookie 兜底
+  }
+  if (raw === null) {
+    raw = getCookie(key)
+  }
+  if (raw === null) {
+    return null
+  }
+  try {
+    return JSON.parse(raw) as T
   }
   catch (error) {
     console.error('Storage getItem error:', error)
@@ -61,7 +126,7 @@ export function getItem<T = any>(key: string): T | null {
 }
 
 /**
- * 移除 localStorage 值
+ * 移除值：同时清除 localStorage 与 Cookie 镜像
  */
 export function removeItem(key: string): void {
   try {
@@ -70,10 +135,11 @@ export function removeItem(key: string): void {
   catch (error) {
     console.error('Storage removeItem error:', error)
   }
+  removeCookie(key)
 }
 
 /**
- * 清空所有 localStorage
+ * 清空：localStorage 全清 + 移除全部 Cookie 镜像
  */
 export function clear(): void {
   try {
@@ -82,6 +148,9 @@ export function clear(): void {
   catch (error) {
     console.error('Storage clear error:', error)
   }
+  removeCookie(CHUYU_PLATFORM_USER_INFO)
+  removeCookie(CHUYU_PLATFORM_TOKEN)
+  removeCookie(CHUYU_PLATFORM_REMEMBER_ACCOUNT)
 }
 
 /**
