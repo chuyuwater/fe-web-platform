@@ -91,7 +91,7 @@ export function findNodeByKey(
   return null
 }
 
-function parseNodeConfig(modelContent?: string | Record<string, unknown> | null): Record<string, unknown> {
+export function parseNodeConfig(modelContent?: string | Record<string, unknown> | null): Record<string, unknown> {
   if (!modelContent)
     return {}
   try {

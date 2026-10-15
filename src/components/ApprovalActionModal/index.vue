@@ -13,7 +13,11 @@ import {
 import { UserModal } from '@chuyu/component'
 import { Form, FormItem, Input, message, Modal, Select, Tag } from 'ant-design-vue'
 import { computed, ref, watch } from 'vue'
-import { getFlowInstanceActiveTaskActors, getFlowInstanceExt } from '@/servers/flowInstance'
+import {
+  getFlowHisTasksByInstanceId,
+  getFlowInstanceActiveTaskActors,
+  getFlowInstanceExt,
+} from '@/servers/flowInstance'
 import {
   addActorFlowTask,
   completeFlowTask,
@@ -26,7 +30,7 @@ import {
   transferFlowTask,
 } from '@/servers/flowTask'
 import useGlobalStore from '@/store/global'
-import { resolveNodeActionPerms } from './actionPerms'
+import { findNodeByKey, parseNodeConfig, resolveNodeActionPerms } from './actionPerms'
 
 export interface ApprovalHistoryNodeOption {
   label: string
@@ -272,11 +276,29 @@ function mapActorToUserItem(raw: Record<string, any>): UserItem | null {
   return { id, realName } as UserItem
 }
 
+/** 模型 nodeAssigneeList：仅用户型参与者（角色/部门 id 无法与选人 id 对齐） */
+function mapAssigneeToUserItem(raw: Record<string, any>): UserItem | null {
+  const actorType = Number(raw.actorType ?? raw.actor_type ?? 0)
+  if (Number.isFinite(actorType) && actorType !== 0)
+    return null
+  const id = String(raw.id ?? raw.actorId ?? raw.actor_id ?? '').trim()
+  if (!id)
+    return null
+  const realName = String(raw.name ?? raw.actorName ?? raw.actor_name ?? raw.realName ?? id).trim() || id
+  return { id, realName } as UserItem
+}
+
+/**
+ * 加签/转办禁选人：当前活动办理人 + 任务参与者
+ * + 串行会签节点模型顺序链（nodeAssigneeList，含未轮到的后续审批人）
+ * + 同节点历史已办参与者
+ */
 async function loadCurrentNodeActors(task?: Record<string, any> | null) {
   currentNodeActors.value = []
   const instanceId = task?.instanceId != null
     ? String(task.instanceId)
     : (taskInstanceId.value || '')
+  const taskKey = String(task?.taskKey || props.nodeKey || '').trim()
   const seen = new Set<string>()
   const list: UserItem[] = []
 
@@ -294,14 +316,50 @@ async function loadCurrentNodeActors(task?: Record<string, any> | null) {
         push(mapActorToUserItem(row))
     }
     catch {
-      // 回退任务自身 taskActors
+      // ignore，继续用其它来源补全
     }
   }
 
-  if (!list.length && task) {
+  if (task) {
     const actors = Array.isArray(task.taskActors) ? task.taskActors : []
     for (const row of actors)
       push(mapActorToUserItem(row))
+  }
+
+  // 串行会签：后续审批人只在实例模型顺序链上，活动任务参与者接口拿不到
+  if (taskKey) {
+    try {
+      let modelRoot = parseNodeConfig(props.modelContent)
+      if (instanceId) {
+        const ext = await getFlowInstanceExt(instanceId)
+        const fromExt = parseNodeConfig(ext?.modelContent)
+        if (fromExt && Object.keys(fromExt).length)
+          modelRoot = fromExt
+      }
+      const node = findNodeByKey(modelRoot, taskKey)
+      const assignees = Array.isArray(node?.nodeAssigneeList) ? node.nodeAssigneeList : []
+      for (const row of assignees)
+        push(mapAssigneeToUserItem(row))
+    }
+    catch {
+      // ignore
+    }
+  }
+
+  if (instanceId && taskKey) {
+    try {
+      const hist = await getFlowHisTasksByInstanceId(instanceId)
+      for (const histTask of hist || []) {
+        if (String(histTask?.taskKey || '').trim() !== taskKey)
+          continue
+        const actors = Array.isArray(histTask.taskActors) ? histTask.taskActors : []
+        for (const row of actors)
+          push(mapActorToUserItem(row))
+      }
+    }
+    catch {
+      // ignore
+    }
   }
 
   currentNodeActors.value = list
@@ -676,6 +734,13 @@ async function handleOk() {
     const selfId = resolveSelfUserId()
     if (selfId && selectedUsers.value.some(u => u.id === selfId)) {
       message.warning('加签对象不能选择自己')
+      return
+    }
+    const nodeActorIds = new Set(
+      currentNodeActors.value.map(item => String(item.id || '').trim()).filter(Boolean),
+    )
+    if (selectedUsers.value.some(u => nodeActorIds.has(u.id))) {
+      message.warning('加签对象不能选择当前节点已有审批人')
       return
     }
   }
