@@ -146,7 +146,7 @@ export const TODO_RESULT_STATE = {
   revoke: 7,
   /** 终止 */
   terminate: 8,
-  /** 自动跳过 */
+  /** 自动通过（超时自动通过 / 身份重复自动通过的处置结果） */
   autoSkip: 9,
 } as const
 
@@ -160,7 +160,7 @@ export const TODO_RESULT_STATE_LABEL: Record<number, string> = {
   [TODO_RESULT_STATE.reclaim]: '拿回',
   [TODO_RESULT_STATE.revoke]: '已撤销',
   [TODO_RESULT_STATE.terminate]: '已终止',
-  [TODO_RESULT_STATE.autoSkip]: '自动跳过',
+  [TODO_RESULT_STATE.autoSkip]: '自动通过',
 }
 
 /** 我的待办：resultState 0 待处理 / 4 委派=处理中 */
