@@ -3,7 +3,7 @@
  */
 import type { ApiResponse } from './index'
 import type { TodoItem } from './todo'
-import { listFlowInstancesByIds } from './flowInstance'
+import { getFlowInstanceById, listFlowInstancesByIds } from './flowInstance'
 import request from './index'
 
 /**
@@ -72,6 +72,42 @@ function formatApproverNames(raw?: string | null): string {
     .map(s => s.trim())
     .filter(Boolean)
     .join('、')
+}
+
+/**
+ * 我的待办：按 instanceId 调 GET /api/flowlong/instance/{id} 回填 instanceState，
+ * 用于识别驳回复审(-1)并切换「重新提交」操作（对齐基础平台任务中心）。
+ */
+export async function enrichTodosInstanceState(list: TodoItem[]): Promise<TodoItem[]> {
+  if (!list.length)
+    return list
+
+  const instanceIds = [...new Set(
+    list.map(resolveInstanceIdFromTodo).filter((id): id is string => !!id),
+  )]
+  if (!instanceIds.length)
+    return list
+
+  const stateMap = new Map<string, number>()
+  await Promise.all(instanceIds.map(async (id) => {
+    const inst = await getFlowInstanceById(id)
+    const raw = inst?.instanceState ?? inst?.instance_state
+    const n = raw == null || raw === '' ? Number.NaN : Number(raw)
+    if (Number.isFinite(n))
+      stateMap.set(id, n)
+  }))
+  if (!stateMap.size)
+    return list
+
+  return list.map((item) => {
+    const instanceId = resolveInstanceIdFromTodo(item)
+    if (!instanceId || !stateMap.has(instanceId))
+      return item
+    return {
+      ...item,
+      instanceState: stateMap.get(instanceId),
+    }
+  })
 }
 
 /**

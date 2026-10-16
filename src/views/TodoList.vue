@@ -24,6 +24,7 @@ import { useTableAreaScroll } from '@/composables/useTableAreaScroll'
 import { revokeFlowInstance } from '@/servers/flowInstance'
 import {
   enrichTodosCurrentApprover,
+  enrichTodosInstanceState,
   resolveInstanceIdFromTodo,
   resolveTaskIdFromTodo,
 } from '@/servers/flowTask'
@@ -61,7 +62,9 @@ const todoTabOptions: { key: TodoListType, label: string }[] = [
 ]
 const activeTodoTab = ref<TodoListType>('myTodo')
 
+/** 与任务中心 InstanceState 对齐：0 审批中 / -1 驳回复审 / -2 已挂起 */
 const TODO_INSTANCE_STATE = {
+  rejectTodo: -1,
   start: INITIATED_INSTANCE_STATE.running,
   suspend: INITIATED_INSTANCE_STATE.suspended,
 } as const
@@ -210,6 +213,14 @@ async function fetchTodoList() {
     }
     const res = await getTodoList(query)
     let list = res.list ?? []
+    if (activeTodoTab.value === 'myTodo') {
+      try {
+        list = await enrichTodosInstanceState(list)
+      }
+      catch {
+        // ignore
+      }
+    }
     if (activeTodoTab.value === 'initiate_by_me')
       list = await enrichTodosCurrentApprover(list)
     todoList.value = list
@@ -296,7 +307,13 @@ function canShowRecall(item: TodoItem) {
   return isInitiatedApproving(item) || isInitiatedSuspended(item)
 }
 
-async function goToDetail(record: TodoItem) {
+/** 驳回复审（暂存待审）：instanceState === -1 */
+function isRejectTodo(item: TodoItem) {
+  return Number(item.instanceState) === TODO_INSTANCE_STATE.rejectTodo
+}
+
+async function goToDetail(record: TodoItem, options?: { edit?: boolean }) {
+  const editMode = options?.edit === true || isRejectTodo(record)
   if (record.relateLink) {
     const url = await resolveTodoRelateLink(record.relateLink, record.id)
     if (url) {
@@ -307,6 +324,8 @@ async function goToDetail(record: TodoItem) {
           tab: activeTodoTab.value,
           taskId: taskId || undefined,
           token: getToken() || undefined,
+          // 驳回复审：业务详情进入编辑态，展示「重新提交审批」
+          edit: editMode ? '1' : undefined,
         }),
         '_blank',
       )
@@ -314,6 +333,11 @@ async function goToDetail(record: TodoItem) {
     }
   }
   window.open(`/todo-list/detail/${record.id}`, '_blank')
+}
+
+/** 操作列「重新提交」：打开业务单据编辑态 */
+function openTodoResubmit(item: TodoItem) {
+  void goToDetail(item, { edit: true })
 }
 
 /** 与首页任务中心「审批」一致：弹出流程审批弹窗 */
@@ -699,7 +723,12 @@ onMounted(() => {
               </template>
               <template v-else-if="column.key === 'action'">
                 <a
-                  v-if="activeTodoTab === 'myTodo'"
+                  v-if="activeTodoTab === 'myTodo' && isRejectTodo(record)"
+                  class="action-link"
+                  @click="openTodoResubmit(record)"
+                >重新提交</a>
+                <a
+                  v-else-if="activeTodoTab === 'myTodo'"
                   class="action-link"
                   @click="openTodoApprove(record)"
                 >处理</a>

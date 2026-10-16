@@ -75,6 +75,30 @@ export async function getFlowHisTasksByInstanceId(instanceId: number | string) {
   }
 }
 
+function unwrapEntity<T>(res: any): T | null {
+  if (res == null || typeof res !== 'object')
+    return null
+  if (res.data && typeof res.data === 'object' && !Array.isArray(res.data))
+    return res.data as T
+  if ('id' in res || 'instanceState' in res || 'instance_state' in res)
+    return res as T
+  return null
+}
+
+/** GET /api/flowlong/instance/{instanceId} 流程实例详情（含 instanceState） */
+export async function getFlowInstanceById(instanceId: number | string) {
+  try {
+    const res = await request({
+      url: `/api/flowlong/instance/${instanceId}`,
+      method: 'get',
+    })
+    return unwrapEntity<Record<string, any>>(res)
+  }
+  catch {
+    return null
+  }
+}
+
 /** GET /api/flowlong/instance/{instanceId}/ext 实例扩展信息（含流程模型 modelContent） */
 export async function getFlowInstanceExt(instanceId: number | string) {
   try {

@@ -35,7 +35,12 @@ import { getMicroRoutePrefix, joinPath } from '@/config/apps'
 import request from '@/servers'
 import { CLIENT_TYPE_PC, getResFromNode, listAppMenuTree, listGrantedApps, listQuickLinks, overwriteQuickLinks } from '@/servers/client'
 import { revokeFlowInstance } from '@/servers/flowInstance'
-import { enrichTodosCurrentApprover, resolveInstanceIdFromTodo, resolveTaskIdFromTodo } from '@/servers/flowTask'
+import {
+  enrichTodosCurrentApprover,
+  enrichTodosInstanceState,
+  resolveInstanceIdFromTodo,
+  resolveTaskIdFromTodo,
+} from '@/servers/flowTask'
 import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoOpinion, resolveTodoRelateLink, urgeUserTodo } from '@/servers/todo'
@@ -58,8 +63,9 @@ const todoListTypes: { key: TodoListType, label: string }[] = [
 ]
 const activeTodoTab = ref<TodoListType>('myTodo')
 
-/** 与任务中心 InstanceState 对齐：0 审批中 / -2 已挂起 */
+/** 与任务中心 InstanceState 对齐：0 审批中 / -1 驳回复审 / -2 已挂起 */
 const TODO_INSTANCE_STATE = {
+  rejectTodo: -1,
   start: 0,
   suspend: -2,
 } as const
@@ -268,6 +274,14 @@ async function fetchTodoList() {
       size: 5,
     })
     let list = res.list ?? []
+    if (activeTodoTab.value === 'myTodo') {
+      try {
+        list = await enrichTodosInstanceState(list)
+      }
+      catch {
+        // ignore
+      }
+    }
     if (activeTodoTab.value === 'initiate_by_me')
       list = await enrichTodosCurrentApprover(list)
     todoList.value = list
@@ -348,7 +362,13 @@ function goMessageMore(msgType?: number) {
   router.push({ path: '/message-list', query: msgType !== undefined ? { msgType } : {} })
 }
 
-async function openTodoDetail(item: TodoItem) {
+/** 驳回复审（暂存待审）：instanceState === -1 */
+function isRejectTodo(item: TodoItem) {
+  return Number(item.instanceState) === TODO_INSTANCE_STATE.rejectTodo
+}
+
+async function openTodoDetail(item: TodoItem, options?: { edit?: boolean }) {
+  const editMode = options?.edit === true || isRejectTodo(item)
   if (item.relateLink) {
     const url = await resolveTodoRelateLink(item.relateLink, item.id)
     if (url) {
@@ -360,6 +380,8 @@ async function openTodoDetail(item: TodoItem) {
           taskId: taskId || undefined,
           // 业务单据为独立前端，外开时带上 token；业务侧已白名单，无需 X-ORG-ID
           token: getToken() || undefined,
+          // 驳回复审：业务详情进入编辑态，展示「重新提交审批」
+          edit: editMode ? '1' : undefined,
         }),
         '_blank',
       )
@@ -367,6 +389,11 @@ async function openTodoDetail(item: TodoItem) {
     }
   }
   window.open(`/todo-list/detail/${item.id}`, '_blank')
+}
+
+/** 操作列「重新提交」：打开业务单据编辑态 */
+function openTodoResubmit(item: TodoItem) {
+  void openTodoDetail(item, { edit: true })
 }
 
 /** 操作列「审批」：与任务中心「处理」相同，弹出流程审批弹窗 */
@@ -1641,7 +1668,12 @@ function pieStyle(data: { percent: number, color: string }[]) {
                     </template>
                     <template v-else-if="column.key === 'action'">
                       <a
-                        v-if="activeTodoTab === 'myTodo'"
+                        v-if="activeTodoTab === 'myTodo' && isRejectTodo(record)"
+                        class="action-link"
+                        @click="openTodoResubmit(record)"
+                      >重新提交</a>
+                      <a
+                        v-else-if="activeTodoTab === 'myTodo'"
                         class="action-link"
                         @click="openTodoApprove(record)"
                       >处理</a>
