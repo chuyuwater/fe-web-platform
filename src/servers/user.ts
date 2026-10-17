@@ -1,4 +1,3 @@
-import { getUserInfo as getCachedUserInfo } from '@/utils/storage'
 import request from './index'
 
 interface GetCaptchaResponse {
@@ -370,22 +369,20 @@ export interface SiteInfoDTO {
   showHomepage: number
 }
 
-/** 查询当前租户的密码策略（已登录） */
-export function getPasswdPolicy(): Promise<CommonResponse<PasswdPolicyDTO>> {
-  const userInfo = getCachedUserInfo()
+/** 查询当前登录租户的密码策略（已登录，修改密码弹窗用） */
+export function getUserPasswdPolicy(): Promise<CommonResponse<PasswdPolicyDTO>> {
   return request({
-    url: '/api/portal/v1/auth/passwd-policy',
+    url: '/api/portal/v1/user/passwd-policy',
     method: 'get',
-    params: { tenantId: userInfo?.tenantId },
   })
 }
 
-/** 查询指定租户的密码策略（免登录） */
-export function getPasswdPolicyByTenant(tenantId: string): Promise<CommonResponse<PasswdPolicyDTO>> {
+/** 查询密码策略（免登录，凭忘记密码/首次登录临时凭证，租户以凭证绑定为准） */
+export function getPasswdPolicyByTempToken(tempToken: string): Promise<CommonResponse<PasswdPolicyDTO>> {
   return request({
     url: '/api/portal/v1/auth/passwd-policy',
     method: 'get',
-    params: { tenantId },
+    params: { tempToken },
   })
 }
 
