@@ -203,7 +203,7 @@ const selectedKeys = computed(() => {
   return key ? [key] : []
 })
 
-function findParentKeysForPath(path: string, items: MenuProps['items'], parentKey?: string): string[] {
+function findParentKeysForPath(path: string, items: MenuProps['items'], ancestors: string[] = []): string[] {
   if (!items)
     return []
   for (const item of items) {
@@ -211,10 +211,10 @@ function findParentKeysForPath(path: string, items: MenuProps['items'], parentKe
       const key = item.key as string
       const p = pathMap.value.get(key)
       if (p === path || (p && path.startsWith(`${p || ''}/`)))
-        return parentKey ? [parentKey] : []
+        return ancestors
       const children = (item as any).children
       if (children?.length) {
-        const found = findParentKeysForPath(path, children, key)
+        const found = findParentKeysForPath(path, children, [...ancestors, key])
         if (found.length > 0)
           return found
       }
@@ -420,14 +420,20 @@ const handleMenuClick: MenuProps['onClick'] = async ({ key }) => {
     .ant-menu-item{
       padding-left: 12px !important;
     }
-    /* 二级子菜单：在原有缩进基础上再缩进约两个字符宽度，层级更清晰 */
-    .ant-menu-sub {
-      .ant-menu-item {
-        padding-left: calc(24px + 2ch) !important;
-      }
-    }
     .ant-menu-submenu-title {
       padding-left: 12px !important;
+    }
+    /* 二级叶子：两层菜单保持原来的缩进 */
+    .ant-menu-sub > .ant-menu-item {
+      padding-left: calc(24px + 2ch) !important;
+    }
+    /* 二级分组标题：只比第一层再往里约两个字 */
+    .ant-menu-sub > .ant-menu-submenu > .ant-menu-submenu-title {
+      padding-left: calc(12px + 2ch) !important;
+    }
+    /* 三级叶子：在二级分组标题后再缩进一档 */
+    .ant-menu-sub .ant-menu-sub > .ant-menu-item {
+      padding-left: calc(36px + 4ch) !important;
     }
   }
 }
