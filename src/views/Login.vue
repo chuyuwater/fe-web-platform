@@ -15,7 +15,7 @@ import {
   forgotVerifyAccount,
   forgotVerifyCode,
   getCaptcha,
-  getPasswdPolicyByTenant,
+  getPasswdPolicyByTempToken,
   listAccountTenants,
   listSmsTenants,
   login,
@@ -610,6 +610,8 @@ async function handleForgotVerifyAccount() {
       forgotExpireSeconds.value = res.data.expireSeconds || 300
       forgotStep.value = 1
       message.success('账号验证通过，正在发送验证码...')
+      // 凭临时凭证获取密码策略（设置密码步骤实时校验）
+      void fetchForgotPasswdPolicy()
       // 自动发送验证码
       await autoSendForgotCode()
     }
@@ -755,13 +757,13 @@ function handleForgotCancel() {
   stopForgotCountdown()
 }
 
-/** 获取密码策略（免登录，按租户） */
+/** 获取密码策略（免登录，凭临时凭证校验，租户以凭证绑定为准） */
 async function fetchForgotPasswdPolicy() {
-  const tenantId = forgotFormData.value.tenantId
-  if (!tenantId)
+  const tempToken = forgotTempToken.value
+  if (!tempToken)
     return
   try {
-    const res = await getPasswdPolicyByTenant(tenantId)
+    const res = await getPasswdPolicyByTempToken(tempToken)
     if (res.status === 0 && res.data) {
       forgotPasswdPolicy.value = res.data
     }
@@ -770,20 +772,6 @@ async function fetchForgotPasswdPolicy() {
     // 策略获取失败不影响流程，使用默认校验
   }
 }
-
-// 租户确定后自动获取密码策略
-watch(forgotTenantLoaded, (loaded) => {
-  if (loaded && forgotFormData.value.tenantId) {
-    void fetchForgotPasswdPolicy()
-  }
-})
-
-// 手动切换租户时也重新获取策略
-watch(() => forgotFormData.value.tenantId, (tenantId) => {
-  if (tenantId && forgotTenantLoaded.value) {
-    void fetchForgotPasswdPolicy()
-  }
-})
 
 // ═══════════════════════════════════════════════════════════
 // 密码策略实时校验
@@ -940,6 +928,8 @@ async function handleFirstLoginVerifyAccount() {
       firstLoginTempToken.value = res.data.tempToken
       firstLoginStep.value = 1
       message.success('身份验证通过，请发送短信验证码')
+      // 凭临时凭证获取密码策略（设置密码步骤实时校验）
+      void fetchFirstLoginPasswdPolicy()
     }
     else {
       message.error(res.msg || '身份验证失败')
@@ -1085,13 +1075,13 @@ async function handleFirstLoginPhoneBlur() {
   }
 }
 
-/** 获取密码策略（首次登录，按租户） */
+/** 获取密码策略（首次登录，凭临时凭证校验，租户以凭证绑定为准） */
 async function fetchFirstLoginPasswdPolicy() {
-  const tenantId = firstLoginFormData.value.tenantId
-  if (!tenantId)
+  const tempToken = firstLoginTempToken.value
+  if (!tempToken)
     return
   try {
-    const res = await getPasswdPolicyByTenant(tenantId)
+    const res = await getPasswdPolicyByTempToken(tempToken)
     if (res.status === 0 && res.data) {
       firstLoginPasswdPolicy.value = res.data
     }
@@ -1100,20 +1090,6 @@ async function fetchFirstLoginPasswdPolicy() {
     // 策略获取失败不影响流程，使用默认校验
   }
 }
-
-// 租户确定后自动获取密码策略
-watch(firstLoginTenantLoaded, (loaded) => {
-  if (loaded && firstLoginFormData.value.tenantId) {
-    void fetchFirstLoginPasswdPolicy()
-  }
-})
-
-// 手动切换租户时也重新获取策略
-watch(() => firstLoginFormData.value.tenantId, (tenantId) => {
-  if (tenantId && firstLoginTenantLoaded.value) {
-    void fetchFirstLoginPasswdPolicy()
-  }
-})
 
 const firstLoginPwdChecks = computed(() => {
   const pwd = firstLoginFormData.value.password

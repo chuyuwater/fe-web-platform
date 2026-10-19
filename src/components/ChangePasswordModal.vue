@@ -4,7 +4,7 @@ import type { Rule } from 'ant-design-vue/es/form'
 import type { PasswdPolicyDTO } from '@/servers/user'
 import { Form, FormItem, InputPassword, message, Modal } from 'ant-design-vue'
 import { computed, reactive, ref, watch } from 'vue'
-import { getPasswdPolicy, updatePassword } from '@/servers/user'
+import { getUserPasswdPolicy, updatePassword } from '@/servers/user'
 
 interface PasswordFormData {
   oldPassword: string
@@ -33,7 +33,7 @@ function escapeRegExp(str: string): string {
 // ═══════════════════════════════════════════════════════════
 async function fetchPasswdPolicy() {
   try {
-    const res = await getPasswdPolicy()
+    const res = await getUserPasswdPolicy()
     if (res.status === 0 && res.data) {
       passwdPolicy.value = res.data
     }
