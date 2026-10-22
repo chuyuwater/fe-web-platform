@@ -122,9 +122,9 @@ function buildMenuItemsAndPathMap(
         return []
       return {
         key,
-        icon,
         label,
         children: childItems,
+        ...(icon ? { icon } : {}),
       }
     }
     /** 外部页面：resType=2，或 routeLink/customId 为 http(s) 绝对地址（与顶栏外链应用行为一致，不走 wujie） */
@@ -135,8 +135,8 @@ function buildMenuItemsAndPathMap(
       externalUrlMap.set(key, openUrlRaw)
       return {
         key,
-        icon,
         label,
+        ...(icon ? { icon } : {}),
       }
     }
 
@@ -149,8 +149,8 @@ function buildMenuItemsAndPathMap(
 
     return {
       key,
-      icon,
       label,
+      ...(icon ? { icon } : {}),
     }
   })
 }
@@ -411,29 +411,37 @@ const handleMenuClick: MenuProps['onClick'] = async ({ key }) => {
   }
 
   :deep(.ant-menu) {
+    /*
+     * 一级有 icon，二/三级无 icon。
+     * 缩进 = 一级文字起点 + n * 级距，保证二相对一、三相对二边距一致，且整体不偏右。
+     */
+    --menu-pad: 12px;
+    --menu-icon-slot: 18px; /* 一级 icon 区域，用于对齐一级文字起点 */
+    --menu-step: 10px; /* 每一级相对上一级文字的缩进 */
+
     border-inline-end: none !important;
+
     .menu-item-icon-img {
       width: 14px;
       height: 14px;
       object-fit: contain;
     }
-    .ant-menu-item{
-      padding-left: 12px !important;
-    }
+
+    .ant-menu-item,
     .ant-menu-submenu-title {
-      padding-left: 12px !important;
+      padding-left: var(--menu-pad) !important;
     }
-    /* 二级叶子：两层菜单保持原来的缩进 */
-    .ant-menu-sub > .ant-menu-item {
-      padding-left: calc(24px + 2ch) !important;
-    }
-    /* 二级分组标题：只比第一层再往里约两个字 */
+
+    /* 二级：一级文字起点 + 1 级距 → 约 40px */
+    .ant-menu-sub > .ant-menu-item,
     .ant-menu-sub > .ant-menu-submenu > .ant-menu-submenu-title {
-      padding-left: calc(12px + 2ch) !important;
+      padding-left: calc(var(--menu-pad) + var(--menu-icon-slot) + var(--menu-step)) !important;
     }
-    /* 三级叶子：在二级分组标题后再缩进一档 */
-    .ant-menu-sub .ant-menu-sub > .ant-menu-item {
-      padding-left: calc(36px + 4ch) !important;
+
+    /* 三级：一级文字起点 + 2 级距 → 约 50px */
+    .ant-menu-sub .ant-menu-sub > .ant-menu-item,
+    .ant-menu-sub .ant-menu-sub > .ant-menu-submenu > .ant-menu-submenu-title {
+      padding-left: calc(var(--menu-pad) + var(--menu-icon-slot) + var(--menu-step) * 2) !important;
     }
   }
 }
