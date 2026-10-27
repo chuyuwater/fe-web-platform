@@ -42,7 +42,7 @@ import {
   resolveTaskIdFromTodo,
 } from '@/servers/flowTask'
 import { getItsmMasterData } from '@/servers/itsm'
-import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
+import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoOpinion, resolveTodoRelateLink, urgeUserTodo } from '@/servers/todo'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
 import { getToken } from '@/utils/storage'
@@ -520,23 +520,8 @@ async function onRecallConfirm(payload: { opinion: string }) {
   }
 }
 
+/** 点击标题：仅弹窗展示标题与内容，不做 relateLink 跳转 */
 async function openMessageDetail(item: MsgItem) {
-  const rawLink = String(item.relateLink || '').trim()
-  if (rawLink) {
-    const url = await resolveMessageRelateLink(rawLink, item.id)
-    if (url) {
-      window.open(
-        appendRelateLinkQuery(url, {
-          from: 'home',
-          token: getToken() || undefined,
-        }),
-        '_blank',
-      )
-      return
-    }
-  }
-
-  // 非链接业务单据：弹窗展示消息内容
   const id = item.id ? String(item.id) : ''
   msgPreviewOpen.value = true
   msgPreviewLoading.value = true
