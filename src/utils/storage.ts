@@ -195,7 +195,9 @@ export function removeUserInfo(): void {
 }
 
 /**
- * 设置 Token
+ * 设置 Token：localStorage 与 Cookie 镜像双写。
+ * 注意：此处为裸值存储（不走 JSON.stringify），与历史格式及同域子应用的裸读习惯保持兼容；
+ * cookie 镜像同样存裸值（setCookie 内部仅做 encodeURIComponent），不可改用 setItem 的 JSON 格式。
  */
 export function setToken(token: string): void {
   try {
@@ -204,6 +206,7 @@ export function setToken(token: string): void {
   catch (error) {
     console.error('Storage setToken error:', error)
   }
+  setCookie(CHUYU_PLATFORM_TOKEN, token)
 }
 
 /**
@@ -219,6 +222,11 @@ export function getToken(): string | undefined {
   }
   catch (error) {
     console.error('Storage getToken error:', error)
+  }
+  // 单独的 token 没有时，回落 Cookie 镜像（同为裸值，直接 getCookie 读取，勿走 JSON.parse 的 getItem）
+  const cookieToken = getCookie(CHUYU_PLATFORM_TOKEN)
+  if (cookieToken) {
+    return cookieToken
   }
   // 如果没有单独的 token，则从 userInfo 中获取
   const userInfo = getUserInfo()
