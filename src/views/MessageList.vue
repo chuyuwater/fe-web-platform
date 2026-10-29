@@ -13,7 +13,10 @@ import {
   getMsgSourceApps,
   markAllMessagesAsRead,
   markMessageAsRead,
+  resolveMessageRelateLink,
 } from '@/servers/message'
+import { appendRelateLinkQuery } from '@/utils/relateLink'
+import { getToken } from '@/utils/storage'
 
 const router = useRouter()
 const route = useRoute()
@@ -152,9 +155,45 @@ function closeDetail() {
   detail.value = null
 }
 
-function onRowClick(record: MsgItem) {
-  if (record.id)
-    loadDetail(record.id)
+/** 有 relateLink 则外开业务页（对齐待办）；否则右侧详情面板 */
+async function openRelateLink(relateLink: string | undefined, msgId: string | undefined) {
+  const raw = String(relateLink || '').trim()
+  if (!raw)
+    return false
+  const url = await resolveMessageRelateLink(raw, msgId)
+  if (!url)
+    return false
+  window.open(
+    appendRelateLinkQuery(url, {
+      from: 'messageList',
+      token: getToken() || undefined,
+    }),
+    '_blank',
+  )
+  return true
+}
+
+async function onRowClick(record: MsgItem) {
+  const id = record.id ? String(record.id) : ''
+  let latest = { ...record }
+  try {
+    if (id) {
+      const data = await getMessageDetail(id)
+      if (data)
+        latest = { ...record, ...data, relateLink: data.relateLink || record.relateLink }
+      if (record.viewStatus === 0) {
+        await markMessageAsRead([id]).catch(() => {})
+        void fetchList()
+      }
+    }
+    if (await openRelateLink(latest.relateLink, latest.id))
+      return
+  }
+  catch {
+    /* 解析失败回落详情面板 */
+  }
+  if (id)
+    void loadDetail(id)
 }
 
 function formatDateTime(val: string | undefined) {
@@ -370,6 +409,16 @@ onMounted(() => {
                 <div>
                   <span class="meta-label">接收时间：</span>
                   {{ formatDateTime(detail.sendTime) }}
+                </div>
+                <div v-if="detail.relateLink">
+                  <span class="meta-label">跳转地址：</span>
+                  <a
+                    href="javascript:;"
+                    class="msg-title-link"
+                    @click.prevent="openRelateLink(detail.relateLink, detail.id)"
+                  >
+                    {{ detail.relateLink }}
+                  </a>
                 </div>
               </div>
             </div>

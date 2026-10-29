@@ -42,7 +42,7 @@ import {
   resolveTaskIdFromTodo,
 } from '@/servers/flowTask'
 import { getItsmMasterData } from '@/servers/itsm'
-import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead } from '@/servers/message'
+import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoOpinion, resolveTodoRelateLink, urgeUserTodo } from '@/servers/todo'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
 import { getToken } from '@/utils/storage'
@@ -520,25 +520,18 @@ async function onRecallConfirm(payload: { opinion: string }) {
   }
 }
 
-/** 点击标题：仅弹窗展示标题与内容，不做 relateLink 跳转 */
+/**
+ * 点击消息标题：有 relateLink 则外开业务页（对齐待办 / flowlong-usecase），
+ * 不做应用前缀白名单；无链接时再弹窗预览。
+ */
 async function openMessageDetail(item: MsgItem) {
   const id = item.id ? String(item.id) : ''
-  msgPreviewOpen.value = true
-  msgPreviewLoading.value = true
-  msgPreview.value = {
-    id: item.id,
-    msgTitle: item.msgTitle,
-    msgContent: item.msgContent,
-    srcApp: item.srcApp,
-    sendTime: item.sendTime,
-    msgType: item.msgType,
-    viewStatus: item.viewStatus,
-  }
+  let latest: MsgDetailItem = { ...item }
   try {
     if (id) {
       const data = await getMessageDetail(id)
       if (data)
-        msgPreview.value = data
+        latest = { ...item, ...data, relateLink: data.relateLink || item.relateLink }
       if (item.viewStatus === 0) {
         await markMessageAsRead([id]).catch(() => {})
         item.viewStatus = 1
@@ -548,10 +541,39 @@ async function openMessageDetail(item: MsgItem) {
           void fetchAlarmList()
       }
     }
+    const raw = String(latest.relateLink || '').trim()
+    if (raw) {
+      const url = await resolveMessageRelateLink(raw, latest.id)
+      if (url) {
+        window.open(
+          appendRelateLinkQuery(url, {
+            from: 'home',
+            token: getToken() || undefined,
+          }),
+          '_blank',
+        )
+        return
+      }
+    }
   }
-  finally {
-    msgPreviewLoading.value = false
+  catch {
+    /* 跳转失败则回落弹窗 */
   }
+
+  msgPreviewOpen.value = true
+  msgPreviewLoading.value = true
+  msgPreview.value = {
+    id: latest.id,
+    msgTitle: latest.msgTitle,
+    msgContent: latest.msgContent,
+    srcApp: latest.srcApp,
+    srcAppName: latest.srcAppName,
+    sendTime: latest.sendTime,
+    msgType: latest.msgType,
+    viewStatus: latest.viewStatus,
+    relateLink: latest.relateLink,
+  }
+  msgPreviewLoading.value = false
 }
 
 function msgTypeLabel(msgType?: number) {
