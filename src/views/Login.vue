@@ -60,17 +60,20 @@ function goAfterLogin() {
 // OAuth2 免登回跳场景：URL 带 redirect（授权页地址）且 localStorage 已有有效 token 时，
 // 说明用户在本平台已经登录过，无需再输用户名/密码，直接携带 token 回跳授权页由后端恢复登录态。
 // 判定放在 setup 阶段同步执行（而非 onMounted），这样首帧就是 loading，不会先闪一下登录页。
-// 用 sessionStorage 标记拦截“token 失效仍被后端退回 /login”的死循环：一旦自动回跳过一次，
-// 再次落到本页就清空标记并展示登录表单，让用户手动登录。
+// 用 sessionStorage 标记拦截“token 失效仍被后端退回 /login”的死循环：标记的值存本次 redirect，
+// 只有同一条 redirect（如 A 系统免登回跳失败被退回）再次落到本页时才拦截并展示登录表单。
+// 不同应用的授权流程（如 A 系统 iframe 嵌 B 系统，B 发起自己的 authorize）redirect 不同，
+// 不会被 A 留下的标记误拦（sessionStorage 作用域是「标签页 × 源」，多个授权流程会共享同一份）。
 const redirectParam = router.currentRoute.value.query.redirect as string | undefined
 if (redirectParam) {
   const autoLoginTriedKey = 'oauth2_auto_login_tried'
   const existingToken = getToken()
-  if (existingToken && !sessionStorage.getItem(autoLoginTriedKey)) {
-    sessionStorage.setItem(autoLoginTriedKey, '1')
+  if (existingToken && sessionStorage.getItem(autoLoginTriedKey) !== redirectParam) {
+    sessionStorage.setItem(autoLoginTriedKey, redirectParam)
     goAfterLogin()
   }
   else {
+    // 无 token，或同一条 redirect 已自动回跳过一次（token 失效被退回）：清标记并展示登录表单
     sessionStorage.removeItem(autoLoginTriedKey)
   }
 }
