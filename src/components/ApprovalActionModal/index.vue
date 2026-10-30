@@ -109,6 +109,12 @@ const REJECT_TARGET_LABELS: Record<RejectTarget, string> = {
   designated: '驳回到指定节点',
 }
 
+/** 设计器流转方式文案（只读展示，与流程模板 returnBack.resubmitMode 对齐） */
+const RESUBMIT_MODE_LABELS: Record<ResubmitMode, string> = {
+  sequential: '按流程顺序审批',
+  back_to_reject: '直达当前节点',
+}
+
 /** 引擎 TaskType.delegate：被委派人当前办理的任务 */
 const TASK_TYPE_DELEGATE = 11
 
@@ -148,11 +154,6 @@ const visibleOpOptions = computed(() =>
   opOptions.filter(item => isOpEnabled(item.key)),
 )
 
-const resubmitModeOptions = [
-  { label: '按顺序审批', value: 'sequential' as const },
-  { label: '回到驳回节点', value: 'back_to_reject' as const },
-]
-
 /** 同意：暂不展示指定审批人（后续再做） */
 const showAgreeAssignee = computed(() => false)
 
@@ -170,6 +171,11 @@ const showRejectNodeSelect = computed(
 /** 驳回位置只读文案（来自节点 actionPerms.returnBack.rejectTarget） */
 const rejectTargetLabel = computed(
   () => REJECT_TARGET_LABELS[rejectTarget.value] || REJECT_TARGET_LABELS.initiator,
+)
+
+/** 流转方式只读文案（来自节点 actionPerms.returnBack.resubmitMode） */
+const resubmitModeLabel = computed(
+  () => RESUBMIT_MODE_LABELS[resubmitMode.value] || RESUBMIT_MODE_LABELS.sequential,
 )
 
 /** 加签：加签对象（固定后加签） */
@@ -365,7 +371,7 @@ async function loadCurrentNodeActors(task?: Record<string, any> | null) {
   currentNodeActors.value = list
 }
 
-/** 将设计器 returnBack 配置落到弹窗（驳回位置只读；流转方式作默认值） */
+/** 将设计器 returnBack 配置落到弹窗（驳回位置、流转方式均只读） */
 function applyRejectConfigFromPerms() {
   const rb = actionPerms.value?.returnBack
   const rawTarget = String(rb?.rejectTarget || '').trim()
@@ -376,6 +382,7 @@ function applyRejectConfigFromPerms() {
   else
     rejectTarget.value = 'initiator'
 
+  // 设计器存 sequential / direct；弹窗内部用 sequential / back_to_reject
   const rawMode = String(rb?.resubmitMode || '').trim()
   if (rawMode === 'direct' || rawMode === 'back_to_reject')
     resubmitMode.value = 'back_to_reject'
@@ -970,10 +977,10 @@ async function handleOk() {
           <template #label>
             流转方式
           </template>
-          <Select
-            v-model:value="resubmitMode"
-            :options="resubmitModeOptions"
-            placeholder="请选择"
+          <Input
+            :value="resubmitModeLabel"
+            readonly
+            disabled
             style="width: 100%"
           />
         </FormItem>
