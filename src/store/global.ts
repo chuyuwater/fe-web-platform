@@ -6,9 +6,6 @@ const useGlobalStore = defineStore('global', () => {
   // 用户信息
   const userInfo = ref<LoginInfo | null>(null)
 
-  // token
-  const token = ref<string>()
-
   /**
    * 设置用户信息
    */
@@ -28,31 +25,20 @@ const useGlobalStore = defineStore('global', () => {
   }
 
   /**
-   * 设置 token
-   */
-  function setToken(value?: string) {
-    token.value = value
-  }
-
-  /**
    * 从主应用接收的 props 更新状态
    * 用于 wujie 微前端场景
+   * 注意：token 不放入内存 store，读取始终走 utils/storage 的 getToken()（localStorage/Cookie）
    */
-  function updateFromProps(props: { userInfo?: LoginInfo, token?: string }) {
+  function updateFromProps(props: { userInfo?: LoginInfo }) {
     if (props.userInfo !== undefined) {
       setUserInfo(props.userInfo)
-    }
-    if (props.token !== undefined) {
-      setToken(props.token)
     }
   }
 
   return {
     userInfo,
-    token,
     setUserInfo,
     updateUserInfo,
-    setToken,
     updateFromProps,
   }
 })

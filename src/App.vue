@@ -22,7 +22,6 @@ const antdTheme = {
 }
 
 onBeforeMount(() => {
-  globalStore.setToken(getToken())
   globalStore.setUserInfo(getLocalUserInfo())
 })
 onMounted(() => {

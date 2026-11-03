@@ -530,7 +530,6 @@ async function showSmsTenantModal(tenants: { nameCn: string, id: string, forbidd
           if (res.data && !Array.isArray(res.data)) {
             setUserInfo(res.data)
             globalStore.setUserInfo(res.data as any)
-            globalStore.setToken(res.data.token)
           }
           message.success('登录成功')
           goAfterLogin()
@@ -1045,7 +1044,6 @@ async function handleFirstLoginSetPassword() {
       if (res.data && !Array.isArray(res.data)) {
         setUserInfo(res.data)
         globalStore.setUserInfo(res.data as any)
-        globalStore.setToken(res.data.token)
       }
       message.success('密码设置成功，已自动登录')
       firstLoginModalOpen.value = false
@@ -1362,7 +1360,6 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
           if (res.data && !Array.isArray(res.data)) {
             setUserInfo(res.data)
             globalStore.setUserInfo(res.data as any)
-            globalStore.setToken(res.data.token)
           }
           if (formData.value.remember) {
             setRememberAccount({
