@@ -36,8 +36,11 @@ WujieVue.bus.$on('unauthorized', () => {
   clearVisualHeaders()
   // 提示用户
   message.warning('登录已过期，请重新登录')
-  // 跳转到登录页
-  router.push('/login')
+  // 跳转到登录页；若已在登录页则不再重复跳转，
+  // 避免把登录页 URL 上的 ?redirect=（第三方 OAuth2 授权回跳地址）洗掉
+  if (router.currentRoute.value.path !== '/login') {
+    router.push('/login')
+  }
 })
 
 // 监听跳转到首页事件（从 NotFound 页面触发）

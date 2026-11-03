@@ -34,12 +34,24 @@ const globalStore = useGlobalStore()
 // 整页回跳 redirect 期间置为 true：此时不渲染登录表单，只展示 loading，避免登录页闪现
 const redirecting = ref(false)
 
-// 登录成功后跳转：若 URL 上带有 redirect 参数（OAuth2 授权流程未登录时由后端写入），
+// 第三方 OAuth2 授权流程的回跳地址只存在于 URL query（?redirect=），登录过程中任何
+// 跳回 /login 的导航（如请求 401 拦截器、子应用登出事件、路由守卫）都会把 query 洗掉，
+// 导致第二次登录成功后读不到 redirect、无法继续第三方授权流程。
+// 因此进入登录页时把 redirect 备份到 sessionStorage（标签页级），query 丢失时恢复；
+// 成功回跳授权页后清除备份，避免同一标签页后续的普通登录误用旧地址。
+const OAUTH2_REDIRECT_KEY = 'oauth2_login_redirect'
+
+// 本次登录最终要回跳的地址：优先取 URL query，query 被洗掉时回落到 sessionStorage 备份
+let loginRedirect: string | undefined
+
+// 登录成功后跳转：若存在 redirect 参数（OAuth2 授权流程未登录时由后端写入），
 // 则整页回跳到该地址以继续授权；否则回首页
 function goAfterLogin() {
-  const redirect = router.currentRoute.value.query.redirect as string | undefined
+  const queryRedirect = router.currentRoute.value.query.redirect as string | undefined
+  const redirect = loginRedirect ?? queryRedirect
   if (redirect) {
     redirecting.value = true
+    sessionStorage.removeItem(OAUTH2_REDIRECT_KEY)
     // redirect 为完整 URL（同域，如 /api/portal/v1/oauth2/authorize?...），
     // 需整页跳转交由后端继续处理授权流程，vue-router 无法匹配该后端路径。
     // 浏览器整页跳转无法携带 Authorization 头，故把 token 拼到 URL 上，
@@ -64,12 +76,27 @@ function goAfterLogin() {
 // 只有同一条 redirect（如 A 系统免登回跳失败被退回）再次落到本页时才拦截并展示登录表单。
 // 不同应用的授权流程（如 A 系统 iframe 嵌 B 系统，B 发起自己的 authorize）redirect 不同，
 // 不会被 A 留下的标记误拦（sessionStorage 作用域是「标签页 × 源」，多个授权流程会共享同一份）。
-const redirectParam = router.currentRoute.value.query.redirect as string | undefined
-if (redirectParam) {
+const queryRedirect = router.currentRoute.value.query.redirect as string | undefined
+if (queryRedirect) {
+  // URL 上带 redirect：备份到 sessionStorage，防止后续导航洗掉 query 后丢失
+  sessionStorage.setItem(OAUTH2_REDIRECT_KEY, queryRedirect)
+  loginRedirect = queryRedirect
+}
+else {
+  // URL 上不带 redirect（如登录失败后被 401 拦截器/路由守卫 push('/login') 洗掉 query）：
+  // 从 sessionStorage 恢复备份，并同步写回 URL，保证登录成功后仍能回跳授权页
+  const storedRedirect = sessionStorage.getItem(OAUTH2_REDIRECT_KEY)
+  if (storedRedirect) {
+    loginRedirect = storedRedirect
+    router.replace({ query: { redirect: storedRedirect } })
+  }
+}
+
+if (loginRedirect) {
   const autoLoginTriedKey = 'oauth2_auto_login_tried'
   const existingToken = getToken()
-  if (existingToken && sessionStorage.getItem(autoLoginTriedKey) !== redirectParam) {
-    sessionStorage.setItem(autoLoginTriedKey, redirectParam)
+  if (existingToken && sessionStorage.getItem(autoLoginTriedKey) !== loginRedirect) {
+    sessionStorage.setItem(autoLoginTriedKey, loginRedirect)
     goAfterLogin()
   }
   else {
