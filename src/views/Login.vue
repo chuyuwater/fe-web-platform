@@ -1629,7 +1629,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 
               <!-- 收不到验证码提示 -->
               <div class="form-options">
-                <span class="sms-hint">收不到验证码？请联系管理员</span>
+                <span class="sms-hint">收不到验证码？请联系<a class="sms-hint-link" href="mailto:hufeifei@hbsfjtgs.com">管理员</a></span>
               </div>
             </div>
           </Form>
@@ -2314,6 +2314,14 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
             font-size: 14px;
             line-height: 22px;
             color: #737687;
+
+            .sms-hint-link {
+              color: #1677ff;
+
+              &:hover {
+                text-decoration: underline;
+              }
+            }
           }
         }
       }
