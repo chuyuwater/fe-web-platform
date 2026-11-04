@@ -1,3 +1,5 @@
+import { ref } from 'vue'
+
 /**
  * Storage 存储键名常量
  */
@@ -139,6 +141,14 @@ export function removeItem(key: string): void {
 }
 
 /**
+ * 用户信息的响应式内存镜像，供组件以 `userInfo.value` 的形式读取。
+ * 唯一数据源仍是 localStorage/Cookie：所有写入口（setUserInfo / updateUserInfo /
+ * removeUserInfo / clear）写存储后都会同步刷新此 ref，避免出现「内存一份旧值、存储一份新值」的分叉。
+ * 初始化调用的 getUserInfo 是函数声明（会提升），故可放在此处先于其定义执行。
+ */
+export const userInfo = ref<UserInfo | null>(getUserInfo())
+
+/**
  * 清空：localStorage 全清 + 移除全部 Cookie 镜像
  */
 export function clear(): void {
@@ -151,21 +161,23 @@ export function clear(): void {
   removeCookie(CHUYU_PLATFORM_USER_INFO)
   removeCookie(CHUYU_PLATFORM_TOKEN)
   removeCookie(CHUYU_PLATFORM_REMEMBER_ACCOUNT)
+  userInfo.value = null
 }
 
 /**
  * 设置用户信息
  */
-export function setUserInfo(userInfo: UserInfo): void {
-  setItem(CHUYU_PLATFORM_USER_INFO, userInfo)
+export function setUserInfo(info: UserInfo): void {
+  setItem(CHUYU_PLATFORM_USER_INFO, info)
   // 同时单独存储 token
-  if (userInfo.token) {
-    setToken(userInfo.token)
+  if (info.token) {
+    setToken(info.token)
   }
+  userInfo.value = info
 }
 
 /**
- * 获取用户信息
+ * 获取用户信息（实时读持久化存储，供请求拦截器、路由守卫等非响应式场景使用）
  */
 export function getUserInfo(): UserInfo | null {
   return getItem<UserInfo>(CHUYU_PLATFORM_USER_INFO)
@@ -192,6 +204,7 @@ export function updateUserInfo(partialUserInfo: Partial<UserInfo>): void {
  */
 export function removeUserInfo(): void {
   removeItem(CHUYU_PLATFORM_USER_INFO)
+  userInfo.value = null
 }
 
 /**
@@ -229,8 +242,8 @@ export function getToken(): string | undefined {
     return cookieToken
   }
   // 如果没有单独的 token，则从 userInfo 中获取
-  const userInfo = getUserInfo()
-  return userInfo?.token
+  const localUserInfo = getUserInfo()
+  return localUserInfo?.token
 }
 
 /**

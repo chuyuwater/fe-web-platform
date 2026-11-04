@@ -8,14 +8,12 @@ import { Button, Form, FormItem, Input, message, Modal, Spin, Upload } from 'ant
 import { inject, reactive, ref, watch } from 'vue'
 import { uploadFile } from '@/servers/upload'
 import { getSelfStaff, getUserInfo, updateProfile, updateSelfAvatar } from '@/servers/user'
-import useGlobalStore from '@/store/global'
 import { updateUserInfo as updateLocalUserInfo } from '@/utils/storage'
 
 const visible = ref(false)
 const loading = ref(false)
 const editing = ref(false)
 const submitting = ref(false)
-const globalStore = useGlobalStore()
 
 const refreshUserAvatar = inject<() => Promise<void>>('refreshUserAvatar')
 
@@ -127,7 +125,6 @@ async function handleSave() {
     const latestUserInfo = {
       realName: profile.realName || formState.realName,
     }
-    globalStore.updateUserInfo(latestUserInfo)
     updateLocalUserInfo(latestUserInfo)
     // 通知 MainLayout 刷新头像
     await refreshUserAvatar?.()

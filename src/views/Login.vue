@@ -22,11 +22,9 @@ import {
   loginBySms,
   sendSmsCode,
 } from '@/servers/user'
-import useGlobalStore from '@/store/global'
 import { getRememberAccount, getToken, removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
 
 const router = useRouter()
-const globalStore = useGlobalStore()
 
 // ===== 租户皮肤 =====
 // 版式由构建 mode 决定（VITE_LOGIN_SKIN），样式统一收敛在 src/styles/tenants/<skin>.less
@@ -455,7 +453,6 @@ async function handleSmsLogin() {
       console.log('短信登录成功', res)
       if (res.data && !Array.isArray(res.data)) {
         setUserInfo(res.data)
-        globalStore.setUserInfo(res.data as any)
       }
       message.success('登录成功')
       // 登录成功，重置图形验证码状态
@@ -529,7 +526,6 @@ async function showSmsTenantModal(tenants: { nameCn: string, id: string, forbidd
         if (res.status === 200 || res.status === 0) {
           if (res.data && !Array.isArray(res.data)) {
             setUserInfo(res.data)
-            globalStore.setUserInfo(res.data as any)
           }
           message.success('登录成功')
           goAfterLogin()
@@ -1043,7 +1039,6 @@ async function handleFirstLoginSetPassword() {
     if (res.status === 200 || res.status === 0) {
       if (res.data && !Array.isArray(res.data)) {
         setUserInfo(res.data)
-        globalStore.setUserInfo(res.data as any)
       }
       message.success('密码设置成功，已自动登录')
       firstLoginModalOpen.value = false
@@ -1252,7 +1247,6 @@ async function handleLogin() {
       // 存储登录信息到localStorage
       if (res.data && !Array.isArray(res.data)) {
         setUserInfo(res.data)
-        globalStore.setUserInfo(res.data as any)
       }
 
       // 处理记住账号
@@ -1359,7 +1353,6 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
         if (res.status === 200 || res.status === 0) {
           if (res.data && !Array.isArray(res.data)) {
             setUserInfo(res.data)
-            globalStore.setUserInfo(res.data as any)
           }
           if (formData.value.remember) {
             setRememberAccount({

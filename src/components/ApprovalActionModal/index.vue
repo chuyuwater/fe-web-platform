@@ -29,7 +29,7 @@ import {
   resolveFlowTask,
   transferFlowTask,
 } from '@/servers/flowTask'
-import useGlobalStore from '@/store/global'
+import { userInfo } from '@/utils/storage'
 import { findNodeByKey, parseNodeConfig, resolveNodeActionPerms } from './actionPerms'
 
 export interface ApprovalHistoryNodeOption {
@@ -118,7 +118,6 @@ const RESUBMIT_MODE_LABELS: Record<ResubmitMode, string> = {
 /** 引擎 TaskType.delegate：被委派人当前办理的任务 */
 const TASK_TYPE_DELEGATE = 11
 
-const globalStore = useGlobalStore()
 const submitting = ref(false)
 const operation = ref<ApprovalOp>('agree')
 const comment = ref('')
@@ -199,7 +198,7 @@ const commentRequired = computed(() => {
 const commentLabel = computed(() => (isDelegatedTask.value ? '处理意见' : '审批意见'))
 
 function resolveSelfUserId(): string {
-  const info = globalStore.userInfo as Record<string, any> | null
+  const info = userInfo.value as Record<string, any> | null
   return String(info?.id || info?.userId || '').trim()
 }
 
@@ -207,7 +206,7 @@ function resolveSelfUserItem(): UserItem | null {
   const id = resolveSelfUserId()
   if (!id)
     return null
-  const info = globalStore.userInfo as Record<string, any> | null
+  const info = userInfo.value as Record<string, any> | null
   const realName = String(info?.realName || info?.nickname || info?.username || id).trim() || id
   return { id, realName } as UserItem
 }
@@ -262,8 +261,8 @@ const userModalDisabledValue = computed(() => {
 })
 
 const userModalTreeParams = computed(() => {
-  return globalStore.userInfo?.orgId
-    ? { parentId: globalStore.userInfo.orgId }
+  return userInfo.value?.orgId
+    ? { parentId: userInfo.value.orgId }
     : {}
 })
 

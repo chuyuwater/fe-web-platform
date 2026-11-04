@@ -2,18 +2,16 @@
 import { ConfigProvider } from 'ant-design-vue'
 import zhCN from 'ant-design-vue/es/locale/zh_CN'
 import dayjs from 'dayjs'
-import { onBeforeMount, onMounted } from 'vue'
+import { onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getUserInfo } from '@/servers/user'
 // 主应用根组件
-import useGlobalStore from '@/store/global'
-import { getUserInfo as getLocalUserInfo, getToken, updateUserInfo } from './utils/storage'
+import { getToken, updateUserInfo } from './utils/storage'
 import 'dayjs/locale/zh-cn'
 
 dayjs.locale('zh-cn')
 
 const route = useRoute()
-const globalStore = useGlobalStore()
 const antdTheme = {
   token: {
     colorPrimary: '#1F4C9C',
@@ -21,9 +19,6 @@ const antdTheme = {
   },
 }
 
-onBeforeMount(() => {
-  globalStore.setUserInfo(getLocalUserInfo())
-})
 onMounted(() => {
   const token = getToken()
   if (route.path !== '/login' && token) {
@@ -33,7 +28,6 @@ onMounted(() => {
         const userInfo = {
           realName,
         }
-        globalStore.updateUserInfo(userInfo)
         updateUserInfo(userInfo)
       }
     })

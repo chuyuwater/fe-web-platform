@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { AppCardDTO, ResourceTreeRes, ResTreeDTO, TreeNode } from '@/servers/client'
 import { Menu as AntMenu, Dropdown, Form, FormItem, Input, MenuItem, message, Modal, Radio } from 'ant-design-vue'
-import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import defaultAppIcon from '@/assets/app.png'
@@ -13,10 +12,9 @@ import UserInfoModal from '@/components/UserInfoModal.vue'
 import { getMicroRoutePrefix, isLegacySsrApp, joinPath } from '@/config/apps'
 import { getResFromNode, listAppMenuTree, listApps, listClientEntry, RES_TYPE_EXTERNAL_PAGE } from '@/servers/client'
 import { getSelfStaff, getSiteInfo, logout } from '@/servers/user'
-import useGlobalStore from '@/store/global'
 import { isAbsoluteHttpUrl, resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
 import { clearVisualHeaders } from '@/utils/jimuHeaders'
-import { removeToken, removeUserInfo } from '../utils/storage'
+import { removeToken, removeUserInfo, userInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
 /** 导航布局：按应用（顶栏应用 + /client/res 侧栏）| 菜单（顶栏 /client/entry + 侧栏 /client/res 且可带 parentCustomId） */
@@ -34,8 +32,9 @@ function readNavMode(): NavLayoutMode {
 
 const router = useRouter()
 const route = useRoute()
-const globalStore = useGlobalStore()
-const { userInfo } = storeToRefs(globalStore)
+
+/** 顶栏展示用姓名（响应式读取 storage 中的用户信息镜像） */
+const displayName = computed(() => userInfo.value?.realName ?? '')
 
 // 用户头像（从 staff 接口获取）
 const userAvatar = ref('')
@@ -1194,7 +1193,7 @@ function getAppIconSrc(icon: string | undefined): string {
                   draggable="false"
                 >
                 <div class="header-right-user-name">
-                  {{ userInfo?.realName }}
+                  {{ displayName }}
                 </div>
               </div>
               <template #overlay>
