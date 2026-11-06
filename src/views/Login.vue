@@ -1429,13 +1429,10 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 }
 
 // ===== 首次登录入口开关（租户级配置） =====
-// 后端「账号未激活，请先完成首次登录密码设置」的业务错误码
-const FIRST_LOGIN_REQUIRED_STATUS = 14
-
-/** 登录接口是否明确要求走首次登录设密流程（优先按业务状态码，兼容文案变化） */
+// 注意：不能按 status===14 判断。「账号未激活，请先完成首次登录密码设置」虽然没有独立的业务码，
+// 而 status=14 是后端通用错误码（如凭证无效时也返回 14 +「认证失败」），拿 14 判断会把认证失败误判为首登。
+// 因此只按文案关键字判断：「未激活」或「首次登录」。
 function isFirstLoginRequired(res: { status?: number, msg?: string }) {
-  if (res?.status === FIRST_LOGIN_REQUIRED_STATUS)
-    return true
   const msg = res?.msg || ''
   return msg.includes('未激活') || msg.includes('首次登录')
 }
