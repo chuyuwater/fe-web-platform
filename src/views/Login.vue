@@ -2,7 +2,7 @@
 import type { Rule } from 'ant-design-vue/es/form'
 import type { PasswdPolicyDTO } from '@/servers/user'
 import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
-import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin, Steps } from 'ant-design-vue'
+import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin, Steps, Tooltip } from 'ant-design-vue'
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { APP_TITLE, LOGIN_ACCOUNT_TYPES, LOGIN_BANNER, LOGIN_BG, LOGIN_LOGO, LOGIN_SHOW_FIRST_LOGIN, LOGIN_SKIN } from '@/config/site'
@@ -1622,7 +1622,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 
               <!-- 收不到验证码提示 -->
               <div class="form-options">
-                <span class="sms-hint">收不到验证码？请联系<a class="sms-hint-link" href="mailto:hufeifei@hbsfjtgs.com">管理员</a></span>
+                <span class="sms-hint">收不到验证码？请联系<Tooltip title="管理员电话：18720232389"><span class="sms-hint-link">管理员</span></Tooltip></span>
               </div>
             </div>
           </Form>
@@ -2310,6 +2310,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 
             .sms-hint-link {
               color: #1677ff;
+              cursor: pointer;
 
               &:hover {
                 text-decoration: underline;
