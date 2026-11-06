@@ -2,7 +2,7 @@
 import type { Rule } from 'ant-design-vue/es/form'
 import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined } from '@ant-design/icons-vue'
 import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, Select, SelectOption, Spin } from 'ant-design-vue'
-import mapBackground from '@/assets/ylbs-login-map.png'
+import mapBackground from '@/assets/ylbs-login-map.webp'
 
 type LoginType = 'password' | 'sms'
 type AccountType = 'account' | 'phone' | 'email'
