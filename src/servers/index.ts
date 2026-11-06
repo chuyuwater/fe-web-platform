@@ -33,6 +33,7 @@ const tokenWhitelist: (string | RegExp)[] = [
   '/api/portal/v1/auth/forgot/',
   '/api/portal/v1/auth/first-login/',
   '/api/portal/v1/auth/passwd-policy',
+  '/api/portal/v1/auth/site-info',
 ]
 
 /**

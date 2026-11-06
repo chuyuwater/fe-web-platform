@@ -24,6 +24,7 @@ const props = defineProps<{
   captchaImage: string
   captchaLoading: boolean
   loginLoading: boolean
+  showFirstLogin: boolean
   smsRules: Record<string, Rule[]>
   smsTenantId: string
   smsTenants: Tenant[]
@@ -226,7 +227,7 @@ function updateTenantId(mode: 'password' | 'sms', value: unknown) {
               记住账号
             </Checkbox>
             <div class="form-links">
-              <button class="text-action" type="button" @click="emit('firstLogin')">
+              <button v-if="props.showFirstLogin" class="text-action" type="button" @click="emit('firstLogin')">
                 首次登录
               </button>
               <button class="text-action" type="button" @click="emit('forgotPassword')">
@@ -349,7 +350,7 @@ function updateTenantId(mode: 'password' | 'sms', value: unknown) {
 
           <div class="form-options form-options--sms">
             <span class="sms-hint">收不到验证码？请联系管理员</span>
-            <button class="text-action" type="button" @click="emit('firstLogin')">
+            <button v-if="props.showFirstLogin" class="text-action" type="button" @click="emit('firstLogin')">
               首次登录
             </button>
           </div>

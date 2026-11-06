@@ -16,6 +16,7 @@ import {
   forgotVerifyCode,
   getCaptcha,
   getPasswdPolicyByTempToken,
+  getSiteInfo,
   listAccountTenants,
   listSmsTenants,
   login,
@@ -1419,6 +1420,69 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
     },
   })
 }
+
+// ===== 首次登录入口开关（租户级配置） =====
+// 决策：接口成功以后端 showFirstLogin 为权威值；接口失败 / 异常 / 租户未确定时保持 env 兜底值，
+// 不弹错误提示、不抛未处理异常。仅当后端明确返回 0 时隐藏，1 / null / 字段缺失均显示（兼容旧后端）。
+// LOGIN_SHOW_FIRST_LOGIN 保留作首屏与兜底：env=false 时首屏仍隐藏。
+const showFirstLogin = ref<boolean>(LOGIN_SHOW_FIRST_LOGIN)
+
+// 按 tenantId 缓存「最近一次成功拉取」的显隐结果：同一租户（含切回已访问过的租户）
+// 直接复用，不再发请求、不复位开关；失败不缓存，下次解析到该租户仍可重试。
+const firstLoginCache = new Map<string, boolean>()
+// 当前正在请求的租户，用于同一租户去重与丢弃已切换租户的旧响应
+let requestingTenantId = ''
+
+async function fetchFirstLoginVisibility(tenantId: string) {
+  // 租户暂为空（切换登录方式、账号编辑导致 tenantId 短暂清空）：不做任何改变，
+  // 保留已拉取到的后端结果与缓存，避免入口被错误复位为 env 默认值
+  if (!tenantId)
+    return
+
+  // 缓存命中：直接复用成功结果，不发请求、不复位
+  const cached = firstLoginCache.get(tenantId)
+  if (cached !== undefined) {
+    showFirstLogin.value = cached
+    return
+  }
+  // 同一租户的请求正在进行中：跳过，避免重复 GET
+  if (requestingTenantId === tenantId)
+    return
+
+  requestingTenantId = tenantId
+  // 切换到未缓存的新租户：后端值到达前先回退 env 兜底值，接口成功再以后端为权威值覆盖
+  showFirstLogin.value = LOGIN_SHOW_FIRST_LOGIN
+  try {
+    const res = await getSiteInfo(tenantId)
+    // 请求返回时目标租户可能已切换，丢弃旧响应，避免覆盖新租户的判定
+    if (requestingTenantId !== tenantId)
+      return
+    if (res.status === 0 && res.data) {
+      const visible = res.data.showFirstLogin !== 0
+      firstLoginCache.set(tenantId, visible)
+      showFirstLogin.value = visible
+    }
+  }
+  catch {
+    // 免登录接口失败或异常：保持 env 兜底值，不弹错误提示、不抛未处理异常
+  }
+  finally {
+    // 仅当本次仍是最新请求时释放去重标记，允许失败后重试
+    if (requestingTenantId === tenantId)
+      requestingTenantId = ''
+  }
+}
+
+// 账号 / 手机号解析出租户后拉取免登录配置：只监听两个 tenantId，
+// 不监听 loginType（切换登录方式不改变租户，不应触发复位或重复请求）；
+// 回调内按当前登录方式读取对应 tenantId，覆盖所有需重新判定的场景。
+watch(
+  [loginTenantId, smsTenantId],
+  () => {
+    const tenantId = loginType.value === 'sms' ? smsTenantId.value : loginTenantId.value
+    void fetchFirstLoginVisibility(tenantId)
+  },
+)
 </script>
 
 <template>
@@ -1542,7 +1606,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
                     记住账号
                   </Checkbox>
                   <div class="form-links">
-                    <a v-if="LOGIN_SHOW_FIRST_LOGIN" class="forgot-password" @click.prevent="openFirstLoginModal('')">首次登录</a>
+                    <a v-if="showFirstLogin" class="forgot-password" @click.prevent="openFirstLoginModal('')">首次登录</a>
                     <a class="forgot-password" @click.prevent="openForgotModal">忘记密码 ?</a>
                   </div>
                 </div>
@@ -1672,6 +1736,7 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
       :captcha-image="captchaImage"
       :captcha-loading="captchaLoading"
       :login-loading="loginLoading"
+      :show-first-login="showFirstLogin"
       :sms-rules="smsRules"
       :sms-tenant-id="smsTenantId"
       :sms-tenants="smsTenants"
