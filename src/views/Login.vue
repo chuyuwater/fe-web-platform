@@ -5,7 +5,7 @@ import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, Safety
 import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin, Steps, Tooltip } from 'ant-design-vue'
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { APP_TITLE, LOGIN_ACCOUNT_TYPES, LOGIN_BANNER, LOGIN_BG, LOGIN_LOGO, LOGIN_SHOW_FIRST_LOGIN, LOGIN_SKIN } from '@/config/site'
+import { APP_TITLE, LOGIN_ACCOUNT_TYPES, LOGIN_BANNER, LOGIN_BG, LOGIN_LOGO, LOGIN_SKIN } from '@/config/site'
 import {
   firstLoginSendCode,
   firstLoginSetPassword,
@@ -1437,10 +1437,9 @@ function isFirstLoginRequired(res: { status?: number, msg?: string }) {
   return msg.includes('未激活') || msg.includes('首次登录')
 }
 
-// 决策：接口成功以后端 showFirstLogin 为权威值；接口失败 / 异常 / 租户未确定时保持 env 兜底值，
-// 不弹错误提示、不抛未处理异常。仅当后端明确返回 0 时隐藏，1 / null / 字段缺失均显示（兼容旧后端）。
-// LOGIN_SHOW_FIRST_LOGIN 保留作首屏与兜底：env=false 时首屏仍隐藏。
-const showFirstLogin = ref<boolean>(LOGIN_SHOW_FIRST_LOGIN)
+// 决策：默认不展示「首次登录」入口，仅当后端明确返回 showFirstLogin===1 时才展示。
+// 接口失败 / 异常 / 租户未确定时保持默认隐藏；不依赖 env 常量（LOGIN_SHOW_FIRST_LOGIN）。
+const showFirstLogin = ref(false)
 
 // 按 tenantId 缓存「最近一次成功拉取」的显隐结果：同一租户（含切回已访问过的租户）
 // 直接复用，不再发请求、不复位开关；失败不缓存，下次解析到该租户仍可重试。
@@ -1465,21 +1464,20 @@ async function fetchFirstLoginVisibility(tenantId: string) {
     return
 
   requestingTenantId = tenantId
-  // 切换到未缓存的新租户：后端值到达前先回退 env 兜底值，接口成功再以后端为权威值覆盖
-  showFirstLogin.value = LOGIN_SHOW_FIRST_LOGIN
+  // 切换到未缓存的新租户：后端值到达前保持默认隐藏，接口成功再按后端值更新
   try {
     const res = await getSiteInfo(tenantId)
     // 请求返回时目标租户可能已切换，丢弃旧响应，避免覆盖新租户的判定
     if (requestingTenantId !== tenantId)
       return
     if (res.status === 0 && res.data) {
-      const visible = res.data.showFirstLogin !== 0
+      const visible = res.data.showFirstLogin === 1
       firstLoginCache.set(tenantId, visible)
       showFirstLogin.value = visible
     }
   }
   catch {
-    // 免登录接口失败或异常：保持 env 兜底值，不弹错误提示、不抛未处理异常
+    // 免登录接口失败或异常：保持默认隐藏，不弹错误提示、不抛未处理异常
   }
   finally {
     // 仅当本次仍是最新请求时释放去重标记，允许失败后重试
