@@ -484,8 +484,8 @@ async function handleSmsLogin() {
         loadSmsCaptcha()
       }
       const errorMsg = res.msg || '登录失败，请检查验证码'
-      // 检测账号未激活，跳转首次登录流程
-      if (errorMsg.includes('未激活') || errorMsg.includes('首次登录')) {
+      // 检测账号未激活，跳转首次登录流程（沿用存量行为：短信登录始终由后端错误驱动）
+      if (isFirstLoginRequired(res)) {
         openFirstLoginModal(smsFormData.value.phone)
         return
       }
@@ -1285,6 +1285,13 @@ async function handleLogin() {
       showTenantModal(res.data, loginParams)
     }
     else {
+      // 租户隐藏「首次登录」入口时，由登录接口的「账号未激活」错误驱动弹出首登弹窗，
+      // 避免未激活账号被完全堵死；入口可见时保持原行为（用户手动点入口）。
+      if (shouldAutoOpenFirstLoginModal(res)) {
+        openFirstLoginModal(formData.value.username)
+        refreshCaptcha()
+        return
+      }
       // 登录失败，显示错误信息
       let errorMsg = res.msg || '登录失败，请检查账号密码'
       // 检查是否有剩余尝试次数信息（防暴力破解，后端通过 AuthError.setData 返回）
@@ -1422,10 +1429,26 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 }
 
 // ===== 首次登录入口开关（租户级配置） =====
+// 后端「账号未激活，请先完成首次登录密码设置」的业务错误码
+const FIRST_LOGIN_REQUIRED_STATUS = 14
+
+/** 登录接口是否明确要求走首次登录设密流程（优先按业务状态码，兼容文案变化） */
+function isFirstLoginRequired(res: { status?: number, msg?: string }) {
+  if (res?.status === FIRST_LOGIN_REQUIRED_STATUS)
+    return true
+  const msg = res?.msg || ''
+  return msg.includes('未激活') || msg.includes('首次登录')
+}
+
 // 决策：接口成功以后端 showFirstLogin 为权威值；接口失败 / 异常 / 租户未确定时保持 env 兜底值，
 // 不弹错误提示、不抛未处理异常。仅当后端明确返回 0 时隐藏，1 / null / 字段缺失均显示（兼容旧后端）。
 // LOGIN_SHOW_FIRST_LOGIN 保留作首屏与兜底：env=false 时首屏仍隐藏。
 const showFirstLogin = ref<boolean>(LOGIN_SHOW_FIRST_LOGIN)
+
+/** 入口被租户配置隐藏时，是否应由「账号未激活」错误自动拉起首登弹窗 */
+function shouldAutoOpenFirstLoginModal(res: { status?: number, msg?: string }) {
+  return !showFirstLogin.value && isFirstLoginRequired(res)
+}
 
 // 按 tenantId 缓存「最近一次成功拉取」的显隐结果：同一租户（含切回已访问过的租户）
 // 直接复用，不再发请求、不复位开关；失败不缓存，下次解析到该租户仍可重试。
