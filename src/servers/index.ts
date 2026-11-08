@@ -33,6 +33,7 @@ const tokenWhitelist: (string | RegExp)[] = [
   '/api/portal/v1/auth/forgot/',
   '/api/portal/v1/auth/first-login/',
   '/api/portal/v1/auth/passwd-policy',
+  '/api/portal/v1/auth/site-info',
 ]
 
 /**
@@ -130,11 +131,19 @@ request.interceptors.response.use(
   (error: HandledAxiosError) => {
     // 处理 401 未授权
     if (error.response?.status === 401) {
+      const reqUrl = (error.config?.url || '')
       // 主动退出（logout）请求即便返回 401 也属于正常登出，不应当作 token 失效处理，
       // 由 logout 自身负责清本地态，这里直接放行避免误报"登录已过期"。
-      const reqUrl = (error.config?.url || '')
       if (reqUrl.includes('/api/portal/v1/auth/logout')) {
         return Promise.reject(error)
+      }
+      // 登录类接口的 401 是「业务失败」而非「登录态过期」：后端用 HTTP 401 + body {status,msg}
+      // 表达（如 status=14 账号未激活、密码错误等），统一 resolve 给调用方按 res.status 判断，
+      // 否则会被当作登录过期处理（跳转/提示"登录已过期"），且首登等业务错误弹窗永远触发不了。
+      if (reqUrl.includes('/api/portal/v1/auth/login')) {
+        return error.response?.data
+          ? Promise.resolve(error.response.data)
+          : Promise.reject(error)
       }
       handleUnauthorized(error.response?.data)
       error.__messageHandled = true

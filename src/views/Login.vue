@@ -5,7 +5,7 @@ import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, Safety
 import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, message, Modal, Select, SelectOption, Spin, Steps, Tooltip } from 'ant-design-vue'
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { APP_TITLE, LOGIN_ACCOUNT_TYPES, LOGIN_BANNER, LOGIN_BG, LOGIN_LOGO, LOGIN_SHOW_FIRST_LOGIN, LOGIN_SKIN } from '@/config/site'
+import { APP_TITLE, LOGIN_ACCOUNT_TYPES, LOGIN_BANNER, LOGIN_BG, LOGIN_LOGO, LOGIN_SKIN } from '@/config/site'
 import {
   firstLoginSendCode,
   firstLoginSetPassword,
@@ -16,6 +16,7 @@ import {
   forgotVerifyCode,
   getCaptcha,
   getPasswdPolicyByTempToken,
+  getSiteInfo,
   listAccountTenants,
   listSmsTenants,
   login,
@@ -23,7 +24,11 @@ import {
   sendSmsCode,
 } from '@/servers/user'
 import { getRememberAccount, getToken, removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
+import YlbsLoginView from './ylbs/YlbsLoginView.vue'
 
+const props = withDefaults(defineProps<{ variant?: 'portal' | 'ylbs' }>(), {
+  variant: 'portal',
+})
 const router = useRouter()
 
 // ===== 租户皮肤 =====
@@ -119,6 +124,14 @@ const accountTypePlaceholder = computed(() => {
 // 表单实例
 const formRef = ref()
 const smsFormRef = ref()
+const loginLoading = ref(false)
+
+function handleLoginFormRef(mode: 'password' | 'sms', instance: unknown) {
+  if (mode === 'password')
+    formRef.value = instance
+  else
+    smsFormRef.value = instance
+}
 
 // 登录方式：password | sms
 const loginType = ref<'password' | 'sms'>('password')
@@ -471,8 +484,8 @@ async function handleSmsLogin() {
         loadSmsCaptcha()
       }
       const errorMsg = res.msg || '登录失败，请检查验证码'
-      // 检测账号未激活，跳转首次登录流程
-      if (errorMsg.includes('未激活') || errorMsg.includes('首次登录')) {
+      // 检测账号未激活，自动跳转首次登录流程（与密码登录统一，不受入口显隐配置限制）
+      if (isFirstLoginRequired(res)) {
         openFirstLoginModal(smsFormData.value.phone)
         return
       }
@@ -1208,17 +1221,17 @@ onMounted(() => {
 
 // 处理登录
 async function handleLogin() {
-  try {
-    // 表单校验
-    await formRef.value.validate()
-  }
-  catch {
-    // 校验失败，不执行登录
+  if (loginLoading.value)
     return
-  }
-
+  loginLoading.value = true
   try {
-    // 根据账号类型传递对应字段
+    const isValid = await formRef.value.validate().then(
+      () => true,
+      () => false,
+    )
+    if (!isValid)
+      return
+
     const loginParams: Parameters<typeof login>[0] = {
       password: formData.value.password,
       captchaId: captchaKey.value,
@@ -1272,6 +1285,13 @@ async function handleLogin() {
       showTenantModal(res.data, loginParams)
     }
     else {
+      // 登录接口明确要求首次登录设密（status=14 / 账号未激活）时自动弹出首登弹窗，
+      // 不受租户入口显隐配置限制，也不依赖用户手动点入口，避免未激活账号被堵死。
+      if (isFirstLoginRequired(res)) {
+        openFirstLoginModal(formData.value.username)
+        refreshCaptcha()
+        return
+      }
       // 登录失败，显示错误信息
       let errorMsg = res.msg || '登录失败，请检查账号密码'
       // 检查是否有剩余尝试次数信息（防暴力破解，后端通过 AuthError.setData 返回）
@@ -1309,6 +1329,9 @@ async function handleLogin() {
     console.error('登录异常:', error)
     // 刷新验证码
     refreshCaptcha()
+  }
+  finally {
+    loginLoading.value = false
   }
 }
 
@@ -1404,6 +1427,75 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
     },
   })
 }
+
+// ===== 首次登录入口开关（租户级配置） =====
+// 注意：不能按 status===14 判断。「账号未激活，请先完成首次登录密码设置」虽然没有独立的业务码，
+// 而 status=14 是后端通用错误码（如凭证无效时也返回 14 +「认证失败」），拿 14 判断会把认证失败误判为首登。
+// 因此只按文案关键字判断：「未激活」或「首次登录」。
+function isFirstLoginRequired(res: { status?: number, msg?: string }) {
+  const msg = res?.msg || ''
+  return msg.includes('未激活') || msg.includes('首次登录')
+}
+
+// 决策：默认不展示「首次登录」入口，仅当后端明确返回 showFirstLogin===1 时才展示。
+// 接口失败 / 异常 / 租户未确定时保持默认隐藏；不依赖 env 常量（LOGIN_SHOW_FIRST_LOGIN）。
+const showFirstLogin = ref(false)
+
+// 按 tenantId 缓存「最近一次成功拉取」的显隐结果：同一租户（含切回已访问过的租户）
+// 直接复用，不再发请求、不复位开关；失败不缓存，下次解析到该租户仍可重试。
+const firstLoginCache = new Map<string, boolean>()
+// 当前正在请求的租户，用于同一租户去重与丢弃已切换租户的旧响应
+let requestingTenantId = ''
+
+async function fetchFirstLoginVisibility(tenantId: string) {
+  // 租户暂为空（切换登录方式、账号编辑导致 tenantId 短暂清空）：不做任何改变，
+  // 保留已拉取到的后端结果与缓存，避免入口被错误复位为 env 默认值
+  if (!tenantId)
+    return
+
+  // 缓存命中：直接复用成功结果，不发请求、不复位
+  const cached = firstLoginCache.get(tenantId)
+  if (cached !== undefined) {
+    showFirstLogin.value = cached
+    return
+  }
+  // 同一租户的请求正在进行中：跳过，避免重复 GET
+  if (requestingTenantId === tenantId)
+    return
+
+  requestingTenantId = tenantId
+  // 切换到未缓存的新租户：后端值到达前保持默认隐藏，接口成功再按后端值更新
+  try {
+    const res = await getSiteInfo(tenantId)
+    // 请求返回时目标租户可能已切换，丢弃旧响应，避免覆盖新租户的判定
+    if (requestingTenantId !== tenantId)
+      return
+    if (res.status === 0 && res.data) {
+      const visible = res.data.showFirstLogin === 1
+      firstLoginCache.set(tenantId, visible)
+      showFirstLogin.value = visible
+    }
+  }
+  catch {
+    // 免登录接口失败或异常：保持默认隐藏，不弹错误提示、不抛未处理异常
+  }
+  finally {
+    // 仅当本次仍是最新请求时释放去重标记，允许失败后重试
+    if (requestingTenantId === tenantId)
+      requestingTenantId = ''
+  }
+}
+
+// 账号 / 手机号解析出租户后拉取免登录配置：只监听两个 tenantId，
+// 不监听 loginType（切换登录方式不改变租户，不应触发复位或重复请求）；
+// 回调内按当前登录方式读取对应 tenantId，覆盖所有需重新判定的场景。
+watch(
+  [loginTenantId, smsTenantId],
+  () => {
+    const tenantId = loginType.value === 'sms' ? smsTenantId.value : loginTenantId.value
+    void fetchFirstLoginVisibility(tenantId)
+  },
+)
 </script>
 
 <template>
@@ -1414,231 +1506,280 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
       正在跳转，请稍候…
     </p>
   </div>
-  <div v-else class="login-page" :data-skin="LOGIN_SKIN">
-    <!-- 背景图片 -->
-    <img :src="LOGIN_BG" class="login-bg">
+  <div v-else :class="props.variant === 'ylbs' ? 'ylbs-login-host' : 'login-page'" :data-skin="LOGIN_SKIN">
+    <template v-if="props.variant !== 'ylbs'">
+      <!-- 背景图片 -->
+      <img :src="LOGIN_BG" class="login-bg">
 
-    <!-- 右侧登录表单 -->
-    <div class="login-form-panel">
-      <!-- 品牌 Logo：默认皮肤绝对定位于页面右上角，卡片式皮肤随文档流排在卡片顶部 -->
-      <div class="company-logo">
-        <img :src="LOGIN_LOGO" :alt="APP_TITLE" class="logo-box">
-      </div>
-
-      <div class="login-form-content">
-        <!-- 标题区域 -->
-        <div class="title-section">
-          <div class="title">
-            <h3 class="welcome-text">
-              欢迎登录
-            </h3>
-            <h2 class="system-title">
-              <img :src="LOGIN_BANNER" :alt="APP_TITLE" class="logo-box">
-            </h2>
-          </div>
+      <!-- 右侧登录表单 -->
+      <div class="login-form-panel">
+        <!-- 品牌 Logo：默认皮肤绝对定位于页面右上角，卡片式皮肤随文档流排在卡片顶部 -->
+        <div class="company-logo">
+          <img :src="LOGIN_LOGO" :alt="APP_TITLE" class="logo-box">
         </div>
 
-        <!-- 登录方式切换 -->
-        <div class="login-type-tabs">
-          <div class="tab-item" :class="{ active: loginType === 'password' }" @click="loginType = 'password'">
-            账号登录
+        <div class="login-form-content">
+          <!-- 标题区域 -->
+          <div class="title-section">
+            <div class="title">
+              <h3 class="welcome-text">
+                欢迎登录
+              </h3>
+              <h2 class="system-title">
+                <img :src="LOGIN_BANNER" :alt="APP_TITLE" class="logo-box">
+              </h2>
+            </div>
           </div>
-          <div class="tab-item" :class="{ active: loginType === 'sms' }" @click="loginType = 'sms'">
-            短信登录
+
+          <!-- 登录方式切换 -->
+          <div class="login-type-tabs">
+            <div class="tab-item" :class="{ active: loginType === 'password' }" @click="loginType = 'password'">
+              账号登录
+            </div>
+            <div class="tab-item" :class="{ active: loginType === 'sms' }" @click="loginType = 'sms'">
+              短信登录
+            </div>
           </div>
-        </div>
 
-        <!-- 账号密码登录表单 -->
-        <template v-if="loginType === 'password'">
-          <!-- 表单输入区域 -->
-          <Form ref="formRef" :model="formData" :rules="rules" layout="vertical" class="login-form" @keydown.enter.prevent="handleLogin">
-            <div class="form-inputs">
-              <!-- 账号输入框 -->
-              <FormItem name="username" class="form-item-no-margin">
-                <InputGroup compact class="account-input-group">
-                  <Select v-model:value="accountType" class="account-type-select" size="large">
-                    <SelectOption v-for="item in LOGIN_ACCOUNT_TYPES" :key="item.value" :value="item.value">
-                      {{ item.label }}
-                    </SelectOption>
-                  </Select>
-                  <Input v-model:value="formData.username" class="login-input account-input" :placeholder="accountTypePlaceholder" size="large" @blur="handleUsernameBlur">
-                    <template #prefix>
-                      <UserOutlined />
-                    </template>
-                  </Input>
-                </InputGroup>
-              </FormItem>
+          <!-- 账号密码登录表单 -->
+          <template v-if="loginType === 'password'">
+            <!-- 表单输入区域 -->
+            <Form ref="formRef" :model="formData" :rules="rules" layout="vertical" class="login-form" @keydown.enter.prevent="handleLogin">
+              <div class="form-inputs">
+                <!-- 账号输入框 -->
+                <FormItem name="username" class="form-item-no-margin">
+                  <InputGroup compact class="account-input-group">
+                    <Select v-model:value="accountType" class="account-type-select" size="large">
+                      <SelectOption v-for="item in LOGIN_ACCOUNT_TYPES" :key="item.value" :value="item.value">
+                        {{ item.label }}
+                      </SelectOption>
+                    </Select>
+                    <Input v-model:value="formData.username" class="login-input account-input" :placeholder="accountTypePlaceholder" size="large" @blur="handleUsernameBlur">
+                      <template #prefix>
+                        <UserOutlined />
+                      </template>
+                    </Input>
+                  </InputGroup>
+                </FormItem>
 
-              <!-- 租户选择（输入账号/手机号/邮箱后自动查询） -->
-              <FormItem v-if="loginTenantLoaded && loginTenants.length > 1" class="form-item-no-margin">
-                <div class="select-prefix-wrapper">
-                  <ApartmentOutlined class="select-prefix-icon" />
-                  <Select
-                    v-model:value="loginTenantId"
-                    class="login-input select-with-prefix"
-                    placeholder="请选择租户"
+                <!-- 租户选择（输入账号/手机号/邮箱后自动查询） -->
+                <FormItem v-if="loginTenantLoaded && loginTenants.length > 1" class="form-item-no-margin">
+                  <div class="select-prefix-wrapper">
+                    <ApartmentOutlined class="select-prefix-icon" />
+                    <Select
+                      v-model:value="loginTenantId"
+                      class="login-input select-with-prefix"
+                      placeholder="请选择租户"
+                      size="large"
+                      :loading="loginTenantLoading"
+                      :options="loginTenants.map(t => ({
+                        label: t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn,
+                        value: t.id,
+                        disabled: t.forbidden === 1,
+                      }))"
+                    />
+                  </div>
+                </FormItem>
+
+                <!-- 密码输入框 -->
+                <FormItem name="password" class="form-item-no-margin">
+                  <InputPassword
+                    v-model:value="formData.password" class="login-input" placeholder="请输入密码"
                     size="large"
-                    :loading="loginTenantLoading"
-                    :options="loginTenants.map(t => ({
-                      label: t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn,
-                      value: t.id,
-                      disabled: t.forbidden === 1,
-                    }))"
-                  />
-                </div>
-              </FormItem>
-
-              <!-- 密码输入框 -->
-              <FormItem name="password" class="form-item-no-margin">
-                <InputPassword
-                  v-model:value="formData.password" class="login-input" placeholder="请输入密码"
-                  size="large"
-                  :visibility-toggle="true"
-                >
-                  <template #prefix>
-                    <LockOutlined />
-                  </template>
-                </InputPassword>
-              </FormItem>
-
-              <!-- 图形验证码 -->
-              <FormItem name="captchaCode" class="form-item-no-margin">
-                <div class="captcha-section">
-                  <Input v-model:value="formData.captchaCode" class="captcha-input" placeholder="请输入验证码" size="large">
+                    :visibility-toggle="true"
+                  >
                     <template #prefix>
-                      <SafetyOutlined />
+                      <LockOutlined />
                     </template>
-                  </Input>
-                  <div class="captcha-image-wrapper" @click="refreshCaptcha">
-                    <Spin :spinning="captchaLoading" size="small">
-                      <img v-if="captchaImage" :src="captchaImage" alt="验证码" class="captcha-image">
-                    </Spin>
-                    <div class="captcha-refresh-hint">
-                      点击刷新
+                  </InputPassword>
+                </FormItem>
+
+                <!-- 图形验证码 -->
+                <FormItem name="captchaCode" class="form-item-no-margin">
+                  <div class="captcha-section">
+                    <Input v-model:value="formData.captchaCode" class="captcha-input" placeholder="请输入验证码" size="large">
+                      <template #prefix>
+                        <SafetyOutlined />
+                      </template>
+                    </Input>
+                    <div class="captcha-image-wrapper" @click="refreshCaptcha">
+                      <Spin :spinning="captchaLoading" size="small">
+                        <img v-if="captchaImage" :src="captchaImage" alt="验证码" class="captcha-image">
+                      </Spin>
+                      <div class="captcha-refresh-hint">
+                        点击刷新
+                      </div>
                     </div>
                   </div>
-                </div>
-              </FormItem>
+                </FormItem>
 
-              <!-- 记住账号和忘记密码 -->
-              <div class="form-options">
-                <Checkbox v-model:checked="formData.remember">
-                  记住账号
-                </Checkbox>
-                <div class="form-links">
-                  <a v-if="LOGIN_SHOW_FIRST_LOGIN" class="forgot-password" @click.prevent="openFirstLoginModal('')">首次登录</a>
-                  <a class="forgot-password" @click.prevent="openForgotModal">忘记密码 ?</a>
-                </div>
-              </div>
-            </div>
-          </Form>
-
-          <!-- 登录按钮 -->
-          <Button type="primary" class="login-button" size="large" @click="handleLogin">
-            登录
-          </Button>
-        </template>
-
-        <!-- 短信验证码登录表单 -->
-        <template v-if="loginType === 'sms'">
-          <Form ref="smsFormRef" :model="smsFormData" :rules="smsRules" layout="vertical" class="login-form" @keydown.enter.prevent="handleSmsLogin">
-            <div class="form-inputs">
-              <!-- 手机号输入框 -->
-              <FormItem name="phone" class="form-item-no-margin">
-                <Input v-model:value="smsFormData.phone" class="login-input" placeholder="请输入手机号" size="large" @blur="handlePhoneBlur">
-                  <template #prefix>
-                    <PhoneOutlined />
-                  </template>
-                </Input>
-              </FormItem>
-
-              <!-- 租户选择（输入手机号后自动查询） -->
-              <FormItem v-if="smsTenantLoaded && smsTenants.length > 1" class="form-item-no-margin">
-                <div class="select-prefix-wrapper">
-                  <ApartmentOutlined class="select-prefix-icon" />
-                  <Select
-                    v-model:value="smsTenantId"
-                    class="login-input select-with-prefix"
-                    placeholder="请选择租户"
-                    size="large"
-                    :loading="smsTenantLoading"
-                    :options="smsTenants.map(t => ({
-                      label: t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn,
-                      value: t.id,
-                      disabled: t.forbidden === 1,
-                    }))"
-                  />
-                </div>
-              </FormItem>
-
-              <!-- 图形验证码（防刷，连续输错3次短信验证码后出现） -->
-              <FormItem v-if="smsCaptchaRequired" class="form-item-no-margin">
-                <div class="sms-captcha-section">
-                  <Input
-                    v-model:value="smsCaptchaCode"
-                    placeholder="请输入图形验证码"
-                    size="large"
-                    :disabled="smsCaptchaVerified"
-                  >
-                    <template #prefix>
-                      <SafetyOutlined />
-                    </template>
-                  </Input>
-                  <div class="captcha-image-wrapper" @click="loadSmsCaptcha">
-                    <Spin :spinning="smsCaptchaLoading" size="small">
-                      <img v-if="smsCaptchaImage" :src="smsCaptchaImage" alt="验证码" class="captcha-image">
-                    </Spin>
+                <!-- 记住账号和忘记密码 -->
+                <div class="form-options">
+                  <Checkbox v-model:checked="formData.remember">
+                    记住账号
+                  </Checkbox>
+                  <div class="form-links">
+                    <a class="forgot-password" @click.prevent="openForgotModal">忘记密码 ?</a>
                   </div>
-                  <Button
-                    type="primary"
-                    size="large"
-                    :disabled="smsCaptchaVerified || !smsCaptchaCode"
-                    :loading="smsCaptchaChecking"
-                    @click="confirmSmsCaptcha"
-                  >
-                    {{ smsCaptchaVerified ? '已确认' : '确认' }}
-                  </Button>
                 </div>
-              </FormItem>
+              </div>
+            </Form>
 
-              <!-- 短信验证码输入框 -->
-              <FormItem name="smsCode" class="form-item-no-margin">
-                <div class="sms-code-section">
-                  <Input v-model:value="smsFormData.smsCode" class="captcha-input" placeholder="请输入验证码" size="large" :maxlength="6">
+            <!-- 登录按钮 -->
+            <Button type="primary" class="login-button" size="large" @click="handleLogin">
+              登录
+            </Button>
+          </template>
+
+          <!-- 短信验证码登录表单 -->
+          <template v-if="loginType === 'sms'">
+            <Form ref="smsFormRef" :model="smsFormData" :rules="smsRules" layout="vertical" class="login-form" @keydown.enter.prevent="handleSmsLogin">
+              <div class="form-inputs">
+                <!-- 手机号输入框 -->
+                <FormItem name="phone" class="form-item-no-margin">
+                  <Input v-model:value="smsFormData.phone" class="login-input" placeholder="请输入手机号" size="large" @blur="handlePhoneBlur">
                     <template #prefix>
-                      <MessageOutlined />
+                      <PhoneOutlined />
                     </template>
                   </Input>
-                  <Button
-                    class="sms-code-btn"
-                    size="large"
-                    :disabled="(smsCaptchaRequired && !smsCaptchaVerified) || smsCodeSending"
-                    @click="handleSendSmsCode"
-                  >
-                    {{ smsCodeSending ? `${smsCountdown}s后重新获取` : '获取验证码' }}
-                  </Button>
+                </FormItem>
+
+                <!-- 租户选择（输入手机号后自动查询） -->
+                <FormItem v-if="smsTenantLoaded && smsTenants.length > 1" class="form-item-no-margin">
+                  <div class="select-prefix-wrapper">
+                    <ApartmentOutlined class="select-prefix-icon" />
+                    <Select
+                      v-model:value="smsTenantId"
+                      class="login-input select-with-prefix"
+                      placeholder="请选择租户"
+                      size="large"
+                      :loading="smsTenantLoading"
+                      :options="smsTenants.map(t => ({
+                        label: t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn,
+                        value: t.id,
+                        disabled: t.forbidden === 1,
+                      }))"
+                    />
+                  </div>
+                </FormItem>
+
+                <!-- 图形验证码（防刷，连续输错3次短信验证码后出现） -->
+                <FormItem v-if="smsCaptchaRequired" class="form-item-no-margin">
+                  <div class="sms-captcha-section">
+                    <Input
+                      v-model:value="smsCaptchaCode"
+                      placeholder="请输入图形验证码"
+                      size="large"
+                      :disabled="smsCaptchaVerified"
+                    >
+                      <template #prefix>
+                        <SafetyOutlined />
+                      </template>
+                    </Input>
+                    <div class="captcha-image-wrapper" @click="loadSmsCaptcha">
+                      <Spin :spinning="smsCaptchaLoading" size="small">
+                        <img v-if="smsCaptchaImage" :src="smsCaptchaImage" alt="验证码" class="captcha-image">
+                      </Spin>
+                    </div>
+                    <Button
+                      type="primary"
+                      size="large"
+                      :disabled="smsCaptchaVerified || !smsCaptchaCode"
+                      :loading="smsCaptchaChecking"
+                      @click="confirmSmsCaptcha"
+                    >
+                      {{ smsCaptchaVerified ? '已确认' : '确认' }}
+                    </Button>
+                  </div>
+                </FormItem>
+
+                <!-- 短信验证码输入框 -->
+                <FormItem name="smsCode" class="form-item-no-margin">
+                  <div class="sms-code-section">
+                    <Input v-model:value="smsFormData.smsCode" class="captcha-input" placeholder="请输入验证码" size="large" :maxlength="6">
+                      <template #prefix>
+                        <MessageOutlined />
+                      </template>
+                    </Input>
+                    <Button
+                      class="sms-code-btn"
+                      size="large"
+                      :disabled="(smsCaptchaRequired && !smsCaptchaVerified) || smsCodeSending"
+                      @click="handleSendSmsCode"
+                    >
+                      {{ smsCodeSending ? `${smsCountdown}s后重新获取` : '获取验证码' }}
+                    </Button>
+                  </div>
+                </FormItem>
+
+                <!-- 收不到验证码提示 -->
+                <div class="form-options">
+                  <span class="sms-hint">收不到验证码？请联系<Tooltip title="管理员电话：18720232389"><span class="sms-hint-link">管理员</span></Tooltip></span>
                 </div>
-              </FormItem>
-
-              <!-- 收不到验证码提示 -->
-              <div class="form-options">
-                <span class="sms-hint">收不到验证码？请联系<Tooltip title="管理员电话：18720232389"><span class="sms-hint-link">管理员</span></Tooltip></span>
               </div>
-            </div>
-          </Form>
+            </Form>
 
-          <!-- 短信登录按钮 -->
-          <Button type="primary" class="login-button" size="large" :loading="smsLoading" @click="handleSmsLogin">
-            登录
-          </Button>
-        </template>
+            <!-- 短信登录按钮 -->
+            <Button type="primary" class="login-button" size="large" :loading="smsLoading" @click="handleSmsLogin">
+              登录
+            </Button>
+          </template>
 
-        <!-- 版权信息 -->
-        <!-- <div class="copyright">
-          Copyright © 2023 楚禹数字平台 All Rights Reserved
-        </div> -->
+          <!-- 版权信息 -->
+          <!-- <div class="copyright">
+            Copyright © 2023 楚禹数字平台 All Rights Reserved
+          </div> -->
+        </div>
       </div>
-    </div>
+    </template>
+
+    <YlbsLoginView
+      v-else
+      v-model:form-data="formData"
+      v-model:sms-form-data="smsFormData"
+      :login-type="loginType"
+      :account-type="accountType"
+      :account-type-placeholder="accountTypePlaceholder || '请输入账号'"
+      :rules="rules"
+      :login-tenants="loginTenants"
+      :login-tenant-loading="loginTenantLoading"
+      :login-tenant-loaded="loginTenantLoaded"
+      :login-tenant-id="loginTenantId"
+      :captcha-image="captchaImage"
+      :captcha-loading="captchaLoading"
+      :login-loading="loginLoading"
+      :show-first-login="showFirstLogin"
+      :sms-rules="smsRules"
+      :sms-tenant-id="smsTenantId"
+      :sms-tenants="smsTenants"
+      :sms-tenant-loading="smsTenantLoading"
+      :sms-tenant-loaded="smsTenantLoaded"
+      :sms-loading="smsLoading"
+      :sms-code-sending="smsCodeSending"
+      :sms-countdown="smsCountdown"
+      :sms-captcha-required="smsCaptchaRequired"
+      :sms-captcha-verified="smsCaptchaVerified"
+      :sms-captcha-image="smsCaptchaImage"
+      :sms-captcha-code="smsCaptchaCode"
+      :sms-captcha-loading="smsCaptchaLoading"
+      :sms-captcha-checking="smsCaptchaChecking"
+      @update:login-type="loginType = $event"
+      @update:account-type="accountType = $event"
+      @update:login-tenant-id="loginTenantId = $event"
+      @update:sms-tenant-id="smsTenantId = $event"
+      @update:sms-captcha-code="smsCaptchaCode = $event"
+      @form-ref="handleLoginFormRef"
+      @username-blur="handleUsernameBlur"
+      @phone-blur="handlePhoneBlur"
+      @refresh-captcha="refreshCaptcha"
+      @load-sms-captcha="loadSmsCaptcha"
+      @confirm-sms-captcha="confirmSmsCaptcha"
+      @send-sms-code="handleSendSmsCode"
+      @login="handleLogin"
+      @sms-login="handleSmsLogin"
+      @first-login="openFirstLoginModal('')"
+      @forgot-password="openForgotModal"
+    />
 
     <!-- 忘记密码弹窗 -->
     <Modal
@@ -1869,6 +2010,14 @@ function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: numb
 </template>
 
 <style scoped lang="less">
+.ylbs-login-host {
+  display: block;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+
 .login-page {
   position: relative;
   display: flex;

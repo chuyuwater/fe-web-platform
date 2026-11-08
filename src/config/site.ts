@@ -7,8 +7,11 @@
  * 新增一个租户只需三步（无需改动业务代码）：
  * 1. 素材放 public/<tenant>/（login-bg.png、logo-badge.png、login-banner.png）
  * 2. 新增 .env.prod.<tenant> 覆盖 VITE_APP_TITLE / VITE_LOGIN_BG / VITE_LOGIN_LOGO / VITE_LOGIN_BANNER
- *    （可选覆盖 VITE_LOGIN_ACCOUNT_TYPES / VITE_LOGIN_SHOW_FIRST_LOGIN 裁剪登录方式与入口）
+ *    （可选覆盖 VITE_LOGIN_ACCOUNT_TYPES 裁剪账号类型）
  * 3. package.json 增加 dev:<tenant> / build:<tenant>（CI 打 tag vX.Y.Z-<tenant> 会自动命中 build:<tenant>）
+ *
+ * 注意：登录页「首次登录」入口是否展示由租户后端配置 showFirstLogin 决定（默认不展示，
+ * 仅显式开启才展示），不再通过构建期环境变量控制。
  */
 
 /** 站点标题（index.html 的 <title> 与登录页系统标题图 alt） */
@@ -44,6 +47,3 @@ export const LOGIN_ACCOUNT_TYPES: { value: AccountType, label: string }[] = (imp
   .map((v: string) => v.trim())
   .filter((v: string): v is AccountType => v in ACCOUNT_TYPE_LABELS)
   .map(v => ({ value: v, label: ACCOUNT_TYPE_LABELS[v] }))
-
-/** 是否展示「首次登录」入口，默认展示，租户可置 false 关闭 */
-export const LOGIN_SHOW_FIRST_LOGIN: boolean = import.meta.env.VITE_LOGIN_SHOW_FIRST_LOGIN !== 'false'

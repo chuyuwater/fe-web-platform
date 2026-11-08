@@ -17,6 +17,9 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/login',
     component: () => import('../views/Login.vue'),
+    props: () => ({
+      variant: window.location.hostname === 'ylbs-dev.chuyuwater.cn' ? 'ylbs' : 'portal',
+    }),
   },
   {
     path: '/',

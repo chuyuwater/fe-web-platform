@@ -18,7 +18,7 @@ interface ImportMetaEnv {
   readonly VITE_LOGIN_BANNER?: string
   /** 可选的账号类型，逗号分隔（phone / account / email），默认全部开放 */
   readonly VITE_LOGIN_ACCOUNT_TYPES?: string
-  /** 是否展示「首次登录」入口，'false' 即隐藏，默认展示 */
+  /** 保留项（已不控制「首次登录」入口）：入口展示与否由租户后端配置 showFirstLogin 决定 */
   readonly VITE_LOGIN_SHOW_FIRST_LOGIN?: string
 }
 

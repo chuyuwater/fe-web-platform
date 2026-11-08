@@ -367,6 +367,8 @@ export interface SiteInfoDTO {
   platformName: string
   platformLogo: string
   showHomepage: number
+  /** 是否展示「首次登录」入口：1-显示 / 0-隐藏；旧配置缺省时后端回退 1 */
+  showFirstLogin: number
 }
 
 /** 查询当前登录租户的密码策略（已登录，修改密码弹窗用） */
