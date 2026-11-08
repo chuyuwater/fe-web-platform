@@ -155,7 +155,7 @@ function closeDetail() {
   detail.value = null
 }
 
-/** 有 relateLink 则外开业务页（对齐待办）；否则右侧详情面板 */
+/** 详情面板内手动点击「跳转地址」时外开；列表行点击不再自动跳业务详情 */
 async function openRelateLink(relateLink: string | undefined, msgId: string | undefined) {
   const raw = String(relateLink || '').trim()
   if (!raw)
@@ -173,25 +173,9 @@ async function openRelateLink(relateLink: string | undefined, msgId: string | un
   return true
 }
 
-async function onRowClick(record: MsgItem) {
+/** 列表页只展示右侧消息详情，不因 relateLink 自动跳业务页（首页预览仍可跳转） */
+function onRowClick(record: MsgItem) {
   const id = record.id ? String(record.id) : ''
-  let latest = { ...record }
-  try {
-    if (id) {
-      const data = await getMessageDetail(id)
-      if (data)
-        latest = { ...record, ...data, relateLink: data.relateLink || record.relateLink }
-      if (record.viewStatus === 0) {
-        await markMessageAsRead([id]).catch(() => {})
-        void fetchList()
-      }
-    }
-    if (await openRelateLink(latest.relateLink, latest.id))
-      return
-  }
-  catch {
-    /* 解析失败回落详情面板 */
-  }
   if (id)
     void loadDetail(id)
 }
