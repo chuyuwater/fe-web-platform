@@ -311,6 +311,8 @@ onUnmounted(() => {
 async function loadSmsCaptcha() {
   smsCaptchaVerified.value = false
   smsCaptchaCode.value = ''
+  smsCaptchaImage.value = ''
+  smsCaptchaKey.value = ''
   smsCaptchaLoading.value = true
   try {
     const res = await getCaptcha()
@@ -321,6 +323,7 @@ async function loadSmsCaptcha() {
   }
   catch (error) {
     console.error('获取防刷验证码失败:', error)
+    message.error('图形验证码加载失败，请稍后重试')
   }
   finally {
     smsCaptchaLoading.value = false
@@ -1182,6 +1185,8 @@ const rules = computed<Record<string, Rule[]>>(() => {
 
 // 获取验证码
 async function loadCaptcha() {
+  captchaImage.value = ''
+  captchaKey.value = ''
   captchaLoading.value = true
   try {
     const res = await getCaptcha()
@@ -1192,6 +1197,7 @@ async function loadCaptcha() {
   }
   catch (error) {
     console.error('获取验证码失败:', error)
+    message.error('验证码加载失败，请稍后重试')
   }
   finally {
     captchaLoading.value = false

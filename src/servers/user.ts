@@ -21,6 +21,29 @@ export function getCaptcha(): Promise<GetCaptchaResponse> {
   return request({
     url: '/api/portal/v1/auth/captcha',
     method: 'get',
+  }).then((response: unknown) => {
+    if (typeof response === 'string') {
+      if (response.trimStart().startsWith('<'))
+        throw new Error('验证码接口返回了 HTML 页面，而不是 JSON 验证码数据')
+      throw new Error('验证码接口返回格式无效')
+    }
+
+    if (!response || typeof response !== 'object')
+      throw new Error('验证码接口返回格式无效')
+
+    const payload = response as Record<string, unknown>
+    const backendMessage = typeof payload.msg === 'string' ? payload.msg.trim() : ''
+    if (payload.status !== 0 && payload.status !== 200)
+      throw new Error(backendMessage || '获取验证码失败')
+
+    if (!payload.data || typeof payload.data !== 'object')
+      throw new Error('验证码响应缺少图片数据')
+
+    const captcha = payload.data as Record<string, unknown>
+    if (typeof captcha.id !== 'string' || !captcha.id.trim() || typeof captcha.base64 !== 'string' || !captcha.base64.trim())
+      throw new Error('验证码响应缺少有效的验证码 ID 或图片数据')
+
+    return response as GetCaptchaResponse
   })
 }
 

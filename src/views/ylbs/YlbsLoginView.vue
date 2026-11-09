@@ -213,7 +213,7 @@ function updateTenantId(mode: 'password' | 'sms', value: unknown) {
               <button class="captcha-image" type="button" title="点击刷新验证码" aria-label="刷新验证码" @click="emit('refreshCaptcha')">
                 <Spin :spinning="props.captchaLoading" size="small">
                   <img v-if="props.captchaImage" :src="props.captchaImage" alt="图形验证码">
-                  <span v-else>验证码</span>
+                  <span v-else>{{ props.captchaLoading ? '加载中…' : '点击重试' }}</span>
                 </Spin>
               </button>
             </div>
@@ -307,7 +307,7 @@ function updateTenantId(mode: 'password' | 'sms', value: unknown) {
               <button class="captcha-image" type="button" title="点击刷新验证码" aria-label="刷新验证码" @click="emit('loadSmsCaptcha')">
                 <Spin :spinning="props.smsCaptchaLoading" size="small">
                   <img v-if="props.smsCaptchaImage" :src="props.smsCaptchaImage" alt="图形验证码">
-                  <span v-else>验证码</span>
+                  <span v-else>{{ props.smsCaptchaLoading ? '加载中…' : '点击重试' }}</span>
                 </Spin>
               </button>
               <Button
