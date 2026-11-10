@@ -108,23 +108,27 @@ const {
             </InputGroup>
           </FormItem>
 
-          <FormItem v-if="loginTenantLoaded && loginTenants.length > 1" class="ylbs-form-item">
-            <div class="tenant-control">
-              <ApartmentOutlined class="field-icon" />
-              <Select
-                :value="loginTenantId"
-                class="tenant-select"
-                placeholder="请选择租户"
-                :loading="loginTenantLoading"
-                :options="loginTenants.map(tenant => ({
-                  label: tenant.forbidden === 1 ? `${tenant.nameCn} (已禁用)` : tenant.nameCn,
-                  value: tenant.id,
-                  disabled: tenant.forbidden === 1,
-                }))"
-                @update:value="loginTenantId = $event as string"
-              />
-            </div>
-          </FormItem>
+          <template v-if="loginTenantLoaded && loginTenants.length > 1">
+            <label class="field-label" for="ylbs-login-tenant">租户</label>
+            <FormItem class="ylbs-form-item">
+              <div class="tenant-control">
+                <ApartmentOutlined class="field-icon" />
+                <Select
+                  id="ylbs-login-tenant"
+                  :value="loginTenantId || undefined"
+                  class="tenant-select"
+                  placeholder="请选择租户"
+                  :loading="loginTenantLoading"
+                  :options="loginTenants.map(tenant => ({
+                    label: tenant.forbidden === 1 ? `${tenant.nameCn} (已禁用)` : tenant.nameCn,
+                    value: tenant.id,
+                    disabled: tenant.forbidden === 1,
+                  }))"
+                  @update:value="loginTenantId = $event as string"
+                />
+              </div>
+            </FormItem>
+          </template>
 
           <label class="field-label" for="ylbs-password">密码</label>
           <FormItem name="password" class="ylbs-form-item">
@@ -217,23 +221,27 @@ const {
             </div>
           </FormItem>
 
-          <FormItem v-if="smsTenantLoaded && smsTenants.length > 1" class="ylbs-form-item">
-            <div class="tenant-control">
-              <ApartmentOutlined class="field-icon" />
-              <Select
-                :value="smsTenantId"
-                class="tenant-select"
-                placeholder="请选择租户"
-                :loading="smsTenantLoading"
-                :options="smsTenants.map(tenant => ({
-                  label: tenant.forbidden === 1 ? `${tenant.nameCn} (已禁用)` : tenant.nameCn,
-                  value: tenant.id,
-                  disabled: tenant.forbidden === 1,
-                }))"
-                @update:value="smsTenantId = $event as string"
-              />
-            </div>
-          </FormItem>
+          <template v-if="smsTenantLoaded && smsTenants.length > 1">
+            <label class="field-label" for="ylbs-sms-tenant">租户</label>
+            <FormItem class="ylbs-form-item">
+              <div class="tenant-control">
+                <ApartmentOutlined class="field-icon" />
+                <Select
+                  id="ylbs-sms-tenant"
+                  :value="smsTenantId || undefined"
+                  class="tenant-select"
+                  placeholder="请选择租户"
+                  :loading="smsTenantLoading"
+                  :options="smsTenants.map(tenant => ({
+                    label: tenant.forbidden === 1 ? `${tenant.nameCn} (已禁用)` : tenant.nameCn,
+                    value: tenant.id,
+                    disabled: tenant.forbidden === 1,
+                  }))"
+                  @update:value="smsTenantId = $event as string"
+                />
+              </div>
+            </FormItem>
+          </template>
 
           <FormItem v-if="smsCaptchaRequired" class="ylbs-form-item">
             <label class="field-label" for="ylbs-sms-captcha">图形验证码</label>
@@ -455,7 +463,8 @@ const {
 }
 
 .account-input-group:focus-within,
-.input-wrap:focus-within {
+.input-wrap:focus-within,
+.tenant-control:focus-within {
   border-color: #75a9dd;
   box-shadow: 0 0 0 3px rgba(36, 120, 204, 0.08);
 }
@@ -510,6 +519,11 @@ const {
 .tenant-select {
   min-width: 0;
   flex: 1;
+
+  :deep(.ant-select-selector) {
+    color: #253a55;
+    font-size: 12px;
+  }
 }
 
 .field-icon {
@@ -685,11 +699,6 @@ const {
 
 .submit-button--phone {
   margin-top: 14px;
-}
-
-/* Tenant and other conditional controls span the compact label/input grid. */
-.ylbs-form :deep(.ant-form-item):has(.tenant-control) {
-  grid-column: 1 / -1;
 }
 
 .ylbs-form :deep(.ant-form-item):has(.sms-captcha-row) {
