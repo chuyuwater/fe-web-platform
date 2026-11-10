@@ -1,0 +1,90 @@
+// 忘记密码 / 首次登录弹窗样式
+.forgot-steps,
+.first-login-steps {
+  margin-bottom: 24px;
+
+  :deep(.ant-steps-item-title) {
+    font-size: 14px;
+  }
+}
+
+.forgot-form,
+.first-login-form {
+  :deep(.ant-form-item) {
+    margin-bottom: 16px;
+  }
+}
+
+.step-info {
+  padding: 12px 16px;
+  background: #f5f5f5;
+  border-radius: 4px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: #333;
+}
+
+.pwd-requirements {
+  background: #f5f7fa;
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 16px;
+
+  .pwd-req-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 12px;
+  }
+
+  .pwd-req-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pwd-req-item {
+    font-size: 13px;
+    color: #999;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: color 0.2s;
+
+    &.met {
+      color: #52c41a;
+    }
+
+    .pwd-req-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+  }
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+
+  .ant-btn {
+    min-width: 80px;
+  }
+}
+
+.sms-code-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+
+  .sms-code-input {
+    flex: 1;
+  }
+}

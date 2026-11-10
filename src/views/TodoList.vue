@@ -21,6 +21,7 @@ import ApprovalActionModal from '@/components/ApprovalActionModal/index.vue'
 import FilterBar, { FilterItem } from '@/components/FilterBar/index.vue'
 import RecallActionModal from '@/components/RecallActionModal/index.vue'
 import { useTableAreaScroll } from '@/composables/useTableAreaScroll'
+import { navigateToHome } from '@/router/navigation'
 import { revokeFlowInstance } from '@/servers/flowInstance'
 import {
   enrichTodosCurrentApprover,
@@ -429,7 +430,7 @@ async function onRecallConfirm(payload: { opinion: string }) {
 }
 
 function goBack() {
-  router.push('/')
+  void navigateToHome(router)
 }
 
 const columns = computed<TableColumnsType>(() => {

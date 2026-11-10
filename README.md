@@ -37,42 +37,75 @@ pnpm dev
 pnpm build
 ```
 
-### 租户定制构建
+### 运行时站点定制
 
-品牌相关的差异（站点标题、登录页素材）由构建 mode 决定，配置集中在 `src/config/site.ts`。
+同一环境构建一份主应用，包含通用、水发、引隆补水三个登录页面。环境mode负责API代理和环境标识，站点展示在浏览器启动时选择
 
-```bash
-pnpm build:shuifa   # 水发租户，同 pnpm dev:shuifa 本地调试
+| 站点标识 | 内置地址匹配 | 默认入口 |
+| --- | --- | --- |
+| `default` | 公共入口 | 平台首页`/` |
+| `shuifa` | `auth.hbsfjtgs.com`，任意端口 | 平台首页`/` |
+| `ylbs` | `ylbs-dev.chuyuwater.cn`，任意端口 | 整页跳转`/nav` |
+
+配置优先级：NGINX注入标识→内置域名/IP及端口规则→`default`
+
+`src/config/sites/definitions.ts`集中维护站点标题、登录素材、登录方式、账号类型及默认入口，`siteMatches`维护地址规则。主机支持精确匹配及`*.example.com`，端口单独填写，省略表示任意端口。精确主机优先，同类规则中指定端口优先，同类通配规则中最长后缀优先；等精度冲突会展示配置错误
+
+站点标识表示展示配置，业务租户继续通过现有账号查询及租户选择流程确定。登录后的平台名称和Logo继续使用现有后端配置，缺省时采用站点值
+
+NGINX可按部署返回站点标识，入口在主应用脚本前加载`/site-config.js`：
+
+```nginx
+location = /site-config.js {
+    default_type application/javascript;
+    add_header Cache-Control "no-store" always;
+    return 200 'window.__SITE_CONFIG__ = {"siteFlag":"shuifa"};';
+}
 ```
 
-新增一个租户只需三步，无需改动业务代码：
+镜像中的默认文件提供空配置，使用域名识别。启用注入时返回已注册的标识，`default`可显式指定通用站点。NGINX及外层Ingress均应将此路径路由到静态站点，并保留`no-store`响应头
 
-1. 素材放 `public/<tenant>/`（`login-bg.png`、`logo-badge.png`、`login-banner.png`）
-2. 新增 `.env.prod.<tenant>` 覆盖 `VITE_APP_TITLE` / `VITE_LOGIN_BG` / `VITE_LOGIN_LOGO` / `VITE_LOGIN_BANNER`
-   （注意该文件不会继承 `.env.prod`，`VITE_APP_ENV` 与 `VITE_PROXY_URL` 需一并补齐）
-   可选：`VITE_LOGIN_ACCOUNT_TYPES=phone,account` 裁剪账号类型，`VITE_LOGIN_SHOW_FIRST_LOGIN=false` 隐藏「首次登录」入口
-3. `package.json` 增加 `dev:<tenant>` / `build:<tenant>`，CI 打 tag `vX.Y.Z-<tenant>` 会自动命中 `build:<tenant>`
+本地预览：
+
+```bash
+pnpm dev:shuifa
+SITE_PREVIEW=ylbs pnpm dev
+```
+
+`SITE_PREVIEW`仅作用于Vite开发服务。`pnpm build:shuifa`作为兼容命令执行通用生产构建，站点品牌与素材来自运行时配置
+
+新增站点时，在配置注册表添加展示配置和地址规则；需要独立版式时，在登录组件注册表添加异步组件。调整配置或新增组件后发布通用主应用版本
+
+### 登录与导航
+
+登录入口提供类型化认证上下文，各页面复用密码、短信、多租户、首次设密及找回密码流程。登录方式和账号类型按站点配置顺序展示，只有一种方式或类型时直接展示对应表单
+
+登录完成优先续接同源OAuth2授权入口，其次恢复登录前的有效站内页面，最后进入站点默认入口。首页按钮、根路径、列表返回、404及子应用`navigateToHome`共用默认入口。引隆补水的`/nav`由现有部署承载
+
+### 验证
+
+```bash
+pnpm test
+pnpm build
+pnpm lint
+```
+
+测试位于`test/unit/`，使用Node24及以上版本自带的测试运行器，覆盖站点识别、导航决策、租户查询竞态及密码策略
 
 ## 📁 项目结构
 
-```
+```text
 src/
-├── config/
-│   ├── apps.ts          # 微应用配置
-│   └── site.ts          # 站点/租户品牌配置（标题与登录页素材）
-├── layouts/
-│   └── MainLayout.vue   # 主布局组件
-├── router/
-│   └── index.ts         # 路由配置
-├── views/
-│   ├── Home.vue         # 首页
-│   ├── MicroApp.vue     # 微应用容器
-│   └── NotFound.vue     # 404 页面
-├── types/
-│   └── wujie.d.ts       # wujie 类型声明
-├── App.vue              # 根组件
-├── main.ts              # 入口文件
-└── style.css            # 全局样式
+├── config/sites/          # 站点类型、配置、地址规则和运行时解析
+├── composables/auth/     # 认证上下文及各认证流程
+├── views/login/          # 登录入口、组件注册表和三套展示页面
+│   ├── components/       # 共用表单布局、首次登录和找回密码弹窗
+│   └── styles/           # 各布局和弹窗样式
+├── layouts/              # 主布局与菜单
+├── router/               # 路由、导航决策和导航执行
+├── servers/              # 现有后端接口
+└── utils/                # 会话、存储等通用能力
+public/site-config.js     # NGINX可覆盖的运行时标识入口
 ```
 
 ## ⚙️ 微应用配置

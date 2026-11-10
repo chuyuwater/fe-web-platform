@@ -1,0 +1,541 @@
+.login-page {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100vh;
+  width: 100%;
+  overflow: hidden;
+
+  .login-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    z-index: 0;
+    background-color: #eaebf7;
+  }
+
+  .company-logo {
+    position: absolute;
+    right: 48px;
+    top: 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    z-index: 2;
+
+    .logo-box {
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 2px;
+
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+    }
+
+    .company-name {
+      height: 40px;
+      display: flex;
+      align-items: center;
+
+      img {
+        height: 100%;
+        width: auto;
+      }
+    }
+  }
+
+  .login-form-panel {
+    position: relative;
+    width: 480px;
+    height: 100vh;
+    flex-shrink: 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 100%);
+    backdrop-filter: blur(12px) saturate(120%);
+    -webkit-backdrop-filter: blur(12px) saturate(120%);
+    padding: 120px 48px 48px;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    overflow: hidden;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.12) 100%);
+      pointer-events: none;
+    }
+
+    .login-form-content {
+      position: relative;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 40px;
+      flex: 1;
+      z-index: 1;
+
+      .title-section {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: 100%;
+
+        .title {
+          display: flex;
+          flex-direction: column;
+          gap: 0;
+
+          .welcome-text {
+            font-family: 'Microsoft YaHei', sans-serif;
+            font-size: 24px;
+            font-weight: 400;
+            line-height: normal;
+            color: #212529;
+            margin: 0;
+          }
+
+          .system-title {
+            font-family: 'Microsoft YaHei', sans-serif;
+            font-size: 32px;
+            font-weight: 700;
+            line-height: normal;
+            color: #212529;
+            margin: 0;
+          }
+        }
+
+        .title-underline {
+          width: 64px;
+          height: 4px;
+          background-color: var(--primary-color);
+        }
+      }
+
+      .login-type-tabs {
+        display: flex;
+        gap: 40px;
+        width: 100%;
+
+        .tab-item {
+          font-family: 'Microsoft YaHei', sans-serif;
+          font-size: 16px;
+          line-height: 24px;
+          color: #737687;
+          cursor: pointer;
+          padding-bottom: 4px;
+          transition: color 0.3s;
+
+          &.active {
+            color: #212529;
+            font-weight: 700;
+          }
+
+          &:hover {
+            color: #212529;
+          }
+        }
+      }
+
+      .login-form {
+        width: 100%;
+
+        :deep(.ant-form-item) {
+          margin-bottom: 0;
+        }
+      }
+
+      .form-item-no-margin {
+        position: relative;
+
+        :deep(.ant-form-item-control) {
+          position: static;
+        }
+
+        :deep(.ant-form-item-control-input) {
+          min-height: auto;
+        }
+
+        :deep(.ant-form-item-explain) {
+          position: absolute;
+          top: 100%;
+          left: 0;
+          min-height: 0;
+          margin-top: 2px;
+        }
+
+        :deep(.ant-form-item-explain-error) {
+          font-family: 'Microsoft YaHei', sans-serif;
+          font-size: 12px;
+          line-height: 20px;
+          color: #ff4d4f;
+        }
+      }
+
+      .form-inputs {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        width: 100%;
+
+        :deep(.ant-form-item) {
+          margin-bottom: 0;
+        }
+
+        .login-input {
+          height: 40px;
+          border-radius: 3px;
+          font-size: 16px;
+          line-height: 24px;
+
+          :deep(.ant-input) {
+            font-family: 'Microsoft YaHei', sans-serif;
+
+            // 覆盖浏览器自动填充的背景颜色
+            &:-webkit-autofill,
+            &:-webkit-autofill:hover,
+            &:-webkit-autofill:focus,
+            &:-webkit-autofill:active {
+              -webkit-box-shadow: 0 0 0 1000px white inset !important;
+              box-shadow: 0 0 0 1000px white inset !important;
+              -webkit-text-fill-color: inherit !important;
+              transition: background-color 5000s ease-in-out 0s;
+            }
+          }
+
+          :deep(.ant-input-prefix) {
+            color: #b7c4cc;
+          }
+
+          :deep(.ant-select-selector) {
+            height: 40px;
+            border-radius: 3px;
+            font-family: 'Microsoft YaHei', sans-serif;
+            font-size: 16px;
+            line-height: 24px;
+          }
+        }
+
+        .select-prefix-wrapper {
+          position: relative;
+
+          .select-prefix-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 1;
+            color: #b7c4cc;
+            font-size: 16px;
+          }
+
+          .select-with-prefix {
+            :deep(.ant-select-selector) {
+              padding-left: 36px;
+            }
+          }
+        }
+
+        .account-input-group {
+          display: flex !important;
+          width: 100%;
+
+          .account-type-select {
+            width: 105px;
+            flex-shrink: 0;
+
+            :deep(.ant-select-selector) {
+              height: 40px;
+              border-radius: 3px 0 0 3px;
+              font-family: 'Microsoft YaHei', sans-serif;
+              font-size: 14px;
+              color: #212529;
+              display: flex;
+              align-items: center;
+            }
+
+            :deep(.ant-select-arrow) {
+              color: #b7c4cc;
+            }
+          }
+
+          .account-input {
+            flex: 1;
+            width: 0;
+            height: 40px;
+
+            :deep(.ant-input) {
+              border-radius: 0 3px 3px 0;
+            }
+          }
+        }
+
+        .captcha-section {
+          display: flex;
+          gap: 12px;
+          width: 100%;
+          align-items: flex-start;
+
+          .captcha-input {
+            flex: 1;
+            height: 40px;
+            border-radius: 3px;
+            font-size: 16px;
+            line-height: 24px;
+
+            :deep(.ant-input) {
+              font-family: 'Microsoft YaHei', sans-serif;
+
+              // 覆盖浏览器自动填充的背景颜色
+              &:-webkit-autofill,
+              &:-webkit-autofill:hover,
+              &:-webkit-autofill:focus,
+              &:-webkit-autofill:active {
+                -webkit-box-shadow: 0 0 0 1000px white inset !important;
+                box-shadow: 0 0 0 1000px white inset !important;
+                -webkit-text-fill-color: inherit !important;
+                transition: background-color 5000s ease-in-out 0s;
+              }
+            }
+
+            :deep(.ant-input-prefix) {
+              color: #b7c4cc;
+            }
+          }
+
+          .captcha-image-wrapper {
+            position: relative;
+            width: 120px;
+            height: 40px;
+            flex-shrink: 0;
+            border: 1px solid #dee1e3;
+            border-radius: 3px;
+            overflow: hidden;
+            cursor: pointer;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: border-color 0.3s;
+
+            &:hover {
+              border-color: var(--primary-color);
+            }
+
+            :deep(.ant-spin-container) {
+              width: 100%;
+              height: 100%;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            }
+
+            .captcha-image {
+              width: 100%;
+              height: 100%;
+              object-fit: cover;
+            }
+
+            .captcha-refresh-hint {
+              position: absolute;
+              bottom: 0;
+              left: 0;
+              right: 0;
+              background: rgba(0, 0, 0, 0.5);
+              color: white;
+              font-family: 'Microsoft YaHei', sans-serif;
+              font-size: 10px;
+              line-height: 16px;
+              text-align: center;
+              opacity: 0;
+              transition: opacity 0.3s;
+              pointer-events: none;
+            }
+
+            &:hover .captcha-refresh-hint {
+              opacity: 1;
+            }
+          }
+        }
+
+        // 短信验证码行（验证码输入框 + 获取按钮）
+        .sms-code-section {
+          display: flex;
+          gap: 12px;
+          width: 100%;
+          align-items: flex-start;
+
+          .captcha-input {
+            flex: 1;
+            height: 40px;
+            border-radius: 3px;
+            font-size: 16px;
+            line-height: 24px;
+
+            :deep(.ant-input) {
+              font-family: 'Microsoft YaHei', sans-serif;
+            }
+
+            :deep(.ant-input-prefix) {
+              color: #b7c4cc;
+            }
+          }
+
+          .sms-code-btn {
+            width: 130px;
+            height: 40px;
+            flex-shrink: 0;
+            border-radius: 3px;
+            font-size: 13px;
+            white-space: nowrap;
+          }
+        }
+
+        .form-options {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          width: 100%;
+
+          :deep(.ant-checkbox-wrapper) {
+            font-family: 'Microsoft YaHei', sans-serif;
+            font-size: 14px;
+            line-height: 22px;
+            color: #212529;
+          }
+
+          .form-links {
+            display: flex;
+            gap: 12px;
+          }
+
+          .forgot-password {
+            font-family: 'Microsoft YaHei', sans-serif;
+            font-size: 14px;
+            line-height: 22px;
+            color: var(--primary-color);
+            text-decoration: none;
+
+            &:hover {
+              text-decoration: underline;
+            }
+          }
+
+          .sms-hint {
+            font-family: 'Microsoft YaHei', sans-serif;
+            font-size: 14px;
+            line-height: 22px;
+            color: #737687;
+
+            .sms-hint-link {
+              color: #1677ff;
+              cursor: pointer;
+
+              &:hover {
+                text-decoration: underline;
+              }
+            }
+          }
+        }
+      }
+
+      .login-button {
+        width: 100%;
+        height: 40px;
+        border-radius: 3px;
+        font-family: 'Microsoft YaHei', sans-serif;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 400;
+      }
+
+      .copyright {
+        font-family: Arial, sans-serif;
+        font-size: 14px;
+        line-height: 22px;
+        color: #737687;
+        text-align: center;
+        white-space: nowrap;
+      }
+    }
+  }
+}
+
+// 短信图形验证码（防刷）内联样式
+.sms-captcha-section {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  align-items: flex-start;
+
+  :deep(.ant-input-affix-wrapper) {
+    flex: 1;
+    height: 40px;
+    border-radius: 3px;
+    font-size: 16px;
+    line-height: 24px;
+
+    .ant-input {
+      font-family: 'Microsoft YaHei', sans-serif;
+    }
+
+    .ant-input-prefix {
+      color: #b7c4cc;
+    }
+  }
+
+  .captcha-image-wrapper {
+    width: 120px;
+    height: 40px;
+    flex-shrink: 0;
+    border: 1px solid #dee1e3;
+    border-radius: 3px;
+    overflow: hidden;
+    cursor: pointer;
+    background: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.3s;
+
+    &:hover {
+      border-color: var(--primary-color);
+    }
+
+    :deep(.ant-spin-nested-loading) {
+      width: 100%;
+      height: 100%;
+    }
+
+    :deep(.ant-spin-container) {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .captcha-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  :deep(.ant-btn) {
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 3px;
+    font-size: 14px;
+  }
+}

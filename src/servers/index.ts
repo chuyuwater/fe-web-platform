@@ -1,9 +1,7 @@
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import { message } from 'ant-design-vue'
 import axios from 'axios'
-import router from '@/router'
-import { clearVisualHeaders } from '@/utils/jimuHeaders'
-import { getToken, getUserInfo, removeToken, removeUserInfo } from '@/utils/storage'
+import { handleUnauthorized } from '@/utils/authSession'
+import { getToken, getUserInfo } from '@/utils/storage'
 
 /**
  * 请求响应数据结构
@@ -101,24 +99,6 @@ interface HandledAxiosError {
   response?: {
     status?: number
     data?: UnauthorizedResponse
-  }
-}
-
-/**
- * 处理401未授权，执行退出登录
- */
-function handleUnauthorized(responseData?: UnauthorizedResponse) {
-  console.warn('[请求] 401 未授权，执行退出登录')
-  // 清除用户信息和 token
-  removeUserInfo()
-  removeToken()
-  clearVisualHeaders()
-  // 提示用户
-  message.warning(responseData?.msg || '登录已过期，请重新登录')
-  // 跳转到登录页；若已在登录页则不再重复跳转，
-  // 避免把登录页 URL 上的 ?redirect=（第三方 OAuth2 授权回跳地址）洗掉
-  if (router.currentRoute.value.path !== '/login') {
-    router.push('/login')
   }
 }
 

@@ -12,18 +12,19 @@
     "dev:test": "vite --mode test",
     "dev:pre": "vite --mode pre",
     "dev:prod": "vite --mode prod",
-    "dev:shuifa": "vite --mode prod.shuifa",
+    "dev:shuifa": "SITE_PREVIEW=shuifa vite --mode prod",
     "build": "vue-tsc -b && vite build --mode prod",
     "build:dev": "vue-tsc -b && vite build --mode dev",
     "build:test": "vue-tsc -b && vite build --mode test",
     "build:pre": "vue-tsc -b && vite build --mode pre",
     "build:prod": "vue-tsc -b && vite build --mode prod",
     "build:master": "vue-tsc -b && vite build --mode prod",
-    "build:shuifa": "vue-tsc -b && vite build --mode prod.shuifa",
+    "build:shuifa": "vue-tsc -b && vite build --mode prod",
     "preview": "vite preview",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "prepare": "husky && git config core.ignorecase false"
+    "prepare": "husky && git config core.ignorecase false",
+    "test": "node --test test/unit/*.test.ts"
   },
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",

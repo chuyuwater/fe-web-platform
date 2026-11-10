@@ -10,6 +10,8 @@ import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
 import OrgSwitcher from '@/components/OrgSwitcher.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
 import { getMicroRoutePrefix, isLegacySsrApp, joinPath } from '@/config/apps'
+import { currentSite } from '@/config/sites'
+import { clearLoginTarget, navigateToHome } from '@/router/navigation'
 import { getResFromNode, listAppMenuTree, listApps, listClientEntry, RES_TYPE_EXTERNAL_PAGE } from '@/servers/client'
 import { getSelfStaff, getSiteInfo, logout } from '@/servers/user'
 import { isAbsoluteHttpUrl, resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
@@ -59,8 +61,8 @@ const userInfoModalRef = ref<InstanceType<typeof UserInfoModal> | null>(null)
 const changePasswordModalRef = ref<InstanceType<typeof ChangePasswordModal> | null>(null)
 
 // 页面配置（平台名称 & Logo）
-const siteName = ref('数字平台')
-const siteLogo = ref('/logo-badge.png')
+const siteName = ref(currentSite.title)
+const siteLogo = ref(currentSite.logo)
 const siteShowHomepage = ref(0)
 
 async function fetchSiteInfo() {
@@ -71,10 +73,8 @@ async function fetchSiteInfo() {
   try {
     const res = await getSiteInfo(tenantId)
     if (res.status === 0 && res.data) {
-      siteName.value = res.data.platformName || '数字平台'
-      if (res.data.platformLogo) {
-        siteLogo.value = res.data.platformLogo
-      }
+      siteName.value = res.data.platformName || currentSite.title
+      siteLogo.value = res.data.platformLogo || currentSite.logo
       siteShowHomepage.value = res.data.showHomepage ?? 0
       document.title = siteName.value
     }
@@ -686,7 +686,7 @@ function handleNavHome(event: MouseEvent) {
   selectApplication.value = 'home'
   moreDropdownVisible.value = false
   updateIndicator(event.currentTarget as HTMLElement)
-  router.push('/')
+  void navigateToHome(router)
 }
 
 /** 外部应用：新标签页打开链接，不在壳内路由 */
@@ -971,6 +971,7 @@ watch(
 async function handleLogout() {
   await logout()
   removeUserInfo()
+  clearLoginTarget()
   removeToken()
   clearVisualHeaders()
   // 清除菜单选中状态

@@ -7,6 +7,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FilterBar, { FilterItem } from '@/components/FilterBar/index.vue'
 import { useTableAreaScroll } from '@/composables/useTableAreaScroll'
+import { navigateToHome } from '@/router/navigation'
 import {
   getMessageDetail,
   getMessageList,
@@ -261,7 +262,7 @@ watch(() => route.query.msgType, () => {
 })
 
 function goBack() {
-  router.push('/')
+  void navigateToHome(router)
 }
 
 onMounted(() => {

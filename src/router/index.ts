@@ -1,7 +1,9 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { createRouter, createWebHistory } from 'vue-router'
+import { currentSite, siteConfigError } from '@/config/sites'
 import MainLayout from '../layouts/MainLayout.vue'
 import { getToken } from '../utils/storage'
+import { documentNavigating, navigateToHome, saveLoginTarget } from './navigation'
 
 /** 动态微应用路由：导航由后端应用列表驱动，菜单由后端资源树驱动 */
 const microAppRoute: RouteRecordRaw = {
@@ -16,15 +18,11 @@ const microAppRoute: RouteRecordRaw = {
 const routes: RouteRecordRaw[] = [
   {
     path: '/login',
-    component: () => import('../views/Login.vue'),
-    props: () => ({
-      variant: window.location.hostname === 'ylbs-dev.chuyuwater.cn' ? 'ylbs' : 'portal',
-    }),
+    component: () => import('../views/login/LoginEntry.vue'),
   },
   {
     path: '/',
     component: MainLayout,
-    redirect: '/',
     children: [
       {
         path: '/',
@@ -78,15 +76,22 @@ router.beforeEach((to, _from, next) => {
 
   // 如果没有token且不是访问登录页，重定向到登录页
   if (!token && !isLoginPage) {
+    saveLoginTarget(router, to.fullPath)
     next('/login')
     return
   }
 
-  // 如果有token且访问登录页，重定向到首页
-  // if (token && isLoginPage) {
-  //   next('/')
-  //   return
-  // }
+  if (siteConfigError) {
+    next()
+    return
+  }
+  // 整页默认入口在布局挂载前跳转，避免先加载平台首页的数据与品牌
+  if (token && to.path === '/' && currentSite.defaultEntry.mode === 'document') {
+    void navigateToHome(router, true)
+    next(false)
+    return
+  }
+  documentNavigating.value = false
 
   // 其他情况正常放行
   next()

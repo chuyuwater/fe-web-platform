@@ -4,16 +4,18 @@ import process from 'node:process'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, loadEnv } from 'vite'
 
-/**
- * index.html 中 %VITE_APP_TITLE% 的替换兜底
- * Vite 对未定义的环境变量会原样保留 %XXX% 字面量，这里统一按「租户配置 -> 楚禹数字平台」回退
- */
-function htmlTitlePlugin(title: string): Plugin {
+/** 本地预览站点，不进入生产构建 */
+function sitePreviewPlugin(flag?: string): Plugin {
   return {
-    name: 'html-title-replace',
-    transformIndexHtml: {
-      order: 'pre',
-      handler: html => html.replace(/%VITE_APP_TITLE%/g, title),
+    name: 'site-preview',
+    configureServer(server) {
+      if (!flag)
+        return
+      server.middlewares.use('/site-config.js', (_req, res) => {
+        res.setHeader('Content-Type', 'application/javascript')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(`window.__SITE_CONFIG__ = ${JSON.stringify({ siteFlag: flag })}`)
+      })
     },
   }
 }
@@ -23,7 +25,7 @@ export default defineConfig(({ mode }) => {
   // 加载环境变量
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    plugins: [vue(), htmlTitlePlugin(env.VITE_APP_TITLE || '楚禹数字平台')],
+    plugins: [vue(), sitePreviewPlugin(env.SITE_PREVIEW)],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
