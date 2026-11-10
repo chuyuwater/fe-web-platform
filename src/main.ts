@@ -14,6 +14,9 @@ import 'ant-design-vue/dist/reset.css'
 import './style.css'
 import './styles/scrollbar.less'
 
+if (window.location.hostname === 'ylbs-dev.chuyuwater.cn')
+  document.title = '引隆补水一体化门户'
+
 const pinia = createPinia()
 const app = createApp(App)
 

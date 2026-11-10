@@ -47,8 +47,7 @@ const OAUTH2_REDIRECT_KEY = 'oauth2_login_redirect'
 // 本次登录最终要回跳的地址：优先取 URL query，query 被洗掉时回落到 sessionStorage 备份
 let loginRedirect: string | undefined
 
-// 登录成功后跳转：若存在 redirect 参数（OAuth2 授权流程未登录时由后端写入），
-// 则整页回跳到该地址以继续授权；否则回首页
+// 登录成功后优先处理 OAuth2 回跳；普通 YLBS 登录跳转到 /nav，其他域名回首页。
 function goAfterLogin() {
   const queryRedirect = router.currentRoute.value.query.redirect as string | undefined
   const redirect = loginRedirect ?? queryRedirect
@@ -67,6 +66,11 @@ function goAfterLogin() {
     else {
       window.location.href = redirect
     }
+    return
+  }
+  if (window.location.hostname === 'ylbs-dev.chuyuwater.cn') {
+    redirecting.value = true
+    window.location.replace('/nav')
     return
   }
   router.push('/')
