@@ -9,6 +9,7 @@ import { currentSite } from '@/config/sites'
 import { getCaptcha, listAccountTenants, login } from '@/servers/user'
 import { getRememberAccount } from '@/utils/storage'
 import { isFirstLoginRequired } from './session'
+import { getDefaultTenantId } from './tenantSelection'
 import { useTenantQuery } from './useTenantQuery'
 
 export function usePasswordLogin(activeMethod: Ref<LoginMethod>, completeLogin: CompleteLogin, onFirstLogin: (account: string) => void) {
@@ -229,7 +230,7 @@ export function usePasswordLogin(activeMethod: Ref<LoginMethod>, completeLogin: 
 
   // 显示租户选择弹窗
   function showTenantModal(tenants: { nameCn: string, id: string, forbidden?: number }[], loginParams: Parameters<typeof login>[0]) {
-    const selectedId = ref(tenants[0]?.id || '')
+    const selectedId = ref(getDefaultTenantId(tenants))
     Modal.confirm({
       title: '请选择租户',
       icon: null,

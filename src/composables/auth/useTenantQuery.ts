@@ -1,5 +1,6 @@
 import type { CommonResponse, SmsTenantDTO } from '@/servers/user'
 import { onScopeDispose, ref, watch } from 'vue'
+import { getDefaultTenantId } from './tenantSelection.ts'
 
 /** 合并同一身份的失焦与防抖查询，身份变化立即使旧响应失效 */
 export function useTenantQuery(identity: () => string, query: (identity: string) => Promise<CommonResponse<SmsTenantDTO[]>>) {
@@ -48,7 +49,7 @@ export function useTenantQuery(identity: () => string, query: (identity: string)
           tenants.value = result.data
           loaded.value = true
           loadedIdentity = value
-          tenantId.value = result.data.length === 1 ? result.data[0]!.id : ''
+          tenantId.value = getDefaultTenantId(result.data)
         }
       }
       catch {

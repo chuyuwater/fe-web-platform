@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { effectScope, ref } from 'vue'
+import { getDefaultTenantId } from '../../src/composables/auth/tenantSelection.ts'
 import { usePasswordPolicy } from '../../src/composables/auth/usePasswordPolicy.ts'
 import { useTenantQuery } from '../../src/composables/auth/useTenantQuery.ts'
 
@@ -42,7 +43,7 @@ test('身份变化立即清理租户，旧响应不覆盖新身份', async () =>
   scope.stop()
 })
 
-test('多租户需要选择，查询失败可以重试', async () => {
+test('多租户默认选择首个可用租户，查询失败可以重试', async () => {
   const scope = effectScope()
   let failed = true
   const state = scope.run(() => useTenantQuery(() => 'account', async () => {
@@ -55,6 +56,35 @@ test('多租户需要选择，查询失败可以重试', async () => {
   failed = false
   await state.fetch()
   assert.equal(state.tenants.value.length, 2)
+  assert.equal(state.tenantId.value, 'one')
+  // 同一身份再次查询时保留用户手动选择的租户
+  state.tenantId.value = 'two'
+  await state.fetch()
+  assert.equal(state.tenantId.value, 'two')
+  scope.stop()
+})
+
+test('默认租户按返回顺序跳过禁用项，兼容缺省禁用状态', () => {
+  const disabled = { ...tenant('disabled'), forbidden: 1 }
+  assert.equal(getDefaultTenantId([disabled, tenant('two'), tenant('one')]), 'two')
+  assert.equal(getDefaultTenantId([disabled, { id: 'legacy' }]), 'legacy')
+  assert.equal(getDefaultTenantId([disabled]), '')
+  assert.equal(getDefaultTenantId([]), '')
+})
+
+test('租户查询自动选中首个未禁用项，全部禁用时保持未选中', async () => {
+  const scope = effectScope()
+  const identity = ref('available')
+  const disabled = { ...tenant('disabled'), forbidden: 1 }
+  const state = scope.run(() => useTenantQuery(() => identity.value, async value => ({
+    status: 0,
+    msg: '',
+    data: value === 'available' ? [disabled, tenant('enabled')] : [disabled],
+  })))!
+  await state.fetch()
+  assert.equal(state.tenantId.value, 'enabled')
+  identity.value = 'disabled'
+  await state.fetch()
   assert.equal(state.tenantId.value, '')
   scope.stop()
 })

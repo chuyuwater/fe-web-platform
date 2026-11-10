@@ -7,6 +7,7 @@ import { message, Modal, Select } from 'ant-design-vue'
 import { h, onScopeDispose, ref, watch } from 'vue'
 import { getCaptcha, listSmsTenants, loginBySms, sendSmsCode } from '@/servers/user'
 import { isFirstLoginRequired } from './session'
+import { getDefaultTenantId } from './tenantSelection'
 import { useTenantQuery } from './useTenantQuery'
 
 export function useSmsLogin(activeMethod: Ref<LoginMethod>, completeLogin: CompleteLogin, onFirstLogin: (account: string) => void) {
@@ -239,7 +240,7 @@ export function useSmsLogin(activeMethod: Ref<LoginMethod>, completeLogin: Compl
 
   // 短信登录多租户弹窗
   async function showSmsTenantModal(tenants: { nameCn: string, id: string, forbidden?: number }[]) {
-    const selectedId = ref(tenants[0]?.id || '')
+    const selectedId = ref(getDefaultTenantId(tenants))
     Modal.confirm({
       title: '请选择租户',
       icon: null,
