@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance } from 'ant-design-vue'
 import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
-import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, Select, SelectOption, Spin, Tooltip } from 'ant-design-vue'
+import { Button, Form, FormItem, Input, InputGroup, InputPassword, Select, SelectOption, Spin, Tooltip } from 'ant-design-vue'
 import { useLoginContext } from '@/composables/auth/context'
 
 defineProps<{ skin?: 'shuifa' }>()
@@ -156,11 +156,8 @@ const {
                 </div>
               </FormItem>
 
-              <!-- 记住账号和忘记密码 -->
+              <!-- 首次登录和忘记密码 -->
               <div class="form-options">
-                <Checkbox v-model:checked="formData.remember">
-                  记住账号
-                </Checkbox>
                 <div class="form-links">
                   <a v-if="showFirstLogin" class="forgot-password" @click.prevent="openFirstLoginModal('')">首次登录</a>
                   <a class="forgot-password" @click.prevent="openForgotModal">忘记密码 ?</a>
