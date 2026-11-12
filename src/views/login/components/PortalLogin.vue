@@ -27,11 +27,9 @@ const {
   loginTenantLoading,
   loginTenants,
   loginType,
-  openFirstLoginModal,
   openForgotModal,
   refreshCaptcha,
   rules,
-  showFirstLogin,
   site,
   smsCaptchaChecking,
   smsCaptchaCode,
@@ -159,7 +157,6 @@ const {
               <!-- 首次登录和忘记密码 -->
               <div class="form-options">
                 <div class="form-links">
-                  <a v-if="showFirstLogin" class="forgot-password" @click.prevent="openFirstLoginModal('')">首次登录</a>
                   <a class="forgot-password" @click.prevent="openForgotModal">忘记密码 ?</a>
                 </div>
               </div>
