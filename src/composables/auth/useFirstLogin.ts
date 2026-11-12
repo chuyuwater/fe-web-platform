@@ -238,8 +238,14 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
   function handleFirstLoginCancel() {
     firstLoginModalOpen.value = false
     stopFirstLoginCountdown()
-    if (firstLoginMode.value === 'sms')
+    if (firstLoginMode.value === 'sms') {
+      // 凭证只在本次弹窗内有效：关闭即丢弃引用并将密码清空，避免残留被再次提交
+      firstLoginTempToken.value = ''
+      firstLoginFormData.value.password = ''
+      firstLoginFormData.value.confirmPassword = ''
+      firstLoginMode.value = 'full'
       message.warning('首次登录需先设置登录密码，请重新获取验证码后登录')
+    }
   }
 
   /** 获取密码策略（首次登录，凭临时凭证校验，租户以凭证绑定为准） */

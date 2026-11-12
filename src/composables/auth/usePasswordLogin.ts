@@ -168,7 +168,13 @@ export function usePasswordLogin(activeMethod: Ref<LoginMethod>, completeLogin: 
       // 检查返回的状态码，判断是否成功
       // 通常 status === 200 或 status === 0 表示成功，具体根据后端接口定义
       if (res.status === 200 || res.status === 0) {
-        if (res.data && !Array.isArray(res.data) && !isFirstLoginPasswordRequired(res.data)) {
+        if (res.data && !Array.isArray(res.data) && isFirstLoginPasswordRequired(res.data)) {
+          // 防御：密码登录若返回「待设密」标记，必须走首登流程，不能静默按登录成功处理
+          message.info('账号首次登录，请先设置登录密码')
+          onFirstLogin(formData.value.username)
+          return
+        }
+        if (res.data && !Array.isArray(res.data)) {
           completeLogin(res.data, formData.value.remember ? { username: formData.value.username, accountType: accountType.value } : null)
         }
         message.success('登录成功')
@@ -267,7 +273,13 @@ export function usePasswordLogin(activeMethod: Ref<LoginMethod>, completeLogin: 
             tenantId: selectedId.value,
           })
           if (res.status === 200 || res.status === 0) {
-            if (res.data && !Array.isArray(res.data) && !isFirstLoginPasswordRequired(res.data)) {
+            if (res.data && !Array.isArray(res.data) && isFirstLoginPasswordRequired(res.data)) {
+              // 防御：密码登录若返回「待设密」标记，必须走首登流程，不能静默按登录成功处理
+              message.info('账号首次登录，请先设置登录密码')
+              onFirstLogin(formData.value.username)
+              return
+            }
+            if (res.data && !Array.isArray(res.data)) {
               completeLogin(res.data, formData.value.remember ? { username: formData.value.username, accountType: accountType.value } : null)
             }
             message.success('登录成功')

@@ -390,6 +390,7 @@ export function firstLoginSetPassword(tempToken: string, smsCode: string, passwo
 
 /**
  * 短信登录后的首登设密：手机号归属已由登录验证码校验，无需再次发送验证码
+ * 凭证与密码走请求体，避免明文密码出现在 URL 与访问日志中
  * @param tempToken 短信登录返回的首登设密临时凭证
  * @param password        新密码
  */
@@ -397,7 +398,7 @@ export function firstLoginSetPasswordBySms(tempToken: string, password: string):
   return request({
     url: '/api/portal/v1/auth/first-login/sms-set-password',
     method: 'post',
-    params: { tempToken, password },
+    data: { tempToken, password },
   })
 }
 
