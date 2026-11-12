@@ -154,7 +154,7 @@ const {
                 </div>
               </FormItem>
 
-              <!-- 首次登录和忘记密码 -->
+              <!-- 忘记密码 -->
               <div class="form-options">
                 <div class="form-links">
                   <a class="forgot-password" @click.prevent="openForgotModal">忘记密码 ?</a>
