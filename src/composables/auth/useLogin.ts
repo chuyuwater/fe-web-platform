@@ -23,7 +23,12 @@ export function useLogin() {
   const firstLogin = useFirstLogin(completeLogin)
   const forgot = useForgotPassword()
   const password = usePasswordLogin(loginType, completeLogin, firstLogin.openFirstLoginModal)
-  const sms = useSmsLogin(loginType, completeLogin, firstLogin.openFirstLoginModal)
+  const sms = useSmsLogin(
+    loginType,
+    completeLogin,
+    firstLogin.openFirstLoginModal,
+    firstLogin.openFirstLoginSetPassword,
+  )
   const showFirstLogin = ref(false)
   const visibilityCache = new Map<string, boolean>()
   let visibilityVersion = 0

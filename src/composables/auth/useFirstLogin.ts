@@ -4,12 +4,16 @@ import type { CompleteLogin } from './session'
 import type { PasswdPolicyDTO } from '@/servers/user'
 import { message } from 'ant-design-vue'
 import { onScopeDispose, ref, watch } from 'vue'
-import { firstLoginSendCode, firstLoginSetPassword, firstLoginVerifyAccount, getPasswdPolicyByTempToken, listSmsTenants } from '@/servers/user'
+import { firstLoginSendCode, firstLoginSetPassword, firstLoginSetPasswordBySms, firstLoginVerifyAccount, getPasswdPolicyByTempToken, listSmsTenants } from '@/servers/user'
 import { usePasswordPolicy } from './usePasswordPolicy'
 import { useTenantQuery } from './useTenantQuery'
 
+/** full-登录页「首次登录」三步流程；sms-短信登录已验证手机号，直接设置密码 */
+export type FirstLoginMode = 'full' | 'sms'
+
 export function useFirstLogin(completeLogin: CompleteLogin) {
   const firstLoginModalOpen = ref(false)
+  const firstLoginMode = ref<FirstLoginMode>('full')
   const firstLoginStep = ref(0)
   const firstLoginLoading = ref(false)
   const firstLoginTempToken = ref('')
@@ -60,6 +64,7 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
 
   function openFirstLoginModal(account: string) {
     stopFirstLoginCountdown()
+    firstLoginMode.value = 'full'
     firstLoginModalOpen.value = true
     firstLoginStep.value = 0
     firstLoginTempToken.value = ''
@@ -73,6 +78,29 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
     }
     tenantQuery.reset()
     firstLoginPasswdPolicy.value = null
+  }
+
+  /**
+   * 短信登录成功后账号未激活：直接弹窗设置密码
+   * 手机号归属已由短信登录验证码校验，跳过身份验证与二次发码
+   */
+  function openFirstLoginSetPassword(firstLoginToken: string, phone: string) {
+    stopFirstLoginCountdown()
+    firstLoginMode.value = 'sms'
+    firstLoginModalOpen.value = true
+    firstLoginStep.value = 2
+    firstLoginTempToken.value = firstLoginToken
+    firstLoginFormData.value = {
+      account: '',
+      phone,
+      tenantId: '',
+      smsCode: '',
+      password: '',
+      confirmPassword: '',
+    }
+    tenantQuery.reset()
+    firstLoginPasswdPolicy.value = null
+    void fetchFirstLoginPasswdPolicy()
   }
 
   async function handleFirstLoginVerifyAccount() {
@@ -177,14 +205,17 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
       return
     }
     firstLoginLoading.value = true
+    const smsMode = firstLoginMode.value === 'sms'
     try {
-      const res = await firstLoginSetPassword(
-        firstLoginTempToken.value,
-        firstLoginFormData.value.smsCode,
-        firstLoginFormData.value.password,
-      )
+      const res = smsMode
+        ? await firstLoginSetPasswordBySms(firstLoginTempToken.value, firstLoginFormData.value.password)
+        : await firstLoginSetPassword(
+            firstLoginTempToken.value,
+            firstLoginFormData.value.smsCode,
+            firstLoginFormData.value.password,
+          )
       if (res.status === 200 || res.status === 0) {
-        if (res.data && !Array.isArray(res.data)) {
+        if (res.data && !Array.isArray(res.data) && 'token' in res.data) {
           completeLogin(res.data)
         }
         message.success('密码设置成功，已自动登录')
@@ -207,6 +238,8 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
   function handleFirstLoginCancel() {
     firstLoginModalOpen.value = false
     stopFirstLoginCountdown()
+    if (firstLoginMode.value === 'sms')
+      message.warning('首次登录需先设置登录密码，请重新获取验证码后登录')
   }
 
   /** 获取密码策略（首次登录，凭临时凭证校验，租户以凭证绑定为准） */
@@ -233,6 +266,7 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
 
   return {
     firstLoginModalOpen,
+    firstLoginMode,
     firstLoginStep,
     firstLoginLoading,
     firstLoginCountdown,
@@ -241,6 +275,7 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
     firstLoginPasswdPolicy,
     firstLoginRules,
     openFirstLoginModal,
+    openFirstLoginSetPassword,
     handleFirstLoginVerifyAccount,
     handleFirstLoginSendCode,
     handleFirstLoginNext,

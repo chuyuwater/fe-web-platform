@@ -57,10 +57,28 @@ export interface LoginInfo {
   userId: string
 }
 
+/**
+ * 短信登录校验通过但账号未激活（首登）时的返回：
+ * 已证明手机号归属，前端直接弹窗设置密码，无需再发一次验证码
+ */
+export interface FirstLoginPasswordRequired {
+  needSetPassword: true
+  firstLoginToken: string
+  userId: string
+  tenantId: string
+  realName: string
+}
+
+export type LoginResult = LoginInfo | FirstLoginPasswordRequired
+
+export function isFirstLoginPasswordRequired(data: unknown): data is FirstLoginPasswordRequired {
+  return !!data && typeof data === 'object' && (data as Record<string, unknown>).needSetPassword === true
+}
+
 interface LoginResponse {
   status: number
   msg: string
-  data: LoginInfo | { nameCn: string, id: string }[]
+  data: LoginResult | { nameCn: string, id: string }[]
   /** 后端控制：是否需要图形验证码（如连续输错短信验证码达到阈值） */
   needCaptcha?: boolean
 }
@@ -367,6 +385,19 @@ export function firstLoginSetPassword(tempToken: string, smsCode: string, passwo
     url: '/api/portal/v1/auth/first-login/set-password',
     method: 'post',
     params: { tempToken, smsCode, password },
+  })
+}
+
+/**
+ * 短信登录后的首登设密：手机号归属已由登录验证码校验，无需再次发送验证码
+ * @param tempToken 短信登录返回的首登设密临时凭证
+ * @param password        新密码
+ */
+export function firstLoginSetPasswordBySms(tempToken: string, password: string): Promise<LoginResponse> {
+  return request({
+    url: '/api/portal/v1/auth/first-login/sms-set-password',
+    method: 'post',
+    params: { tempToken, password },
   })
 }
 

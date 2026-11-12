@@ -5,12 +5,17 @@ import type { CompleteLogin } from './session'
 import type { LoginMethod } from '@/config/sites/types'
 import { message, Modal, Select } from 'ant-design-vue'
 import { h, onScopeDispose, ref, watch } from 'vue'
-import { getCaptcha, listSmsTenants, loginBySms, sendSmsCode } from '@/servers/user'
+import { getCaptcha, isFirstLoginPasswordRequired, listSmsTenants, loginBySms, sendSmsCode } from '@/servers/user'
 import { isFirstLoginRequired } from './session'
 import { getDefaultTenantId } from './tenantSelection'
 import { useTenantQuery } from './useTenantQuery'
 
-export function useSmsLogin(activeMethod: Ref<LoginMethod>, completeLogin: CompleteLogin, onFirstLogin: (account: string) => void) {
+export function useSmsLogin(
+  activeMethod: Ref<LoginMethod>,
+  completeLogin: CompleteLogin,
+  onFirstLogin: (account: string) => void,
+  onFirstLoginSetPassword: (firstLoginToken: string, phone: string) => void,
+) {
 // ===== 短信验证码登录相关状态 =====
   const smsFormData = ref({
     phone: '',
@@ -199,8 +204,10 @@ export function useSmsLogin(activeMethod: Ref<LoginMethod>, completeLogin: Compl
       const res = await loginBySms(smsFormData.value.phone, smsFormData.value.smsCode, smsTenantId.value)
 
       if (res.status === 200 || res.status === 0) {
-        if (res.data && !Array.isArray(res.data)) {
-          completeLogin(res.data)
+        // 首登账号：短信已验证手机号，直接弹窗设置密码，无需重发验证码
+        if (applySmsLoginResult(res) === 'set-password') {
+          message.info('账号首次登录，请先设置登录密码')
+          return
         }
         message.success('登录成功')
         // 登录成功，重置图形验证码状态
@@ -218,7 +225,7 @@ export function useSmsLogin(activeMethod: Ref<LoginMethod>, completeLogin: Compl
           loadSmsCaptcha()
         }
         const errorMsg = res.msg || '登录失败，请检查验证码'
-        // 检测账号未激活，自动跳转首次登录流程（与密码登录统一，不受入口显隐配置限制）
+        // 旧版后端仍以「账号未激活」错误引导首登，保留兜底以免发版期间卡死
         if (isFirstLoginRequired(res)) {
           onFirstLogin(smsFormData.value.phone)
           return
@@ -236,6 +243,21 @@ export function useSmsLogin(activeMethod: Ref<LoginMethod>, completeLogin: Compl
     finally {
       smsLoading.value = false
     }
+  }
+
+  /**
+   * 处理短信登录成功响应
+   * @return 'set-password' 首登需先设置密码；'login' 已完成登录
+   */
+  function applySmsLoginResult(res: Awaited<ReturnType<typeof loginBySms>>): 'set-password' | 'login' {
+    if (res.data && !Array.isArray(res.data)) {
+      if (isFirstLoginPasswordRequired(res.data)) {
+        onFirstLoginSetPassword(res.data.firstLoginToken, smsFormData.value.phone)
+        return 'set-password'
+      }
+      completeLogin(res.data)
+    }
+    return 'login'
   }
 
   // 短信登录多租户弹窗
@@ -271,8 +293,9 @@ export function useSmsLogin(activeMethod: Ref<LoginMethod>, completeLogin: Compl
         try {
           const res = await loginBySms(smsFormData.value.phone, smsFormData.value.smsCode, selectedId.value)
           if (res.status === 200 || res.status === 0) {
-            if (res.data && !Array.isArray(res.data)) {
-              completeLogin(res.data)
+            if (applySmsLoginResult(res) === 'set-password') {
+              message.info('账号首次登录，请先设置登录密码')
+              return
             }
             message.success('登录成功')
           }

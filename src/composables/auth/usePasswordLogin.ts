@@ -6,7 +6,7 @@ import type { AccountType, LoginMethod } from '@/config/sites/types'
 import { message, Modal, Select } from 'ant-design-vue'
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { currentSite } from '@/config/sites'
-import { getCaptcha, listAccountTenants, login } from '@/servers/user'
+import { getCaptcha, isFirstLoginPasswordRequired, listAccountTenants, login } from '@/servers/user'
 import { getRememberAccount } from '@/utils/storage'
 import { isFirstLoginRequired } from './session'
 import { getDefaultTenantId } from './tenantSelection'
@@ -168,7 +168,7 @@ export function usePasswordLogin(activeMethod: Ref<LoginMethod>, completeLogin: 
       // 检查返回的状态码，判断是否成功
       // 通常 status === 200 或 status === 0 表示成功，具体根据后端接口定义
       if (res.status === 200 || res.status === 0) {
-        if (res.data && !Array.isArray(res.data)) {
+        if (res.data && !Array.isArray(res.data) && !isFirstLoginPasswordRequired(res.data)) {
           completeLogin(res.data, formData.value.remember ? { username: formData.value.username, accountType: accountType.value } : null)
         }
         message.success('登录成功')
@@ -267,7 +267,7 @@ export function usePasswordLogin(activeMethod: Ref<LoginMethod>, completeLogin: 
             tenantId: selectedId.value,
           })
           if (res.status === 200 || res.status === 0) {
-            if (res.data && !Array.isArray(res.data)) {
+            if (res.data && !Array.isArray(res.data) && !isFirstLoginPasswordRequired(res.data)) {
               completeLogin(res.data, formData.value.remember ? { username: formData.value.username, accountType: accountType.value } : null)
             }
             message.success('登录成功')
