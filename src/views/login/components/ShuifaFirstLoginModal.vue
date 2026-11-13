@@ -33,20 +33,14 @@ const {
     width="520px"
     @cancel="handleFirstLoginCancel"
   >
-    <Steps v-if="firstLoginMode === 'full'" :current="firstLoginStep" class="first-login-steps">
-      <Steps.Step title="身份验证" />
-      <Steps.Step title="发送验证码" />
-      <Steps.Step title="设置密码" />
-    </Steps>
-
     <!-- 密码登录已校验密码：跳过身份验证，只剩「发送验证码 → 设置密码」两步 -->
-    <Steps v-else-if="firstLoginMode === 'password'" :current="firstLoginStep - 1" class="first-login-steps">
+    <Steps v-if="firstLoginMode === 'password'" :current="firstLoginStep - 1" class="first-login-steps">
       <Steps.Step title="发送验证码" />
       <Steps.Step title="设置密码" />
     </Steps>
 
     <!-- 短信登录已验证手机号：直接设置密码，不再展示身份验证与发码步骤 -->
-    <div v-else class="step-info">
+    <div v-else-if="firstLoginMode === 'sms'" class="step-info">
       短信验证已通过，请为账号 <strong>{{ firstLoginFormData.phone }}</strong> 设置登录密码
     </div>
 
