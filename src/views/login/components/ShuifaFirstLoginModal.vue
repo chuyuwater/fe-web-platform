@@ -50,8 +50,16 @@ const {
       短信验证已通过，请为账号 <strong>{{ firstLoginFormData.phone }}</strong> 设置登录密码
     </div>
 
-    <div v-if="firstLoginMode === 'full'" class="step-info">
-      账号需要先设置登录密码，请使用账号密码登录后按提示完成设置
+    <!-- 兜底：后端未返回设密凭证时不应把用户困在空弹窗里 -->
+    <div v-if="firstLoginMode === 'full'">
+      <div class="step-info">
+        当前登录服务版本暂不支持在此设置密码，请稍后重试或联系管理员重置密码
+      </div>
+      <div class="modal-actions">
+        <Button @click="handleFirstLoginCancel">
+          关闭
+        </Button>
+      </div>
     </div>
     <Form v-else :ref="instance => firstLoginFormRef = instance as unknown as FormInstance" :model="firstLoginFormData" :rules="firstLoginRules" layout="vertical" class="first-login-form">
       <!-- 步骤1：发送验证码 -->

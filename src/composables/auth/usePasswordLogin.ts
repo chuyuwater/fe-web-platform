@@ -16,7 +16,7 @@ export function usePasswordLogin(
   activeMethod: Ref<LoginMethod>,
   completeLogin: CompleteLogin,
   onFirstLogin: (account: string) => void,
-  onFirstLoginSetPassword: (firstLoginToken: string) => void,
+  onPasswordFirstLogin: (firstLoginToken: string) => void,
 ) {
 // 账号类型（账号/手机号/邮箱）
   const accountType = ref<AccountType>(currentSite.accountTypes[0]!)
@@ -176,7 +176,14 @@ export function usePasswordLogin(
         if (res.data && !Array.isArray(res.data) && isFirstLoginPasswordRequired(res.data)) {
           // 密码登录已校验密码，后端直接签发首登设密凭证：跳过身份验证，从发送验证码开始
           message.info('账号首次登录，请先设置登录密码')
-          onFirstLoginSetPassword(res.data.firstLoginToken)
+          refreshCaptcha()
+          if (res.data.firstLoginToken) {
+            onPasswordFirstLogin(res.data.firstLoginToken)
+          }
+          else {
+            // 兼容未签发凭证的旧响应：退回身份验证流程，避免弹窗处于不可操作状态
+            onFirstLogin(formData.value.username)
+          }
           return
         }
         if (res.data && !Array.isArray(res.data)) {
@@ -281,7 +288,14 @@ export function usePasswordLogin(
             if (res.data && !Array.isArray(res.data) && isFirstLoginPasswordRequired(res.data)) {
               // 密码登录已校验密码，后端直接签发首登设密凭证：跳过身份验证，从发送验证码开始
               message.info('账号首次登录，请先设置登录密码')
-              onFirstLoginSetPassword(res.data.firstLoginToken)
+              refreshCaptcha()
+              if (res.data.firstLoginToken) {
+                onPasswordFirstLogin(res.data.firstLoginToken)
+              }
+              else {
+                // 兼容未签发凭证的旧响应：退回身份验证流程，避免弹窗处于不可操作状态
+                onFirstLogin(formData.value.username)
+              }
               return
             }
             if (res.data && !Array.isArray(res.data)) {

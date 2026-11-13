@@ -172,7 +172,9 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
 
   async function handleFirstLoginSendCode() {
     if (!firstLoginTempToken.value) {
-      message.warning('请先验证身份')
+      message.warning(firstLoginMode.value === 'password'
+        ? '设密凭证已失效，请重新登录后再试'
+        : '请先验证身份')
       return
     }
     firstLoginLoading.value = true
@@ -252,6 +254,7 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
         message.success('密码设置成功，已自动登录')
         firstLoginModalOpen.value = false
         stopFirstLoginCountdown()
+        resetFirstLoginState()
       }
       else {
         message.error(res.msg || '密码设置失败')
@@ -269,14 +272,23 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
   function handleFirstLoginCancel() {
     firstLoginModalOpen.value = false
     stopFirstLoginCountdown()
-    if (firstLoginMode.value !== 'full') {
-      // 凭证只在本次弹窗内有效：关闭即丢弃引用并将密码清空，避免残留被再次提交
-      firstLoginTempToken.value = ''
-      firstLoginFormData.value.password = ''
-      firstLoginFormData.value.confirmPassword = ''
-      firstLoginMode.value = 'full'
-      message.warning('首次登录需先设置登录密码，请重新获取验证码后登录')
-    }
+    if (firstLoginMode.value === 'full')
+      return
+    // 凭证只在本次弹窗内有效：关闭即丢弃引用并将密码清空，避免残留被再次提交
+    const fromPasswordLogin = firstLoginMode.value === 'password'
+    resetFirstLoginState()
+    message.warning(fromPasswordLogin
+      ? '首次登录需先设置登录密码，请重新登录后再试'
+      : '首次登录需先设置登录密码，请重新获取验证码后登录')
+  }
+
+  /** 重置首登弹窗状态：凭证、密码与模式一并清理，避免下一次打开残留上次数据 */
+  function resetFirstLoginState() {
+    firstLoginTempToken.value = ''
+    firstLoginFormData.value.password = ''
+    firstLoginFormData.value.confirmPassword = ''
+    firstLoginMode.value = 'full'
+    firstLoginStep.value = 0
   }
 
   /** 获取密码策略（首次登录，凭临时凭证校验，租户以凭证绑定为准） */

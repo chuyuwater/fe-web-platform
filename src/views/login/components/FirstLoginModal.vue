@@ -57,7 +57,7 @@ const {
 
     <Form :ref="instance => firstLoginFormRef = instance as unknown as FormInstance" :model="firstLoginFormData" :rules="firstLoginRules" layout="vertical" class="first-login-form">
       <!-- 步骤0：身份验证 -->
-      <template v-if="firstLoginStep === 0">
+      <template v-if="firstLoginStep === 0 && firstLoginMode === 'full'">
         <FormItem label="账号" name="account">
           <Input v-model:value="firstLoginFormData.account" placeholder="请输入账号" />
         </FormItem>
@@ -100,7 +100,7 @@ const {
           </div>
         </FormItem>
         <div class="modal-actions">
-          <Button @click="firstLoginStep = 0">
+          <Button v-if="firstLoginMode === 'full'" @click="firstLoginStep = 0">
             上一步
           </Button>
           <Button type="primary" @click="handleFirstLoginNext">
