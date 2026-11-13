@@ -4,12 +4,16 @@ import type { CompleteLogin } from './session'
 import type { PasswdPolicyDTO } from '@/servers/user'
 import { message } from 'ant-design-vue'
 import { onScopeDispose, ref, watch } from 'vue'
-import { firstLoginSendCode, firstLoginSetPassword, firstLoginSetPasswordBySms, firstLoginVerifyAccount, getPasswdPolicyByTempToken, listSmsTenants } from '@/servers/user'
+import { firstLoginPwdSendCode, firstLoginPwdSetPassword, firstLoginSendCode, firstLoginSetPassword, firstLoginSetPasswordBySms, firstLoginVerifyAccount, getPasswdPolicyByTempToken, listSmsTenants } from '@/servers/user'
 import { usePasswordPolicy } from './usePasswordPolicy'
 import { useTenantQuery } from './useTenantQuery'
 
-/** full-登录页「首次登录」三步流程；sms-短信登录已验证手机号，直接设置密码 */
-export type FirstLoginMode = 'full' | 'sms'
+/**
+ * full-登录页「首次登录」三步流程；
+ * sms-短信登录已验证手机号，直接设置密码；
+ * password-密码登录已验证密码，跳过身份验证，从发送验证码开始
+ */
+export type FirstLoginMode = 'full' | 'sms' | 'password'
 
 export function useFirstLogin(completeLogin: CompleteLogin) {
   const firstLoginModalOpen = ref(false)
@@ -78,6 +82,29 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
     }
     tenantQuery.reset()
     firstLoginPasswdPolicy.value = null
+  }
+
+  /**
+   * 密码登录成功后账号未激活：跳过身份验证，从「发送验证码」开始。
+   * 密码已由登录接口校验，手机号由后端凭证绑定，前端不再要求输入账号/手机号/租户。
+   */
+  function openFirstLoginSetPasswordByLogin(firstLoginToken: string) {
+    stopFirstLoginCountdown()
+    firstLoginMode.value = 'password'
+    firstLoginModalOpen.value = true
+    firstLoginStep.value = 1
+    firstLoginTempToken.value = firstLoginToken
+    firstLoginFormData.value = {
+      account: '',
+      phone: '',
+      tenantId: '',
+      smsCode: '',
+      password: '',
+      confirmPassword: '',
+    }
+    tenantQuery.reset()
+    firstLoginPasswdPolicy.value = null
+    void fetchFirstLoginPasswdPolicy()
   }
 
   /**
@@ -150,7 +177,9 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
     }
     firstLoginLoading.value = true
     try {
-      const res = await firstLoginSendCode(firstLoginTempToken.value, firstLoginFormData.value.phone)
+      const res = firstLoginMode.value === 'password'
+        ? await firstLoginPwdSendCode(firstLoginTempToken.value)
+        : await firstLoginSendCode(firstLoginTempToken.value, firstLoginFormData.value.phone)
       if (res.status === 0) {
         message.success('验证码已发送')
         startFirstLoginCountdown()
@@ -197,6 +226,15 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
     firstLoginStep.value = 2
   }
 
+  /** 按当前首登来源选择设密接口：短信登录免验证码、密码登录校验验证码、登录页三步流程 */
+  async function requestSetPassword() {
+    if (firstLoginMode.value === 'sms')
+      return firstLoginSetPasswordBySms(firstLoginTempToken.value, firstLoginFormData.value.password)
+    if (firstLoginMode.value === 'password')
+      return firstLoginPwdSetPassword(firstLoginTempToken.value, firstLoginFormData.value.smsCode, firstLoginFormData.value.password)
+    return firstLoginSetPassword(firstLoginTempToken.value, firstLoginFormData.value.smsCode, firstLoginFormData.value.password)
+  }
+
   async function handleFirstLoginSetPassword() {
     try {
       await firstLoginFormRef.value?.validateFields(['password', 'confirmPassword'])
@@ -205,15 +243,8 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
       return
     }
     firstLoginLoading.value = true
-    const smsMode = firstLoginMode.value === 'sms'
     try {
-      const res = smsMode
-        ? await firstLoginSetPasswordBySms(firstLoginTempToken.value, firstLoginFormData.value.password)
-        : await firstLoginSetPassword(
-            firstLoginTempToken.value,
-            firstLoginFormData.value.smsCode,
-            firstLoginFormData.value.password,
-          )
+      const res = await requestSetPassword()
       if (res.status === 200 || res.status === 0) {
         if (res.data && !Array.isArray(res.data) && 'token' in res.data) {
           completeLogin(res.data)
@@ -238,7 +269,7 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
   function handleFirstLoginCancel() {
     firstLoginModalOpen.value = false
     stopFirstLoginCountdown()
-    if (firstLoginMode.value === 'sms') {
+    if (firstLoginMode.value !== 'full') {
       // 凭证只在本次弹窗内有效：关闭即丢弃引用并将密码清空，避免残留被再次提交
       firstLoginTempToken.value = ''
       firstLoginFormData.value.password = ''
@@ -282,6 +313,7 @@ export function useFirstLogin(completeLogin: CompleteLogin) {
     firstLoginRules,
     openFirstLoginModal,
     openFirstLoginSetPassword,
+    openFirstLoginSetPasswordByLogin,
     handleFirstLoginVerifyAccount,
     handleFirstLoginSendCode,
     handleFirstLoginNext,

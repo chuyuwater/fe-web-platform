@@ -402,6 +402,33 @@ export function firstLoginSetPasswordBySms(tempToken: string, password: string):
   })
 }
 
+/**
+ * 首次登录（密码登录已校验密码）：向凭证绑定的手机号发送设置密码的验证码
+ * 手机号由后端凭证决定，前端不传，避免给任意号码发码
+ * @param tempToken 密码登录返回的首登设密临时凭证
+ */
+export function firstLoginPwdSendCode(tempToken: string): Promise<CommonResponse> {
+  return request({
+    url: '/api/portal/v1/auth/first-login/pwd-send-code',
+    method: 'post',
+    data: { tempToken },
+  })
+}
+
+/**
+ * 首次登录（密码登录已校验密码）：校验短信验证码并设置密码，成功后自动登录
+ * @param tempToken 密码登录返回的首登设密临时凭证
+ * @param smsCode 短信验证码
+ * @param password 新密码
+ */
+export function firstLoginPwdSetPassword(tempToken: string, smsCode: string, password: string): Promise<LoginResponse> {
+  return request({
+    url: '/api/portal/v1/auth/first-login/pwd-set-password',
+    method: 'post',
+    data: { tempToken, smsCode, password },
+  })
+}
+
 // ═══════════════════════════════════════════════════════════
 // 免登录公开接口
 // ══════════════════════════════════════════════════════════
