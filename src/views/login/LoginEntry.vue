@@ -5,7 +5,6 @@ import { loginContextKey } from '@/composables/auth/context'
 import { useLogin } from '@/composables/auth/useLogin'
 import { applySiteMetadata, currentSite } from '@/config/sites'
 import { documentNavigating, tryOAuthAutoLogin } from '@/router/navigation'
-import FirstLoginModal from './components/FirstLoginModal.vue'
 import ForgotPasswordModal from './components/ForgotPasswordModal.vue'
 import { loginPages } from './registry'
 
@@ -22,6 +21,5 @@ const loginPage = loginPages[currentSite.loginPage] || loginPages.default
   <template v-if="!autoRedirecting && !documentNavigating">
     <component :is="loginPage" />
     <ForgotPasswordModal />
-    <FirstLoginModal />
   </template>
 </template>

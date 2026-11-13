@@ -3,6 +3,7 @@ import type { FormInstance } from 'ant-design-vue'
 import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
 import { Button, Form, FormItem, Input, InputGroup, InputPassword, Select, SelectOption, Spin, Tooltip } from 'ant-design-vue'
 import { useLoginContext } from '@/composables/auth/context'
+import FirstLoginModal from './FirstLoginModal.vue'
 
 defineProps<{ skin?: 'shuifa' }>()
 const {
@@ -27,9 +28,11 @@ const {
   loginTenantLoading,
   loginTenants,
   loginType,
+  openFirstLoginModal,
   openForgotModal,
   refreshCaptcha,
   rules,
+  showFirstLogin,
   site,
   smsCaptchaChecking,
   smsCaptchaCode,
@@ -157,6 +160,7 @@ const {
               <!-- 忘记密码 -->
               <div class="form-options">
                 <div class="form-links">
+                  <a v-if="showFirstLogin" class="forgot-password" @click.prevent="openFirstLoginModal('')">首次登录</a>
                   <a class="forgot-password" @click.prevent="openForgotModal">忘记密码 ?</a>
                 </div>
               </div>
@@ -269,6 +273,9 @@ const {
           </div> -->
       </div>
     </div>
+
+    <!-- 首次登录弹窗：随页面挂载，便于按站点替换实现 -->
+    <FirstLoginModal />
   </div>
 </template>
 

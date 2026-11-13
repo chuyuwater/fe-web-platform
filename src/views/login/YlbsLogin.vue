@@ -4,6 +4,7 @@ import type { AccountType } from '@/config/sites/types'
 import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined } from '@ant-design/icons-vue'
 import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, Select, SelectOption, Spin } from 'ant-design-vue'
 import { useLoginContext } from '@/composables/auth/context'
+import FirstLoginModal from './components/FirstLoginModal.vue'
 
 const {
   accountType,
@@ -314,6 +315,9 @@ const {
         </Button>
       </template>
     </section>
+
+    <!-- 首次登录弹窗 -->
+    <FirstLoginModal />
   </main>
 </template>
 
