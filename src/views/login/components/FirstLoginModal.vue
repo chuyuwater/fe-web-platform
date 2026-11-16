@@ -44,6 +44,12 @@ const {
       <Steps.Step title="设置密码" />
     </Steps>
 
+    <!-- 密码登录已校验密码：跳过身份验证，只剩「发送验证码 → 设置密码」两步 -->
+    <Steps v-else-if="firstLoginMode === 'password'" :current="firstLoginStep - 1" class="first-login-steps">
+      <Steps.Step title="发送验证码" />
+      <Steps.Step title="设置密码" />
+    </Steps>
+
     <!-- 短信登录已验证手机号：直接设置密码，不再展示身份验证与发码步骤 -->
     <div v-else class="step-info">
       短信验证已通过，请为账号 <strong>{{ firstLoginFormData.phone }}</strong> 设置登录密码
@@ -51,7 +57,7 @@ const {
 
     <Form :ref="instance => firstLoginFormRef = instance as unknown as FormInstance" :model="firstLoginFormData" :rules="firstLoginRules" layout="vertical" class="first-login-form">
       <!-- 步骤0：身份验证 -->
-      <template v-if="firstLoginStep === 0">
+      <template v-if="firstLoginStep === 0 && firstLoginMode === 'full'">
         <FormItem label="账号" name="account">
           <Input v-model:value="firstLoginFormData.account" placeholder="请输入账号" />
         </FormItem>
@@ -78,7 +84,12 @@ const {
       <!-- 步骤1：发送验证码 -->
       <template v-else-if="firstLoginStep === 1">
         <div class="step-info">
-          已向手机号 <strong>{{ firstLoginFormData.phone }}</strong> 发送验证码
+          <template v-if="firstLoginMode === 'password'">
+            验证码将发送到账号绑定的手机号
+          </template>
+          <template v-else>
+            已向手机号 <strong>{{ firstLoginFormData.phone }}</strong> 发送验证码
+          </template>
         </div>
         <FormItem label="验证码" name="smsCode">
           <div style="display: flex; gap: 8px; align-items: flex-start;">
@@ -89,7 +100,7 @@ const {
           </div>
         </FormItem>
         <div class="modal-actions">
-          <Button @click="firstLoginStep = 0">
+          <Button v-if="firstLoginMode === 'full'" @click="firstLoginStep = 0">
             上一步
           </Button>
           <Button type="primary" @click="handleFirstLoginNext">
@@ -135,7 +146,7 @@ const {
           <InputPassword v-model:value="firstLoginFormData.confirmPassword" placeholder="请再次输入密码" />
         </FormItem>
         <div class="modal-actions">
-          <Button v-if="firstLoginMode === 'full'" @click="firstLoginStep = 1">
+          <Button v-if="firstLoginMode !== 'sms'" @click="firstLoginStep = 1">
             上一步
           </Button>
           <Button type="primary" :loading="firstLoginLoading" :disabled="firstLoginPasswdPolicy !== null && !firstLoginPwdAllMet" @click="handleFirstLoginSetPassword">

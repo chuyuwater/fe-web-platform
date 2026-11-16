@@ -22,7 +22,12 @@ export function useLogin() {
   }
   const firstLogin = useFirstLogin(completeLogin)
   const forgot = useForgotPassword()
-  const password = usePasswordLogin(loginType, completeLogin, firstLogin.openFirstLoginModal)
+  const password = usePasswordLogin(
+    loginType,
+    completeLogin,
+    firstLogin.openFirstLoginModal,
+    firstLogin.openFirstLoginSetPasswordByLogin,
+  )
   const sms = useSmsLogin(
     loginType,
     completeLogin,

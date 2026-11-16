@@ -12,7 +12,12 @@ import { isFirstLoginRequired } from './session'
 import { getDefaultTenantId } from './tenantSelection'
 import { useTenantQuery } from './useTenantQuery'
 
-export function usePasswordLogin(activeMethod: Ref<LoginMethod>, completeLogin: CompleteLogin, onFirstLogin: (account: string) => void) {
+export function usePasswordLogin(
+  activeMethod: Ref<LoginMethod>,
+  completeLogin: CompleteLogin,
+  onFirstLogin: (account: string) => void,
+  onPasswordFirstLogin: (firstLoginToken: string) => void,
+) {
 // 账号类型（账号/手机号/邮箱）
   const accountType = ref<AccountType>(currentSite.accountTypes[0]!)
 
@@ -169,9 +174,16 @@ export function usePasswordLogin(activeMethod: Ref<LoginMethod>, completeLogin: 
       // 通常 status === 200 或 status === 0 表示成功，具体根据后端接口定义
       if (res.status === 200 || res.status === 0) {
         if (res.data && !Array.isArray(res.data) && isFirstLoginPasswordRequired(res.data)) {
-          // 防御：密码登录若返回「待设密」标记，必须走首登流程，不能静默按登录成功处理
+          // 密码登录已校验密码，后端直接签发首登设密凭证：跳过身份验证，从发送验证码开始
           message.info('账号首次登录，请先设置登录密码')
-          onFirstLogin(formData.value.username)
+          refreshCaptcha()
+          if (res.data.firstLoginToken) {
+            onPasswordFirstLogin(res.data.firstLoginToken)
+          }
+          else {
+            // 兼容未签发凭证的旧响应：退回身份验证流程，避免弹窗处于不可操作状态
+            onFirstLogin(formData.value.username)
+          }
           return
         }
         if (res.data && !Array.isArray(res.data)) {
@@ -274,9 +286,16 @@ export function usePasswordLogin(activeMethod: Ref<LoginMethod>, completeLogin: 
           })
           if (res.status === 200 || res.status === 0) {
             if (res.data && !Array.isArray(res.data) && isFirstLoginPasswordRequired(res.data)) {
-              // 防御：密码登录若返回「待设密」标记，必须走首登流程，不能静默按登录成功处理
+              // 密码登录已校验密码，后端直接签发首登设密凭证：跳过身份验证，从发送验证码开始
               message.info('账号首次登录，请先设置登录密码')
-              onFirstLogin(formData.value.username)
+              refreshCaptcha()
+              if (res.data.firstLoginToken) {
+                onPasswordFirstLogin(res.data.firstLoginToken)
+              }
+              else {
+                // 兼容未签发凭证的旧响应：退回身份验证流程，避免弹窗处于不可操作状态
+                onFirstLogin(formData.value.username)
+              }
               return
             }
             if (res.data && !Array.isArray(res.data)) {
