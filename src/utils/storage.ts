@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { resolveShareDomain } from './cookieDomain.ts'
 
 /**
  * Storage 存储键名常量
@@ -45,11 +46,25 @@ const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 7
 const COOKIE_SAMESITE_ATTR = window.location.protocol === 'https:' ? 'SameSite=None; Secure' : 'SameSite=Lax'
 
 /**
+ * Cookie 共享域：按当前页面域名自动推导出注册域，使同站点的不同子域
+ * （如 syb.hbsfjt.com 与 hbsfjt.com）共享登录态。localhost / IP 等无法共享的
+ * 场景返回空串，退化为 host-only Cookie（与改造前行为一致）。
+ */
+const COOKIE_DOMAIN_ATTR = (() => {
+  const domain = resolveShareDomain(window.location.hostname)
+  return domain ? `; domain=${domain}` : ''
+})()
+
+/**
  * 写入 Cookie 镜像（JS 可读，非 HttpOnly；仅作为 localStorage 不可用时的兜底存储）
  */
 function setCookie(key: string, value: string): void {
   try {
-    document.cookie = `${key}=${encodeURIComponent(value)}; path=/; max-age=${COOKIE_MAX_AGE_SECONDS}; ${COOKIE_SAMESITE_ATTR}`
+    document.cookie = `${key}=${encodeURIComponent(value)}; path=/; max-age=${COOKIE_MAX_AGE_SECONDS}; ${COOKIE_SAMESITE_ATTR}${COOKIE_DOMAIN_ATTR}`
+    // 清理改造前写入的同名 host-only Cookie：它与共享域 Cookie 同名不同域会同时存在，
+    // 读取时可能命中旧值；删除时不带 domain，只影响 host-only 那条
+    if (COOKIE_DOMAIN_ATTR)
+      document.cookie = `${key}=; path=/; max-age=0; ${COOKIE_SAMESITE_ATTR}`
   }
   catch (error) {
     console.error('Storage setCookie error:', error)
@@ -61,8 +76,14 @@ function setCookie(key: string, value: string): void {
  */
 function getCookie(key: string): string | null {
   try {
-    const match = document.cookie.match(new RegExp(`(?:^|; )${key}=([^;]*)`))
-    return match?.[1] ? decodeURIComponent(match[1]) : null
+    // 同名 Cookie 可能因历史 host-only 残留与共享域并存，按出现顺序取最后一个（后写入优先）
+    let value: string | null = null
+    for (const pair of document.cookie ? document.cookie.split('; ') : []) {
+      const separator = pair.indexOf('=')
+      if (separator > 0 && pair.slice(0, separator) === key)
+        value = pair.slice(separator + 1)
+    }
+    return value ? decodeURIComponent(value) : null
   }
   catch {
     return null
@@ -74,7 +95,10 @@ function getCookie(key: string): string | null {
  */
 function removeCookie(key: string): void {
   try {
-    document.cookie = `${key}=; path=/; max-age=0; ${COOKIE_SAMESITE_ATTR}`
+    document.cookie = `${key}=; path=/; max-age=0; ${COOKIE_SAMESITE_ATTR}${COOKIE_DOMAIN_ATTR}`
+    // 同时清理改造前写入的同名 host-only Cookie
+    if (COOKIE_DOMAIN_ATTR)
+      document.cookie = `${key}=; path=/; max-age=0; ${COOKIE_SAMESITE_ATTR}`
   }
   catch (error) {
     console.error('Storage removeCookie error:', error)
