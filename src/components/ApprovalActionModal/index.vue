@@ -1052,7 +1052,6 @@ async function handleOk() {
     v-model:value="userModalValue"
     :multiple="userSelectMultiple"
     :disabled-value="userModalDisabledValue"
-    :is-same-user="matchUserById"
     :tree-params="userModalTreeParams"
     @ok="handleUserModalOk"
   />

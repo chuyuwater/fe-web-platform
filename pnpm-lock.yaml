@@ -15,8 +15,8 @@ importers:
         specifier: ^7.0.1
         version: 7.0.1(vue@3.5.26(typescript@5.9.3))
       '@chuyu/component':
-        specifier: ^0.2.33
-        version: 0.2.35(@floating-ui/dom@1.8.0)(@tiptap/pm@3.33.0)(ant-design-vue@4.2.6(vue@3.5.26(typescript@5.9.3)))(axios@1.13.2)(vue@3.5.26(typescript@5.9.3))
+        specifier: ^0.2.40
+        version: 0.2.40(@floating-ui/dom@1.8.0)(@tiptap/pm@3.33.0)(ant-design-vue@4.2.6(vue@3.5.26(typescript@5.9.3)))(axios@1.13.2)(vue@3.5.26(typescript@5.9.3))
       ant-design-vue:
         specifier: ~4.2.6
         version: 4.2.6(vue@3.5.26(typescript@5.9.3))
@@ -169,8 +169,8 @@ packages:
     resolution: {integrity: sha512-qQ5m48eI/MFLQ5PxQj4PFaprjyCTLI37ElWMmNs0K8Lk3dVeOdNpB3ks8jc7yM5CDmVC73eMVk/trk3fgmrUpA==}
     engines: {node: '>=6.9.0'}
 
-  '@chuyu/component@0.2.35':
-    resolution: {integrity: sha512-WGqXqUnwsjlo/f3XxRo6mgaKHSVXN7ryvpSBMzhkr84bP7VCllB/2+l55sjbXeWXeY4GiZ8VvF/5Qy42bmFEhg==}
+  '@chuyu/component@0.2.40':
+    resolution: {integrity: sha512-yhMcq1qNezhXeKRH3fP6vNCfTI8v573dBM5Jj0v2fKaI7oLXiHYhgmfjyFBuYY5rvxNAfPMKkVhkEHwNcoBVkw==}
     peerDependencies:
       ant-design-vue: ^4.0.0
       axios: ^1.0.0
@@ -2631,7 +2631,7 @@ snapshots:
       '@babel/helper-string-parser': 7.27.1
       '@babel/helper-validator-identifier': 7.28.5
 
-  '@chuyu/component@0.2.35(@floating-ui/dom@1.8.0)(@tiptap/pm@3.33.0)(ant-design-vue@4.2.6(vue@3.5.26(typescript@5.9.3)))(axios@1.13.2)(vue@3.5.26(typescript@5.9.3))':
+  '@chuyu/component@0.2.40(@floating-ui/dom@1.8.0)(@tiptap/pm@3.33.0)(ant-design-vue@4.2.6(vue@3.5.26(typescript@5.9.3)))(axios@1.13.2)(vue@3.5.26(typescript@5.9.3))':
     dependencies:
       '@ant-design/icons-vue': 7.0.1(vue@3.5.26(typescript@5.9.3))
       '@jsonforms/core': 3.8.0
@@ -2646,7 +2646,7 @@ snapshots:
       '@tiptap/extension-underline': 3.33.0(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))
       '@tiptap/starter-kit': 3.33.0
       '@tiptap/vue-3': 3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(vue@3.5.26(typescript@5.9.3))
-      ajv: 8.17.1
+      ajv: 8.20.0
       ant-design-vue: 4.2.6(vue@3.5.26(typescript@5.9.3))
       axios: 1.13.2
       vue: 3.5.26(typescript@5.9.3)
