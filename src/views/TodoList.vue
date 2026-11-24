@@ -48,6 +48,7 @@ import {
   TODO_TIME_SORT_DIRECTIONS,
   urgeUserTodo,
 } from '@/servers/todo'
+import { guardDemoMineRelateLink } from '@/utils/demoMineAccess'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
 import { getToken } from '@/utils/storage'
 
@@ -318,6 +319,8 @@ async function goToDetail(record: TodoItem, options?: { edit?: boolean }) {
   if (record.relateLink) {
     const url = await resolveTodoRelateLink(record.relateLink, record.id)
     if (url) {
+      if (!(await guardDemoMineRelateLink(url)))
+        return
       const taskId = resolveTaskIdFromTodo(record)
       window.open(
         appendRelateLinkQuery(url, {

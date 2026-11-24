@@ -44,6 +44,7 @@ import {
 import { getItsmMasterData } from '@/servers/itsm'
 import { getMessageDetail, getMessageList, getUnreadInboxCount, markMessageAsRead, resolveMessageRelateLink } from '@/servers/message'
 import { getTodoList, getTodoQueryByTab, resolveTodoOpinion, resolveTodoRelateLink, urgeUserTodo } from '@/servers/todo'
+import { guardDemoMineRelateLink } from '@/utils/demoMineAccess'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
 import { getToken } from '@/utils/storage'
 
@@ -372,6 +373,8 @@ async function openTodoDetail(item: TodoItem, options?: { edit?: boolean }) {
   if (item.relateLink) {
     const url = await resolveTodoRelateLink(item.relateLink, item.id)
     if (url) {
+      if (!(await guardDemoMineRelateLink(url)))
+        return
       const taskId = resolveTaskIdFromTodo(item)
       window.open(
         appendRelateLinkQuery(url, {
@@ -545,6 +548,8 @@ async function openMessageDetail(item: MsgItem) {
     if (raw) {
       const url = await resolveMessageRelateLink(raw, latest.id)
       if (url) {
+        if (!(await guardDemoMineRelateLink(url)))
+          return
         window.open(
           appendRelateLinkQuery(url, {
             from: 'home',

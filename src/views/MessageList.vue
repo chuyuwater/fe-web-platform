@@ -16,6 +16,7 @@ import {
   markMessageAsRead,
   resolveMessageRelateLink,
 } from '@/servers/message'
+import { guardDemoMineRelateLink } from '@/utils/demoMineAccess'
 import { appendRelateLinkQuery } from '@/utils/relateLink'
 import { getToken } from '@/utils/storage'
 
@@ -163,6 +164,8 @@ async function openRelateLink(relateLink: string | undefined, msgId: string | un
     return false
   const url = await resolveMessageRelateLink(raw, msgId)
   if (!url)
+    return false
+  if (!(await guardDemoMineRelateLink(url)))
     return false
   window.open(
     appendRelateLinkQuery(url, {
