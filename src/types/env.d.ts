@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_PROXY_URL: string
   /** 弱密码黑名单（CI 以密钥填充，逗号分隔） */
   readonly VITE_WEAK_PASSWORD_BLACKLIST: string
+  /** 登录态 Cookie 镜像有效期（秒），默认 604800（7 天），需与 auth-center sa-token timeout 对齐 */
+  readonly VITE_COOKIE_MAX_AGE_SECONDS?: string
 }
 
 interface Window {

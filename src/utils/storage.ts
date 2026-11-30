@@ -34,9 +34,23 @@ export interface RememberAccount {
 }
 
 /**
- * Cookie 镜像有效期：与 auth-center sa-token timeout（604800s = 7 天）对齐
+ * Cookie 镜像有效期默认值（秒）：与 auth-center sa-token timeout（604800s = 7 天）对齐
  */
-const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 7
+const DEFAULT_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 7
+
+/**
+ * 解析 Cookie 镜像有效期（秒）：优先取 .env 的 VITE_COOKIE_MAX_AGE_SECONDS，
+ * 未配置或非法（非正数）时回落默认 7 天。注意该值在构建时内联，改动后需重新构建生效。
+ */
+function resolveCookieMaxAgeSeconds(): number {
+  const seconds = Number(import.meta.env.VITE_COOKIE_MAX_AGE_SECONDS)
+  return Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : DEFAULT_COOKIE_MAX_AGE_SECONDS
+}
+
+/**
+ * Cookie 镜像有效期（秒）
+ */
+const COOKIE_MAX_AGE_SECONDS = resolveCookieMaxAgeSeconds()
 
 /**
  * Cookie 属性。SameSite=None 必须搭配 Secure，否则 Chrome/Firefox 会直接丢弃该 Cookie；
