@@ -29,6 +29,8 @@
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",
     "@chuyu/component": "^0.2.40",
+    "@zxcvbn-ts/core": "^4.3.0",
+    "@zxcvbn-ts/language-common": "^4.2.0",
     "ant-design-vue": "~4.2.6",
     "axios": "^1.13.2",
     "dayjs": "^1.11.19",

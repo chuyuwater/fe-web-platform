@@ -5,6 +5,7 @@ import type { PasswdPolicyDTO } from '@/servers/user'
 import { Form, FormItem, InputPassword, message, Modal } from 'ant-design-vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { getUserPasswdPolicy, updatePassword } from '@/servers/user'
+import { checkWeakPassword } from '@/utils/weakPassword'
 
 interface PasswordFormData {
   oldPassword: string
@@ -82,6 +83,10 @@ function validateNewPassword(_rule: Rule, value: string) {
   }
   if (!pwdAllMet.value) {
     return Promise.reject(new Error('密码不满足安全策略要求'))
+  }
+  const weakMsg = checkWeakPassword(value)
+  if (weakMsg) {
+    return Promise.reject(new Error(weakMsg))
   }
   if (formState.confirmPassword) {
     formRef.value?.validateFields(['confirmPassword'])

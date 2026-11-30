@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_APP_ENV: 'dev' | 'test' | 'pre' | 'prod'
   /** 代理 URL */
   readonly VITE_PROXY_URL: string
+  /** 弱密码黑名单（CI 以密钥填充，逗号分隔） */
+  readonly VITE_WEAK_PASSWORD_BLACKLIST: string
 }
 
 interface Window {
