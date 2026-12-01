@@ -7,7 +7,7 @@ import { message, Modal, Select } from 'ant-design-vue'
 import { h, onScopeDispose, ref, watch } from 'vue'
 import { getCaptcha, isFirstLoginPasswordRequired, listSmsTenants, loginBySms, sendSmsCode } from '@/servers/user'
 import { isFirstLoginRequired } from './session'
-import { getDefaultTenantId } from './tenantSelection'
+import { getDefaultTenantId, isPhoneUnregistered } from './tenantSelection'
 import { useTenantQuery } from './useTenantQuery'
 
 export function useSmsLogin(
@@ -126,6 +126,11 @@ export function useSmsLogin(
       message.warning('请输入正确的手机号')
       return
     }
+    // 手机号未注册（查询已完成且无任何关联租户）
+    if (isPhoneUnregisteredNow()) {
+      message.warning('该手机号未注册')
+      return
+    }
     // 校验是否已选择租户
     if (!smsTenantId.value) {
       message.warning('请先选择租户')
@@ -176,6 +181,12 @@ export function useSmsLogin(
     }
   }
 
+  // 该手机号未注册：租户查询已完成且没有任何关联租户
+  // 注意 loaded 仅在查询成功时置位，查询失败（网络异常等）不会误报未注册
+  function isPhoneUnregisteredNow() {
+    return isPhoneUnregistered(smsTenantLoaded.value, smsTenants.value)
+  }
+
   function handlePhoneBlur() {
     return tenantQuery.fetch()
   }
@@ -192,6 +203,11 @@ export function useSmsLogin(
     if (activeMethod.value !== 'sms' || smsLoading.value)
       return
     await tenantQuery.fetch()
+    // 手机号未注册（查询已完成且无任何关联租户），避免把空租户提交给后端再报「该手机号未注册」
+    if (isPhoneUnregisteredNow()) {
+      message.warning('该手机号未注册')
+      return
+    }
     try {
       await smsFormRef.value?.validate()
     }

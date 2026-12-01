@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { effectScope, ref } from 'vue'
-import { getDefaultTenantId } from '../../src/composables/auth/tenantSelection.ts'
+import { getDefaultTenantId, isPhoneUnregistered } from '../../src/composables/auth/tenantSelection.ts'
 import { usePasswordPolicy } from '../../src/composables/auth/usePasswordPolicy.ts'
 import { useTenantQuery } from '../../src/composables/auth/useTenantQuery.ts'
 
@@ -70,6 +70,15 @@ test('默认租户按返回顺序跳过禁用项，兼容缺省禁用状态', ()
   assert.equal(getDefaultTenantId([disabled, { id: 'legacy' }]), 'legacy')
   assert.equal(getDefaultTenantId([disabled]), '')
   assert.equal(getDefaultTenantId([]), '')
+})
+
+test('仅当查询成功且无关联租户时才判定手机号未注册', () => {
+  // 查询成功且返回空 → 未注册
+  assert.equal(isPhoneUnregistered(true, []), true)
+  // 查询成功但有租户 → 已注册
+  assert.equal(isPhoneUnregistered(true, [tenant('one')]), false)
+  // 查询失败（loaded=false）即便列表为空也不能误判为未注册
+  assert.equal(isPhoneUnregistered(false, []), false)
 })
 
 test('租户查询自动选中首个未禁用项，全部禁用时保持未选中', async () => {
