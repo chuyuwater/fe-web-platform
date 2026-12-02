@@ -335,10 +335,9 @@ const {
   min-height: 100svh;
   align-items: flex-start;
   justify-content: flex-end;
-  overflow: auto;
-  padding: 14.68vh 5.36vw 32px;
+  padding: clamp(24px, 14.68vh, 140px) 5.36vw 32px;
   background-color: #d7ebf8;
-  background-position: center;
+  background-position: left top;
   background-repeat: no-repeat;
   background-size: cover;
   color: #233b57;
@@ -714,8 +713,9 @@ const {
     min-height: 100vh;
     min-height: 100svh;
     justify-content: center;
-    padding: 24px 16px;
-    background-position: center;
+    padding: clamp(48px, 7vw, 80px) 16px 24px;
+    background-position: left top;
+    background-size: 100% auto;
   }
 
   .login-card {
@@ -745,7 +745,7 @@ const {
 @media (max-width: 420px) {
   .login-shell {
     align-items: flex-start;
-    padding: 14px 10px;
+    padding: clamp(80px, 20vw, 120px) 10px 14px;
   }
 
   .login-card {
@@ -778,6 +778,32 @@ const {
   .sms-captcha-row .captcha-confirm {
     grid-column: 1 / -1;
     width: 100%;
+  }
+}
+
+@media (max-height: 700px) {
+  .login-shell {
+    padding-top: clamp(48px, 6vh, 60px);
+    padding-bottom: 20px;
+  }
+
+  .login-card {
+    min-height: 0;
+    padding: 28px 22px 20px;
+  }
+
+  .login-tabs {
+    gap: 12px;
+    margin-top: 22px;
+  }
+
+  .login-form {
+    padding-top: 10px;
+  }
+
+  .submit-button,
+  .submit-button--phone {
+    margin-top: 10px;
   }
 }
 
