@@ -4,7 +4,11 @@ import type { Rule } from 'ant-design-vue/es/form'
 import type { PasswdPolicyDTO } from '@/servers/user'
 import { Form, FormItem, InputPassword, message, Modal } from 'ant-design-vue'
 import { computed, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { clearLoginTarget } from '@/router/navigation'
 import { getUserPasswdPolicy, updatePassword } from '@/servers/user'
+import { clearVisualHeaders } from '@/utils/jimuHeaders'
+import { removeToken, removeUserInfo } from '@/utils/storage'
 import { checkWeakPassword } from '@/utils/weakPassword'
 
 interface PasswordFormData {
@@ -13,6 +17,7 @@ interface PasswordFormData {
   confirmPassword: string
 }
 
+const router = useRouter()
 const visible = ref(false)
 const formRef = ref<FormInstance>()
 const formState = reactive<PasswordFormData>({
@@ -137,8 +142,13 @@ async function handleOk() {
       password: formState.newPassword,
     })
     if (res.status === 0) {
-      message.success('密码修改成功')
+      message.success('密码修改成功，请重新登录')
       visible.value = false
+      removeUserInfo()
+      clearLoginTarget()
+      removeToken()
+      clearVisualHeaders()
+      await router.replace('/login')
     }
     else {
       message.error(res.msg || '密码修改失败')

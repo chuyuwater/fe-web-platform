@@ -119,6 +119,32 @@ export async function logout() {
 }
 
 /**
+ * 按指定旧Token静默通知后端注销，用于不退出直接登录新账号时的旧会话清理
+ */
+export async function logoutByToken(token: string, orgId?: string) {
+  if (!token)
+    return
+  const headers: Record<string, string> = {
+    'Authorization': `Bearer ${token}`,
+    'X-AUTH-TOKEN': token,
+    'X-APP-ID': 'portal',
+  }
+  if (orgId)
+    headers['X-ORG-ID'] = orgId
+  try {
+    // 使用 keepalive 确保OAuth2紧随其后的整页跳转不会中止旧会话注销请求
+    await fetch('/api/portal/v1/auth/logout', {
+      method: 'POST',
+      headers,
+      keepalive: true,
+    })
+  }
+  catch {
+    // 旧Token可能已过期或被踢，静默忽略，不阻塞新账号登录
+  }
+}
+
+/**
  * 发送短信验证码（必须先完成图形验证码校验）
  * @param phone 手机号
  * @param tenantId 租户ID

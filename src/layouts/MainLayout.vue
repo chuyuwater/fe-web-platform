@@ -16,7 +16,7 @@ import { getResFromNode, listAppMenuTree, listApps, listClientEntry, RES_TYPE_EX
 import { getSelfStaff, getSiteInfo, logout } from '@/servers/user'
 import { isAbsoluteHttpUrl, resolveExternalAppOpenUrl } from '@/utils/externalAppNav'
 import { clearVisualHeaders } from '@/utils/jimuHeaders'
-import { removeToken, removeUserInfo, userInfo } from '../utils/storage'
+import { CHUYU_PLATFORM_TOKEN, removeToken, removeUserInfo, userInfo } from '../utils/storage'
 import Menu from './Menu.vue'
 
 /** 导航布局：按应用（顶栏应用 + /client/res 侧栏）| 菜单（顶栏 /client/entry + 侧栏 /client/res 且可带 parentCustomId） */
@@ -929,7 +929,34 @@ watch(currentAppId, (appId) => {
 }, { immediate: true })
 
 let resizeObserver: ResizeObserver | null = null
+function handleStorageChange(event: StorageEvent) {
+  if (event.key === null) {
+    if (!localStorage.getItem(CHUYU_PLATFORM_TOKEN)) {
+      removeUserInfo()
+      clearLoginTarget()
+      clearVisualHeaders()
+      void router.replace('/login')
+    }
+    return
+  }
+  if (event.key !== CHUYU_PLATFORM_TOKEN)
+    return
+  if (!event.newValue) {
+    // 同源其他标签页退出登录，同步清理当前页并跳转登录页
+    removeUserInfo()
+    clearLoginTarget()
+    clearVisualHeaders()
+    void router.replace('/login')
+    return
+  }
+  if (event.newValue !== event.oldValue) {
+    // 同源其他标签页切换账号，刷新重建新账号上下文
+    window.location.reload()
+  }
+}
+
 onMounted(async () => {
+  window.addEventListener('storage', handleStorageChange)
   fetchSiteInfo()
   loadUserAvatar()
   if (navMode.value === 'entry')
@@ -950,6 +977,7 @@ onMounted(async () => {
   })
 })
 onUnmounted(() => {
+  window.removeEventListener('storage', handleStorageChange)
   if (resizeObserver && menuContainerRef.value)
     resizeObserver.unobserve(menuContainerRef.value)
   resizeObserver?.disconnect()

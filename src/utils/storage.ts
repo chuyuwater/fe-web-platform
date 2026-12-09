@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { resolveShareDomain } from './cookieDomain.ts'
+import { resolveSyncedToken } from './tokenSyncPolicy.ts'
 
 /**
  * Storage 存储键名常量
@@ -264,22 +265,46 @@ export function setToken(token: string): void {
  * 获取 Token
  */
 export function getToken(): string | undefined {
-  // 优先从单独的 token 存储中获取
+  let localToken: string | null = null
   try {
-    const token = localStorage.getItem(CHUYU_PLATFORM_TOKEN)
-    if (token) {
-      return token
-    }
+    localToken = localStorage.getItem(CHUYU_PLATFORM_TOKEN)
   }
   catch (error) {
     console.error('Storage getToken error:', error)
   }
-  // 单独的 token 没有时，回落 Cookie 镜像（同为裸值，直接 getCookie 读取，勿走 JSON.parse 的 getItem）
+  // 读取Cookie镜像（同为裸值，直接getCookie读取，勿走JSON.parse的getItem）
   const cookieToken = getCookie(CHUYU_PLATFORM_TOKEN)
-  if (cookieToken) {
-    return cookieToken
+  const synced = resolveSyncedToken(localToken, cookieToken, Boolean(COOKIE_DOMAIN_ATTR))
+  if (synced.syncLocal) {
+    try {
+      localStorage.setItem(CHUYU_PLATFORM_TOKEN, synced.syncLocal)
+    }
+    catch {
+      // localStorage被禁用时静默忽略
+    }
+    const rawCookieUserInfo = getCookie(CHUYU_PLATFORM_USER_INFO)
+    if (rawCookieUserInfo) {
+      try {
+        const parsed = JSON.parse(rawCookieUserInfo) as UserInfo
+        if (parsed?.token === synced.syncLocal) {
+          try {
+            localStorage.setItem(CHUYU_PLATFORM_USER_INFO, rawCookieUserInfo)
+          }
+          catch {
+            // 忽略localStorage写入失败
+          }
+          userInfo.value = parsed
+        }
+      }
+      catch {
+        // 忽略非法JSON
+      }
+    }
   }
-  // 如果没有单独的 token，则从 userInfo 中获取
+  if (synced.token) {
+    return synced.token
+  }
+  // 如果没有单独的token，则从userInfo中获取
   const localUserInfo = getUserInfo()
   return localUserInfo?.token
 }

@@ -71,14 +71,18 @@ request.interceptors.request.use(
 
     // 检查是否在白名单内，如果在白名单内则不添加 token
     if (!isInWhitelist(fullUrl)) {
-      const token = getToken()
+      const explicitToken = config.headers?.['X-AUTH-TOKEN'] ?? config.headers?.['x-auth-token']
+      const hasExplicitToken = typeof explicitToken === 'string' && explicitToken.length > 0
+      const token = hasExplicitToken ? explicitToken : getToken()
       const userInfo = getUserInfo()
       if (token && config.headers) {
-        config.headers.Authorization = `Bearer ${token}`
+        if (!config.headers.Authorization)
+          config.headers.Authorization = `Bearer ${token}`
         config.headers['X-AUTH-TOKEN'] = token
         if (config.headers['X-APP-ID'] == null && config.headers['x-app-id'] == null)
           config.headers['X-APP-ID'] = 'portal'
-        config.headers['X-ORG-ID'] = userInfo?.orgId
+        if (config.headers['X-ORG-ID'] == null && config.headers['x-org-id'] == null)
+          config.headers['X-ORG-ID'] = userInfo?.orgId
       }
     }
 

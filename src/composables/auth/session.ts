@@ -1,18 +1,23 @@
 import type { LoginInfo } from '@/servers/user'
 import type { RememberAccount } from '@/utils/storage'
+import { logoutByToken } from '@/servers/user'
 import { resetUnauthorizedHandling } from '@/utils/authSession'
-import { removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
+import { getToken, getUserInfo, removeRememberAccount, setRememberAccount, setUserInfo } from '@/utils/storage'
+import { establishSessionWithSwitch } from './sessionSwitch.ts'
 
 /** 建立会话后，所有认证方式使用相同的存储及导航收尾 */
 export type CompleteLogin = (info: LoginInfo, remembered?: RememberAccount | null) => void
 
 export function establishSession(info: LoginInfo, remembered?: RememberAccount | null) {
-  setUserInfo(info)
-  resetUnauthorizedHandling()
-  if (remembered)
-    setRememberAccount(remembered)
-  else if (remembered === null)
-    removeRememberAccount()
+  establishSessionWithSwitch(info, remembered, {
+    getPreviousToken: getToken,
+    getPreviousOrgId: () => getUserInfo()?.orgId ?? undefined,
+    revokePreviousToken: logoutByToken,
+    saveUserInfo: setUserInfo,
+    resetUnauthorized: resetUnauthorizedHandling,
+    saveRememberAccount: setRememberAccount,
+    clearRememberAccount: removeRememberAccount,
+  })
 }
 
 export function isFirstLoginRequired(response: { msg?: string }) {
