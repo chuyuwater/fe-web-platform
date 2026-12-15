@@ -84,6 +84,7 @@ interface LoginResponse {
 }
 
 export function login(data: {
+  identifier?: string // 三合一位：账号/手机号/邮箱原始串，后端按三列 OR 匹配
   account?: string // 账号
   phone?: string // 手机号
   email?: string // 邮箱

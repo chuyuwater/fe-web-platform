@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import type { FormInstance } from 'ant-design-vue'
 import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
-import { Button, Form, FormItem, Input, InputGroup, InputPassword, Select, SelectOption, Spin, Tooltip } from 'ant-design-vue'
+import { Button, Form, FormItem, Input, InputGroup, InputPassword, Select, Spin, Tooltip } from 'ant-design-vue'
 import { useLoginContext } from '@/composables/auth/context'
 import FirstLoginModal from './FirstLoginModal.vue'
 
 defineProps<{ skin?: 'shuifa' }>()
 const {
-  accountType,
-  accountTypePlaceholder,
-  accountTypes,
   captchaImage,
   captchaLoading,
   confirmSmsCaptcha,
@@ -19,14 +16,9 @@ const {
   handlePhoneBlur,
   handleSendSmsCode,
   handleSmsLogin,
-  handleUsernameBlur,
   loadSmsCaptcha,
   loginLoading,
   loginMethods,
-  loginTenantId,
-  loginTenantLoaded,
-  loginTenantLoading,
-  loginTenants,
   loginType,
   openFirstLoginModal,
   openForgotModal,
@@ -93,36 +85,12 @@ const {
               <!-- 账号输入框 -->
               <FormItem name="username" class="form-item-no-margin">
                 <InputGroup compact class="account-input-group">
-                  <Select v-if="accountTypes.length > 1" v-model:value="accountType" class="account-type-select" size="large">
-                    <SelectOption v-for="item in accountTypes" :key="item.value" :value="item.value">
-                      {{ item.label }}
-                    </SelectOption>
-                  </Select>
-                  <Input v-model:value="formData.username" class="login-input account-input" :placeholder="accountTypePlaceholder" size="large" @blur="handleUsernameBlur">
+                  <Input v-model:value="formData.username" class="login-input account-input" placeholder="请输入账号/手机号/邮箱" size="large">
                     <template #prefix>
                       <UserOutlined />
                     </template>
                   </Input>
                 </InputGroup>
-              </FormItem>
-
-              <!-- 租户选择（输入账号/手机号/邮箱后自动查询） -->
-              <FormItem v-if="loginTenantLoaded && loginTenants.length > 1" class="form-item-no-margin">
-                <div class="select-prefix-wrapper">
-                  <ApartmentOutlined class="select-prefix-icon" />
-                  <Select
-                    v-model:value="loginTenantId"
-                    class="login-input select-with-prefix"
-                    placeholder="请选择租户"
-                    size="large"
-                    :loading="loginTenantLoading"
-                    :options="loginTenants.map(t => ({
-                      label: t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn,
-                      value: t.id,
-                      disabled: t.forbidden === 1,
-                    }))"
-                  />
-                </div>
               </FormItem>
 
               <!-- 密码输入框 -->

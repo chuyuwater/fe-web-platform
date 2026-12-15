@@ -2,15 +2,14 @@ import type { FormInstance } from 'ant-design-vue'
 import type { Rule } from 'ant-design-vue/es/form'
 import type { Ref } from 'vue'
 import type { CompleteLogin } from './session'
-import type { AccountType, LoginMethod } from '@/config/sites/types'
+import type { LoginMethod } from '@/config/sites/types'
 import { message, Modal, Select } from 'ant-design-vue'
-import { computed, h, onMounted, ref, watch } from 'vue'
-import { currentSite } from '@/config/sites'
-import { getCaptcha, isFirstLoginPasswordRequired, listAccountTenants, login } from '@/servers/user'
+import { h, onMounted, ref, watch } from 'vue'
+import { getCaptcha, isFirstLoginPasswordRequired, login } from '@/servers/user'
 import { getRememberAccount } from '@/utils/storage'
+import { buildPasswordLoginParams } from './passwordLoginParams'
 import { isFirstLoginRequired } from './session'
 import { getDefaultTenantId } from './tenantSelection'
-import { useTenantQuery } from './useTenantQuery'
 
 export function usePasswordLogin(
   activeMethod: Ref<LoginMethod>,
@@ -18,19 +17,6 @@ export function usePasswordLogin(
   onFirstLogin: (account: string) => void,
   onPasswordFirstLogin: (firstLoginToken: string) => void,
 ) {
-// 账号类型（账号/手机号/邮箱）
-  const accountType = ref<AccountType>(currentSite.accountTypes[0]!)
-
-  // 账号输入框占位符
-  const accountTypePlaceholder = computed(() => {
-    const map: Record<string, string> = {
-      account: '请输入账号',
-      phone: '请输入手机号',
-      email: '请输入邮箱',
-    }
-    return map[accountType.value]
-  })
-
   // 表单实例
   const formRef = ref<FormInstance>()
   const loginLoading = ref(false)
@@ -43,53 +29,23 @@ export function usePasswordLogin(
     remember: false,
   })
 
-  const tenantQuery = useTenantQuery(() => {
-    const username = formData.value.username.trim()
-    if (!username || (accountType.value === 'phone' && !/^1\d{10}$/.test(username)) || (accountType.value === 'email' && !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(username)))
-      return ''
-    return JSON.stringify({ [accountType.value]: username })
-  }, value => listAccountTenants(JSON.parse(value)))
-  const { tenants: loginTenants, tenantId: loginTenantId, loading: loginTenantLoading, loaded: loginTenantLoaded } = tenantQuery
-  function handleUsernameBlur() {
-    return tenantQuery.fetch()
-  }
-  watch(accountType, () => {
-    formRef.value?.clearValidate('username')
-  })
   // 验证码相关
   const captchaImage = ref('')
   const captchaKey = ref('')
   const captchaLoading = ref(false)
 
   // 表单校验规则
-  const rules = computed<Record<string, Rule[]>>(() => {
-    const usernameRules: Rule[] = [
-      { required: true, message: accountTypePlaceholder.value, trigger: 'blur' },
-    ]
-    if (accountType.value === 'phone') {
-      usernameRules.push({
-        pattern: /^1\d{10}$/,
-        message: '请输入正确的手机号',
-        trigger: 'blur',
-      })
-    }
-    else if (accountType.value === 'email') {
-      usernameRules.push({
-        type: 'email',
-        message: '请输入正确的邮箱地址',
-        trigger: 'blur',
-      })
-    }
-    return {
-      username: usernameRules,
-      password: [
-        { required: true, message: '请输入密码', trigger: 'blur' },
-      ],
-      captchaCode: [
-        { required: true, message: '请输入验证码', trigger: 'blur' },
-      ],
-    }
-  })
+  const rules: Record<string, Rule[]> = {
+    username: [
+      { required: true, message: '请输入账号/手机号/邮箱', trigger: 'blur' },
+    ],
+    password: [
+      { required: true, message: '请输入密码', trigger: 'blur' },
+    ],
+    captchaCode: [
+      { required: true, message: '请输入验证码', trigger: 'blur' },
+    ],
+  }
 
   // 获取验证码
   async function loadCaptcha() {
@@ -120,8 +76,7 @@ export function usePasswordLogin(
 
   onMounted(() => {
     const remembered = getRememberAccount()
-    if (remembered?.username && remembered.accountType && currentSite.accountTypes.includes(remembered.accountType)) {
-      accountType.value = remembered.accountType
+    if (remembered?.username) {
       formData.value.username = remembered.username
       formData.value.remember = true
     }
@@ -146,28 +101,12 @@ export function usePasswordLogin(
       if (!isValid)
         return
 
-      const identity = `${accountType.value}:${formData.value.username}`
-      await tenantQuery.fetch()
-      if (identity !== `${accountType.value}:${formData.value.username}`)
-        return
-      const loginParams: Parameters<typeof login>[0] = {
-        password: formData.value.password,
-        captchaId: captchaKey.value,
-        captchaCode: formData.value.captchaCode,
-      }
-      if (accountType.value === 'phone') {
-        loginParams.phone = formData.value.username
-      }
-      else if (accountType.value === 'email') {
-        loginParams.email = formData.value.username
-      }
-      else {
-        loginParams.account = formData.value.username
-      }
-      // 携带已选租户，便于后端在登录失败时把错误日志记录到正确的租户下
-      if (loginTenantId.value) {
-        loginParams.tenantId = loginTenantId.value
-      }
+      const loginParams = buildPasswordLoginParams(
+        formData.value.username,
+        formData.value.password,
+        captchaKey.value,
+        formData.value.captchaCode,
+      )
       const res = await login(loginParams)
 
       // 检查返回的状态码，判断是否成功
@@ -187,7 +126,7 @@ export function usePasswordLogin(
           return
         }
         if (res.data && !Array.isArray(res.data)) {
-          completeLogin(res.data, formData.value.remember ? { username: formData.value.username, accountType: accountType.value } : null)
+          completeLogin(res.data, formData.value.remember ? { username: formData.value.username } : null)
         }
         message.success('登录成功')
       }
@@ -299,7 +238,7 @@ export function usePasswordLogin(
               return
             }
             if (res.data && !Array.isArray(res.data)) {
-              completeLogin(res.data, formData.value.remember ? { username: formData.value.username, accountType: accountType.value } : null)
+              completeLogin(res.data, formData.value.remember ? { username: formData.value.username } : null)
             }
             message.success('登录成功')
           }
@@ -343,20 +282,13 @@ export function usePasswordLogin(
   }
 
   return {
-    accountType,
-    accountTypePlaceholder,
     formRef,
     loginLoading,
     formData,
-    handleUsernameBlur,
     captchaImage,
     captchaLoading,
     rules,
     refreshCaptcha,
     handleLogin,
-    loginTenants,
-    loginTenantId,
-    loginTenantLoading,
-    loginTenantLoaded,
   }
 }

@@ -1,15 +1,11 @@
 <script setup lang="ts">
 import type { FormInstance } from 'ant-design-vue'
-import type { AccountType } from '@/config/sites/types'
 import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined } from '@ant-design/icons-vue'
-import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, Select, SelectOption, Spin } from 'ant-design-vue'
+import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, Select, Spin } from 'ant-design-vue'
 import { useLoginContext } from '@/composables/auth/context'
 import FirstLoginModal from './components/FirstLoginModal.vue'
 
 const {
-  accountType,
-  accountTypePlaceholder,
-  accountTypes,
   captchaImage,
   captchaLoading,
   confirmSmsCaptcha,
@@ -19,14 +15,9 @@ const {
   handlePhoneBlur,
   handleSendSmsCode,
   handleSmsLogin,
-  handleUsernameBlur,
   loadSmsCaptcha,
   loginLoading,
   loginMethods,
-  loginTenantId,
-  loginTenantLoaded,
-  loginTenantLoading,
-  loginTenants,
   loginType,
   openFirstLoginModal,
   openForgotModal,
@@ -86,50 +77,16 @@ const {
           <label class="field-label" for="ylbs-username">账号</label>
           <FormItem name="username" class="ylbs-form-item">
             <InputGroup compact class="account-input-group">
-              <Select
-                v-if="accountTypes.length > 1"
-                :value="accountType"
-                class="account-type-select"
-                aria-label="账号类型"
-                @update:value="value => accountType = value as AccountType"
-              >
-                <SelectOption v-for="option in accountTypes" :key="option.value" :value="option.value">
-                  {{ option.label }}
-                </SelectOption>
-              </Select>
               <Input
                 id="ylbs-username"
                 :value="formData.username"
                 class="account-input"
-                :placeholder="accountTypePlaceholder"
+                placeholder="请输入账号/手机号/邮箱"
                 autocomplete="username"
                 @update:value="formData = { ...formData, username: $event }"
-                @blur="handleUsernameBlur"
               />
             </InputGroup>
           </FormItem>
-
-          <template v-if="loginTenantLoaded && loginTenants.length > 1">
-            <label class="field-label" for="ylbs-login-tenant">租户</label>
-            <FormItem class="ylbs-form-item">
-              <div class="tenant-control">
-                <ApartmentOutlined class="field-icon" />
-                <Select
-                  id="ylbs-login-tenant"
-                  :value="loginTenantId || undefined"
-                  class="tenant-select"
-                  placeholder="请选择租户"
-                  :loading="loginTenantLoading"
-                  :options="loginTenants.map(tenant => ({
-                    label: tenant.forbidden === 1 ? `${tenant.nameCn} (已禁用)` : tenant.nameCn,
-                    value: tenant.id,
-                    disabled: tenant.forbidden === 1,
-                  }))"
-                  @update:value="loginTenantId = $event as string"
-                />
-              </div>
-            </FormItem>
-          </template>
 
           <label class="field-label" for="ylbs-password">密码</label>
           <FormItem name="password" class="ylbs-form-item">
