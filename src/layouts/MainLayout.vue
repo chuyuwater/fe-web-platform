@@ -773,14 +773,17 @@ async function handleNavEntryRoot(root: TreeNode<ResTreeDTO>, event: MouseEvent)
   const rootRes = getResFromNode(root)
   if (await tryOpenExternalFromRes(rootRes))
     return
+  // 必须在覆盖 selectApplication 之前判断是否「已是当前选中的入口」，
+  // 否则判断退化为「只要 appId 相同就算已在当前入口」，导致同一应用下的其他一级菜单点击后不切换路由/子应用
+  const wasActive = selectApplication.value === (rootRes?.id ?? '')
   selectApplication.value = rootRes?.id ?? ''
   updateIndicator(event.currentTarget as HTMLElement)
   if (!rootRes?.appId) {
     message.warning('该入口未配置应用')
     return
   }
-  // 如果已经在当前入口下，只刷新菜单不跳转路由
-  if (selectApplication.value === getResFromNode(root)?.id && currentAppId.value === rootRes.appId) {
+  // 仅当点击的就是当前已激活入口时才只刷新菜单；同一应用下切换其他入口需正常跳转
+  if (wasActive && currentAppId.value === rootRes.appId) {
     if (isSingleEntryRootWithoutChildren(root)) {
       await fetchAppMenu(rootRes.appId)
     }
@@ -829,14 +832,16 @@ async function handleNavEntryRootFromMore(root: TreeNode<ResTreeDTO>) {
   const rootRes = getResFromNode(root)
   if (await tryOpenExternalFromRes(rootRes))
     return
+  // 同 handleNavEntryRoot：须在覆盖 selectApplication 前判断是否已激活入口
+  const wasActive = selectApplication.value === (rootRes?.id ?? '')
   selectApplication.value = rootRes?.id ?? ''
   updateIndicator()
   if (!rootRes?.appId) {
     message.warning('该入口未配置应用')
     return
   }
-  // 如果已经在当前入口下，只刷新菜单不跳转路由
-  if (selectApplication.value === rootRes?.id && currentAppId.value === rootRes.appId) {
+  // 仅当点击的就是当前已激活入口时才只刷新菜单；同一应用下切换其他入口需正常跳转
+  if (wasActive && currentAppId.value === rootRes.appId) {
     if (isSingleEntryRootWithoutChildren(root)) {
       await fetchAppMenu(rootRes.appId)
     }
