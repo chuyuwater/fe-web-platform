@@ -1401,8 +1401,8 @@ function getAppIconSrc(icon: string | undefined): string {
         }
 
         .nav-app-icon {
-          width: 20px;
-          height: 20px;
+          width: 25px;
+          height: 25px;
           object-fit: contain;
           flex-shrink: 0;
         }
