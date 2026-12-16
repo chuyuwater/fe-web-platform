@@ -146,19 +146,18 @@ export async function logoutByToken(token: string, orgId?: string) {
 }
 
 /**
- * 发送短信验证码（必须先完成图形验证码校验）
+ * 发送短信验证码（按需图形验证码防刷）
+ * 发码不再需要租户：验证码短信统一使用系统租户的模板/渠道发送
  * @param phone 手机号
- * @param tenantId 租户ID
  * @param captchaId 图形验证码ID
  * @param captchaCode 图形验证码
  */
-export function sendSmsCode(phone: string, tenantId: string, captchaId: string, captchaCode: string): Promise<CommonResponse> {
+export function sendSmsCode(phone: string, captchaId: string, captchaCode: string): Promise<CommonResponse> {
   return request({
     url: '/api/portal/v1/auth/sms-code',
     method: 'post',
     data: {
       phone,
-      tenantId,
       captchaId,
       captchaCode,
     },

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance } from 'ant-design-vue'
-import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined } from '@ant-design/icons-vue'
-import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, Select, Spin } from 'ant-design-vue'
+import { LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined } from '@ant-design/icons-vue'
+import { Button, Checkbox, Form, FormItem, Input, InputGroup, InputPassword, Spin } from 'ant-design-vue'
 import { useLoginContext } from '@/composables/auth/context'
 import FirstLoginModal from './components/FirstLoginModal.vue'
 
@@ -37,10 +37,6 @@ const {
   smsFormRef,
   smsLoading,
   smsRules,
-  smsTenantId,
-  smsTenantLoaded,
-  smsTenantLoading,
-  smsTenants,
 } = useLoginContext()
 </script>
 
@@ -178,28 +174,6 @@ const {
               />
             </div>
           </FormItem>
-
-          <template v-if="smsTenantLoaded && smsTenants.length > 1">
-            <label class="field-label" for="ylbs-sms-tenant">租户</label>
-            <FormItem class="ylbs-form-item">
-              <div class="tenant-control">
-                <ApartmentOutlined class="field-icon" />
-                <Select
-                  id="ylbs-sms-tenant"
-                  :value="smsTenantId || undefined"
-                  class="tenant-select"
-                  placeholder="请选择租户"
-                  :loading="smsTenantLoading"
-                  :options="smsTenants.map(tenant => ({
-                    label: tenant.forbidden === 1 ? `${tenant.nameCn} (已禁用)` : tenant.nameCn,
-                    value: tenant.id,
-                    disabled: tenant.forbidden === 1,
-                  }))"
-                  @update:value="smsTenantId = $event as string"
-                />
-              </div>
-            </FormItem>
-          </template>
 
           <FormItem v-if="smsCaptchaRequired" class="ylbs-form-item">
             <label class="field-label" for="ylbs-sms-captcha">图形验证码</label>

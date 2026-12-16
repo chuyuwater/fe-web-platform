@@ -23,7 +23,7 @@ export function useSmsLogin(
   })
   const smsFormRef = ref<FormInstance>()
   const tenantQuery = useTenantQuery(() => activeMethod.value === 'sms' && /^1\d{10}$/.test(smsFormData.value.phone.trim()) ? smsFormData.value.phone.trim() : '', listSmsTenants)
-  const { tenants: smsTenants, tenantId: smsTenantId, loading: smsTenantLoading, loaded: smsTenantLoaded } = tenantQuery
+  const { tenants: smsTenants, tenantId: smsTenantId, loaded: smsTenantLoaded } = tenantQuery
   const smsLoading = ref(false)
   const smsCodeSending = ref(false)
   const smsCountdown = ref(0)
@@ -131,11 +131,6 @@ export function useSmsLogin(
       message.warning('该手机号未注册')
       return
     }
-    // 校验是否已选择租户
-    if (!smsTenantId.value) {
-      message.warning('请先选择租户')
-      return
-    }
     // 如果需要图形验证码但未确认
     if (smsCaptchaRequired.value && !smsCaptchaVerified.value) {
       message.warning('请先完成图形验证码确认')
@@ -145,7 +140,7 @@ export function useSmsLogin(
       smsCodeSending.value = true
       const captchaKey = smsCaptchaRequired.value ? smsCaptchaKey.value : ''
       const captchaCode = smsCaptchaRequired.value ? smsCaptchaCode.value : ''
-      const res = await sendSmsCode(smsFormData.value.phone, smsTenantId.value, captchaKey, captchaCode)
+      const res = await sendSmsCode(smsFormData.value.phone, captchaKey, captchaCode)
       if (res.status !== 0) {
         smsCodeSending.value = false
         // 后端返回需要图形验证码
@@ -217,7 +212,8 @@ export function useSmsLogin(
 
     try {
       smsLoading.value = true
-      const res = await loginBySms(smsFormData.value.phone, smsFormData.value.smsCode, smsTenantId.value)
+      // 不预选租户直接登录：单租户应用/账号直接登录，多租户账号后端返回 status=100 + 租户列表走弹窗
+      const res = await loginBySms(smsFormData.value.phone, smsFormData.value.smsCode)
 
       if (res.status === 200 || res.status === 0) {
         // 首登账号：短信已验证手机号，直接弹窗设置密码，无需重发验证码
@@ -349,7 +345,6 @@ export function useSmsLogin(
     handleSmsLogin,
     smsTenants,
     smsTenantId,
-    smsTenantLoading,
     smsTenantLoaded,
   }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance } from 'ant-design-vue'
-import { ApartmentOutlined, LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
-import { Button, Form, FormItem, Input, InputGroup, InputPassword, Select, Spin, Tooltip } from 'ant-design-vue'
+import { LockOutlined, MessageOutlined, PhoneOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
+import { Button, Form, FormItem, Input, InputGroup, InputPassword, Spin, Tooltip } from 'ant-design-vue'
 import { useLoginContext } from '@/composables/auth/context'
 import FirstLoginModal from './FirstLoginModal.vue'
 
@@ -38,10 +38,6 @@ const {
   smsFormRef,
   smsLoading,
   smsRules,
-  smsTenantId,
-  smsTenantLoaded,
-  smsTenantLoading,
-  smsTenants,
 } = useLoginContext()
 </script>
 
@@ -152,25 +148,6 @@ const {
                     <PhoneOutlined />
                   </template>
                 </Input>
-              </FormItem>
-
-              <!-- 租户选择（输入手机号后自动查询） -->
-              <FormItem v-if="smsTenantLoaded && smsTenants.length > 1" class="form-item-no-margin">
-                <div class="select-prefix-wrapper">
-                  <ApartmentOutlined class="select-prefix-icon" />
-                  <Select
-                    v-model:value="smsTenantId"
-                    class="login-input select-with-prefix"
-                    placeholder="请选择租户"
-                    size="large"
-                    :loading="smsTenantLoading"
-                    :options="smsTenants.map(t => ({
-                      label: t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn,
-                      value: t.id,
-                      disabled: t.forbidden === 1,
-                    }))"
-                  />
-                </div>
               </FormItem>
 
               <!-- 图形验证码（防刷，连续输错3次短信验证码后出现） -->
