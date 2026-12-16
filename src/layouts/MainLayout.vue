@@ -8,6 +8,7 @@ import defaultAppIcon from '@/assets/svg/default-menu.svg'
 import homeNavIcon from '@/assets/svg/home.svg'
 import ChangePasswordModal from '@/components/ChangePasswordModal.vue'
 import OrgSwitcher from '@/components/OrgSwitcher.vue'
+import SwitchTenantModal from '@/components/SwitchTenantModal.vue'
 import UserInfoModal from '@/components/UserInfoModal.vue'
 import { getMicroRoutePrefix, isLegacySsrApp, joinPath } from '@/config/apps'
 import { currentSite } from '@/config/sites'
@@ -59,6 +60,7 @@ provide('refreshUserAvatar', loadUserAvatar)
 
 const userInfoModalRef = ref<InstanceType<typeof UserInfoModal> | null>(null)
 const changePasswordModalRef = ref<InstanceType<typeof ChangePasswordModal> | null>(null)
+const switchTenantModalRef = ref<InstanceType<typeof SwitchTenantModal> | null>(null)
 
 // 页面配置（平台名称 & Logo）
 const siteName = ref(currentSite.title)
@@ -1021,6 +1023,10 @@ function handleUserMenuClick({ key }: { key: string | number }) {
     changePasswordModalRef.value?.open()
     return
   }
+  if (key === 'switchTenant') {
+    switchTenantModalRef.value?.open()
+    return
+  }
   if (key === 'logout') {
     Modal.confirm({
       title: '确定退出吗？',
@@ -1241,6 +1247,9 @@ function getAppIconSrc(icon: string | undefined): string {
                   <MenuItem key="pageConfig">
                     页面配置
                   </MenuItem>
+                  <MenuItem key="switchTenant">
+                    切换租户
+                  </MenuItem>
                   <MenuItem key="logout">
                     退出登录
                   </MenuItem>
@@ -1266,6 +1275,7 @@ function getAppIconSrc(icon: string | undefined): string {
     </div>
     <UserInfoModal ref="userInfoModalRef" />
     <ChangePasswordModal ref="changePasswordModalRef" />
+    <SwitchTenantModal ref="switchTenantModalRef" />
 
     <Modal
       v-model:open="pageConfigVisible"
