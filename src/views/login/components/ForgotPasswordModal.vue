@@ -2,6 +2,7 @@
 import type { FormInstance } from 'ant-design-vue'
 import { Button, Form, FormItem, Input, InputPassword, Modal, Select, SelectOption, Steps } from 'ant-design-vue'
 import { useLoginContext } from '@/composables/auth/context'
+import { forgotStepCurrent, forgotStepTitles } from '@/composables/auth/forgotSteps'
 
 const {
   forgotCountdown,
@@ -9,19 +10,19 @@ const {
   forgotFormRef,
   forgotLoading,
   forgotModalOpen,
+  forgotNeedTenantSelect,
   forgotPasswdPolicy,
   forgotPwdAllMet,
   forgotPwdChecks,
   forgotRules,
   forgotStep,
-  forgotTenantLoaded,
-  forgotTenantLoading,
   forgotTenants,
+  handleForgotBackToVerify,
   handleForgotCancel,
-  handleForgotPhoneBlur,
+  handleForgotPasswordBack,
   handleForgotResetPassword,
+  handleForgotSelectTenant,
   handleForgotSendCode,
-  handleForgotVerifyAccount,
   handleForgotVerifyCode,
 } = useLoginContext()
 </script>
@@ -37,54 +38,31 @@ const {
     width="520px"
     @cancel="handleForgotCancel"
   >
-    <Steps :current="forgotStep" class="forgot-steps">
-      <Steps.Step title="验证账号" />
-      <Steps.Step title="验证码" />
-      <Steps.Step title="设置密码" />
+    <Steps :current="forgotStepCurrent(forgotStep, forgotNeedTenantSelect)" class="forgot-steps">
+      <Steps.Step
+        v-for="title in forgotStepTitles(forgotNeedTenantSelect)"
+        :key="title"
+        :title="title"
+      />
     </Steps>
 
     <Form :ref="instance => forgotFormRef = instance as unknown as FormInstance" :model="forgotFormData" :rules="forgotRules" layout="vertical" class="forgot-form">
-      <!-- 步骤0：验证账号 -->
-      <template v-if="forgotStep === 0">
-        <FormItem label="账号" name="account">
-          <Input v-model:value="forgotFormData.account" placeholder="请输入账号" />
-        </FormItem>
+      <!-- 步骤一：验证手机号（手机号 + 验证码，当步直接发码） -->
+      <template v-if="forgotStep === 'verify'">
         <FormItem label="手机号" name="phone">
-          <Input v-model:value="forgotFormData.phone" placeholder="请输入手机号" @blur="handleForgotPhoneBlur" />
+          <Input v-model:value="forgotFormData.phone" placeholder="请输入手机号" :maxlength="11" />
         </FormItem>
-        <FormItem v-if="forgotTenantLoaded && forgotTenants.length > 1" label="租户" name="tenantId">
-          <Select v-model:value="forgotFormData.tenantId" placeholder="请选择租户" :loading="forgotTenantLoading">
-            <SelectOption v-for="t in forgotTenants" :key="t.id" :value="t.id" :disabled="t.forbidden === 1">
-              {{ t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn }}
-            </SelectOption>
-          </Select>
-        </FormItem>
-        <div class="modal-actions">
-          <Button @click="handleForgotCancel">
-            取消
-          </Button>
-          <Button type="primary" :loading="forgotLoading" @click="handleForgotVerifyAccount">
-            下一步
-          </Button>
-        </div>
-      </template>
-
-      <!-- 步骤1：发送验证码 + 校验验证码 -->
-      <template v-else-if="forgotStep === 1">
-        <div class="step-info">
-          已向手机号 <strong>{{ forgotFormData.phone }}</strong> 发送验证码
-        </div>
         <FormItem label="验证码" name="smsCode">
           <div class="sms-code-row">
             <Input v-model:value="forgotFormData.smsCode" placeholder="请输入6位验证码" :maxlength="6" class="sms-code-input" />
             <Button :loading="forgotLoading" :disabled="forgotCountdown > 0" @click="handleForgotSendCode">
-              {{ forgotCountdown > 0 ? `${forgotCountdown}s后重新获取` : '重新发送验证码' }}
+              {{ forgotCountdown > 0 ? `${forgotCountdown}秒后重新获取` : '发送验证码' }}
             </Button>
           </div>
         </FormItem>
         <div class="modal-actions">
-          <Button @click="forgotStep = 0">
-            上一步
+          <Button @click="handleForgotCancel">
+            取消
           </Button>
           <Button type="primary" :loading="forgotLoading" @click="handleForgotVerifyCode">
             下一步
@@ -92,8 +70,27 @@ const {
         </div>
       </template>
 
-      <!-- 步骤2：设置密码 -->
-      <template v-else-if="forgotStep === 2">
+      <!-- 步骤二：选择租户（仅多租户） -->
+      <template v-else-if="forgotStep === 'tenant'">
+        <FormItem label="租户" name="tenantId">
+          <Select v-model:value="forgotFormData.tenantId" placeholder="请选择租户">
+            <SelectOption v-for="t in forgotTenants" :key="t.id" :value="t.id" :disabled="t.forbidden === 1">
+              {{ t.forbidden === 1 ? `${t.nameCn} (已禁用)` : t.nameCn }}
+            </SelectOption>
+          </Select>
+        </FormItem>
+        <div class="modal-actions">
+          <Button @click="handleForgotBackToVerify">
+            上一步
+          </Button>
+          <Button type="primary" :loading="forgotLoading" @click="handleForgotSelectTenant">
+            下一步
+          </Button>
+        </div>
+      </template>
+
+      <!-- 步骤三：设置密码 -->
+      <template v-else-if="forgotStep === 'password'">
         <FormItem label="新密码" name="password">
           <InputPassword v-model:value="forgotFormData.password" placeholder="请输入新密码" />
         </FormItem>
@@ -129,7 +126,7 @@ const {
           <InputPassword v-model:value="forgotFormData.confirmPassword" placeholder="请再次输入新密码" />
         </FormItem>
         <div class="modal-actions">
-          <Button @click="forgotStep = 1">
+          <Button @click="handleForgotPasswordBack">
             上一步
           </Button>
           <Button type="primary" :loading="forgotLoading" :disabled="!forgotPwdAllMet" @click="handleForgotResetPassword">

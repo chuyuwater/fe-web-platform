@@ -330,22 +330,18 @@ export interface TempTokenDTO {
   expireSeconds: number
 }
 
-/** 忘记密码-第一步：校验账号与手机号 */
-export function forgotVerifyAccount(data: {
-  account: string
-  phone: string
-  tenantId: string
-}): Promise<CommonResponse<TempTokenDTO>> {
-  return request({
-    url: '/api/portal/v1/auth/forgot/verify-account',
-    method: 'post',
-    data,
-  })
+/** 忘记密码-验证码校验结果 */
+export interface ForgotVerifyCodeDTO {
+  /** true=命中多个租户，需前端选择；false=单租户，前端自动选 tenants[0] */
+  needTenantSelect: boolean
+  /** 手机号已验证凭证，用于查询策略与最终重置；重置成功才消费 */
+  phoneToken: string
+  /** 该手机号命中的租户列表（含禁用项） */
+  tenants: SmsTenantDTO[]
 }
 
-/** 忘记密码-第二步：发送短信验证码 */
+/** 忘记密码-第一步：发送短信验证码（仅依赖手机号） */
 export function forgotSendCode(data: {
-  tempToken: string
   phone: string
 }): Promise<CommonResponse> {
   return request({
@@ -355,11 +351,11 @@ export function forgotSendCode(data: {
   })
 }
 
-/** 忘记密码-第三步：校验短信验证码 */
+/** 忘记密码-第二步：校验短信验证码（按手机号） */
 export function forgotVerifyCode(data: {
-  tempToken: string
+  phone: string
   smsCode: string
-}): Promise<CommonResponse> {
+}): Promise<CommonResponse<ForgotVerifyCodeDTO>> {
   return request({
     url: '/api/portal/v1/auth/forgot/verify-code',
     method: 'post',
@@ -367,9 +363,10 @@ export function forgotVerifyCode(data: {
   })
 }
 
-/** 忘记密码-第四步：设置新密码 */
+/** 忘记密码-设置新密码（选租户为纯前端，重置时携带 phoneToken + tenantId） */
 export function forgotResetPassword(data: {
   tempToken: string
+  tenantId: string
   password: string
   confirmPassword: string
 }): Promise<CommonResponse> {
@@ -488,12 +485,16 @@ export function getUserPasswdPolicy(): Promise<CommonResponse<PasswdPolicyDTO>> 
   })
 }
 
-/** 查询密码策略（免登录，凭忘记密码/首次登录临时凭证，租户以凭证绑定为准） */
-export function getPasswdPolicyByTempToken(tempToken: string): Promise<CommonResponse<PasswdPolicyDTO>> {
+/**
+ * 查询密码策略（免登录，凭忘记密码/首次登录临时凭证，租户以凭证绑定为准）
+ * 忘记密码手机号凭证场景需同时传 tenantId（后端按该租户校验并返回策略）；
+ * 其它来源 token 忽略 tenantId，保持原行为。
+ */
+export function getPasswdPolicyByTempToken(tempToken: string, tenantId?: string): Promise<CommonResponse<PasswdPolicyDTO>> {
   return request({
     url: '/api/portal/v1/auth/passwd-policy',
     method: 'get',
-    params: { tempToken },
+    params: { tempToken, tenantId },
   })
 }
 
