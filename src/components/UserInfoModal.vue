@@ -5,10 +5,12 @@ import type { UploadResponse, UploadResult } from '@/servers/upload'
 import type { SelfProfile } from '@/servers/user'
 import { UserOutlined } from '@ant-design/icons-vue'
 import { Button, Form, FormItem, Input, message, Modal, Spin, Upload } from 'ant-design-vue'
-import { inject, reactive, ref, watch } from 'vue'
+import { computed, inject, reactive, ref, watch } from 'vue'
 import { uploadFile } from '@/servers/upload'
-import { getSelfStaff, getUserInfo, updateProfile, updateSelfAvatar } from '@/servers/user'
+import { getPhoneContext, getSelfStaff, getUserInfo, updateProfile, updateSelfAvatar } from '@/servers/user'
+import { maskPhone } from '@/utils/phone'
 import { updateUserInfo as updateLocalUserInfo } from '@/utils/storage'
+import PhoneChangeFlow from '@/views/account/PhoneChangeFlow.vue'
 
 const visible = ref(false)
 const loading = ref(false)
@@ -19,27 +21,34 @@ const refreshUserAvatar = inject<() => Promise<void>>('refreshUserAvatar')
 
 const profile = reactive<Partial<SelfProfile>>({})
 
+// 手机号换绑上下文：脱敏当前号 + 是否开放自助换绑
+const phoneContext = reactive({
+  phoneMasked: '',
+  selfServiceAllowed: false,
+  loaded: false,
+})
+
 // 头像从关联的 staff 记录查询
 const staffAvatar = ref('')
 
 const formRef = ref<FormInstance>()
 const formState = reactive({
   realName: '',
-  phone: '',
   email: '',
   avatar: '',
 })
 
-const phonePattern = /^1[3-9]\d{9}$/
+const phoneFlowRef = ref<InstanceType<typeof PhoneChangeFlow> | null>(null)
+
+// 手机号脱敏展示：优先使用 context 返回值，兜底前端脱敏
+const phoneDisplay = computed(() => phoneContext.phoneMasked || maskPhone(profile.phone))
+// 仅当 context 明确允许时才展示「修改手机号」入口
+const canChangePhone = computed(() => phoneContext.loaded && phoneContext.selfServiceAllowed)
 
 const rules: Record<string, Rule[]> = {
   realName: [
     { required: true, message: '请输入姓名', trigger: 'blur' },
     { min: 2, max: 20, message: '姓名长度必须在2到20之间', trigger: 'blur' },
-  ],
-  phone: [
-    { required: true, message: '请输入手机号码', trigger: 'blur' },
-    { pattern: phonePattern, message: '手机号格式不正确', trigger: 'blur' },
   ],
   email: [
     { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
@@ -50,12 +59,31 @@ function isUploadResponse(res: UploadResult | UploadResponse): res is UploadResp
   return typeof res === 'object' && res !== null && 'data' in res
 }
 
+async function loadPhoneContext() {
+  try {
+    const res = await getPhoneContext()
+    if (res.status === 0 && res.data) {
+      phoneContext.phoneMasked = res.data.phoneMasked || ''
+      phoneContext.selfServiceAllowed = res.data.selfServiceAllowed === true
+      phoneContext.loaded = true
+      return
+    }
+  }
+  catch {
+    // 上下文获取失败时按不可换绑处理
+  }
+  phoneContext.phoneMasked = ''
+  phoneContext.selfServiceAllowed = false
+  phoneContext.loaded = false
+}
+
 async function loadProfile() {
   loading.value = true
   try {
     const [res, staffRes] = await Promise.all([
       getUserInfo(),
       getSelfStaff(),
+      loadPhoneContext(),
     ])
     if (res.status === 0 && res.data) {
       Object.assign(profile, res.data)
@@ -72,12 +100,11 @@ async function loadProfile() {
 function open() {
   visible.value = true
   editing.value = false
-  loadProfile()
+  void loadProfile()
 }
 
 function enterEdit() {
   formState.realName = profile.realName || ''
-  formState.phone = profile.phone || ''
   formState.email = profile.email || ''
   formState.avatar = staffAvatar.value
   editing.value = true
@@ -86,6 +113,32 @@ function enterEdit() {
 function cancelEdit() {
   editing.value = false
   formRef.value?.resetFields()
+}
+
+function openPhoneChangeFlow() {
+  if (!canChangePhone.value) {
+    if (phoneContext.loaded)
+      message.warning('手机号由人事主数据维护，请联系管理员')
+    return
+  }
+  // 关闭个人信息弹窗，进入换绑流程
+  visible.value = false
+  phoneFlowRef.value?.open()
+}
+
+function handlePhoneFlowCancel() {
+  // 取消换绑：返回个人信息弹窗
+  visible.value = true
+  editing.value = false
+}
+
+async function handlePhoneFlowDone(payload: { newPhoneMasked?: string }) {
+  // 换绑完成（稍后登录）：回到个人信息弹窗并刷新手机号
+  visible.value = true
+  editing.value = false
+  if (payload?.newPhoneMasked)
+    phoneContext.phoneMasked = payload.newPhoneMasked
+  await loadProfile()
 }
 
 async function handleSave() {
@@ -98,10 +151,9 @@ async function handleSave() {
 
   submitting.value = true
   try {
-    // 更新基本资料（不含头像）
+    // 更新基本资料（不含手机号与头像；手机号仅可通过换绑流程变更）
     const res = await updateProfile({
       realName: formState.realName,
-      phone: formState.phone,
       email: formState.email || undefined,
     })
     if (res.status !== 0) {
@@ -174,12 +226,12 @@ defineExpose({
 <template>
   <Modal
     v-model:open="visible"
-    :title="editing ? '修改资料' : '用户信息'"
+    :title="editing ? '修改个人信息' : '个人信息'"
     :footer="null"
     :width="480"
   >
     <Spin :spinning="loading">
-      <!-- 查看模式 -->
+      <!-- 查看模式（默认只读） -->
       <div v-if="!editing" class="user-info-modal">
         <div class="user-info-content">
           <div class="info-item">
@@ -190,9 +242,23 @@ defineExpose({
             <span class="label">用户账号：</span>
             <span class="value">{{ profile.account || '--' }}</span>
           </div>
-          <div class="info-item">
+          <div class="info-item phone-item">
             <span class="label">手机号码：</span>
-            <span class="value">{{ profile.phone || '--' }}</span>
+            <span class="value">{{ phoneDisplay || '--' }}</span>
+            <a
+              v-if="canChangePhone"
+              href="#"
+              class="change-phone-link"
+              @click.prevent="openPhoneChangeFlow"
+            >
+              修改手机号
+            </a>
+            <span
+              v-else-if="phoneContext.loaded"
+              class="phone-disabled-hint"
+            >
+              手机号由人事主数据维护，请联系管理员
+            </span>
           </div>
           <div class="info-item">
             <span class="label">邮箱：</span>
@@ -217,12 +283,12 @@ defineExpose({
             class="edit-button"
             @click="enterEdit"
           >
-            修改资料
+            修改个人信息
           </Button>
         </div>
       </div>
 
-      <!-- 编辑模式 -->
+      <!-- 编辑模式：姓名/邮箱/头像可改，手机号只读（仅可通过换绑流程变更） -->
       <div v-else class="user-edit-form">
         <Form
           ref="formRef"
@@ -260,8 +326,28 @@ defineExpose({
           <FormItem label="姓名" name="realName">
             <Input v-model:value="formState.realName" placeholder="请输入姓名" />
           </FormItem>
-          <FormItem label="手机号码" name="phone">
-            <Input v-model:value="formState.phone" placeholder="请输入手机号码" />
+          <FormItem label="手机号码">
+            <div class="phone-edit-row">
+              <Input
+                :value="phoneDisplay || '--'"
+                readonly
+                class="phone-readonly-input"
+              />
+              <a
+                v-if="canChangePhone"
+                href="#"
+                class="change-phone-link"
+                @click.prevent="openPhoneChangeFlow"
+              >
+                修改手机号
+              </a>
+            </div>
+            <div
+              v-if="phoneContext.loaded && !phoneContext.selfServiceAllowed"
+              class="phone-disabled-hint phone-disabled-hint-block"
+            >
+              手机号由人事主数据维护，请联系管理员
+            </div>
           </FormItem>
           <FormItem label="邮箱" name="email">
             <Input v-model:value="formState.email" placeholder="请输入邮箱（选填）" />
@@ -280,6 +366,13 @@ defineExpose({
       </div>
     </Spin>
   </Modal>
+
+  <!-- 修改手机号换绑流程（由手机号行右侧「修改手机号」触发） -->
+  <PhoneChangeFlow
+    ref="phoneFlowRef"
+    @cancel="handlePhoneFlowCancel"
+    @done="handlePhoneFlowDone"
+  />
 </template>
 
 <style scoped lang="less">
@@ -314,6 +407,57 @@ defineExpose({
     color: #212529;
     word-break: break-all;
   }
+
+  &.phone-item {
+    align-items: center;
+    flex-wrap: wrap;
+  }
+}
+
+.change-phone-link {
+  margin-left: 12px;
+  color: var(--primary-color, #2a66c2);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+
+  &:hover {
+    color: #1a4a8a;
+    text-decoration: underline;
+  }
+}
+
+.phone-disabled-hint {
+  margin-left: 8px;
+  color: #8c8c8c;
+  font-size: 12px;
+  line-height: 20px;
+
+  &.phone-disabled-hint-block {
+    display: block;
+    margin-left: 0;
+    margin-top: 4px;
+  }
+}
+
+.phone-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .change-phone-link {
+    margin-left: 0;
+    flex-shrink: 0;
+  }
+}
+
+.phone-readonly-input {
+  flex: 1;
+  color: #595959;
+  background: #f5f5f5;
+  cursor: default;
 }
 
 .user-info-avatar {
