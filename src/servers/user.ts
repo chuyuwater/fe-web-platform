@@ -243,7 +243,6 @@ export function updatePassword(data: { oldPasswd: string, password: string }): P
 
 export interface UpdateProfileParams {
   realName: string
-  phone: string
   email?: string
 }
 
@@ -252,6 +251,109 @@ export function updateProfile(data: UpdateProfileParams): Promise<CommonResponse
     url: '/api/portal/v1/self/profile',
     method: 'put',
     data,
+  })
+}
+
+// ═══════════════════════════════════════════════════════════
+// 修改手机号（自助换绑）
+// ═══════════════════════════════════════════════════════════
+
+/** 换绑上下文：脱敏当前手机号与是否允许自助换绑 */
+export interface PhoneContextDTO {
+  phoneMasked: string
+  selfServiceAllowed: boolean
+}
+
+/** 身份验证通过后的临时凭证 */
+export interface PhonePasswordTokenDTO {
+  passwordToken: string
+  expireSeconds: number
+}
+
+/** 跨租户同步候选账号（旧号在其他租户的绑定） */
+export interface PhoneSyncCandidateDTO {
+  tenantId: string
+  tenantName: string
+  accountMasked: string
+  occupied: boolean
+  /** 是否允许同步（未被占用且目标账号支持自助换绑） */
+  syncAllowed?: boolean
+  /** 不可同步原因 */
+  reason?: string
+}
+
+/** 发送换绑验证码结果 */
+export interface PhoneSendCodeResultDTO {
+  resendAfterSeconds: number
+  syncCandidates: PhoneSyncCandidateDTO[]
+}
+
+/** 换绑结果中的租户项 */
+export interface PhoneSyncTenantDTO {
+  tenantId: string
+  tenantName: string
+  reason?: string
+}
+
+/** 提交换绑结果 */
+export interface PhoneChangeResultDTO {
+  newPhoneMasked: string
+  syncedTenants: PhoneSyncTenantDTO[]
+  unsyncedTenants: PhoneSyncTenantDTO[]
+  failedTenants: PhoneSyncTenantDTO[]
+}
+
+/** 获取当前账号换绑上下文（进入流程时展示脱敏当前号、判断是否开放自助换绑） */
+export function getPhoneContext(): Promise<CommonResponse<PhoneContextDTO>> {
+  return request({
+    url: '/api/portal/v1/self/phone/context',
+    method: 'get',
+  })
+}
+
+/** 换绑第一步：校验当前登录密码，换取换绑临时凭证 */
+export function verifyPhonePassword(data: { password: string }): Promise<CommonResponse<PhonePasswordTokenDTO>> {
+  return request({
+    url: '/api/portal/v1/self/phone/verify-password',
+    method: 'post',
+    data,
+  })
+}
+
+/** 换绑第二步：向新手机号发送验证码，并返回跨租户同步候选账号 */
+export function sendPhoneChangeCode(data: {
+  passwordToken: string
+  newPhone: string
+}): Promise<CommonResponse<PhoneSendCodeResultDTO>> {
+  return request({
+    url: '/api/portal/v1/self/phone/send-code',
+    method: 'post',
+    data,
+  })
+}
+
+/** 换绑第三步：校验验证码并提交换绑（可携带勾选的跨租户同步账号） */
+export function changePhone(data: {
+  passwordToken: string
+  newPhone: string
+  smsCode: string
+  syncTenantIds: string[]
+  /** 旧手机号，仅用于后端审计留痕（新旧号对照），不参与业务判定 */
+  oldPhone?: string
+}): Promise<CommonResponse<PhoneChangeResultDTO>> {
+  return request({
+    url: '/api/portal/v1/self/phone/change',
+    method: 'post',
+    data,
+  })
+}
+
+/** 作废换绑临时凭证（上一步回退/取消时调用） */
+export function cancelPhoneChange(passwordToken?: string): Promise<CommonResponse> {
+  return request({
+    url: '/api/portal/v1/self/phone/cancel',
+    method: 'post',
+    data: { passwordToken },
   })
 }
 
